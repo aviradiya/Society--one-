@@ -1,11 +1,8 @@
-# Authentication module plan
+# Firebase Authentication foundation
 
-1. Flutter obtains a Firebase Phone Auth ID token after OTP verification.
-2. Client sends the ID token as `Authorization: Bearer <token>`.
-3. NestJS Firebase Admin verifies signature, issuer, audience, expiry and revocation.
-4. Backend resolves the internal user and active society memberships from PostgreSQL.
-5. Every protected request authorizes the requested society against the authenticated membership.
-
-Never accept a client-provided `society_id` as proof of access. Do not store passwords or OTP codes in PostgreSQL. Do not store society business records in Firestore. Keep service account credentials outside Git and deployment logs.
-
-This is a design note; the Firebase token guard and membership authorization are not implemented yet.
+- Firebase Phone Auth runs in the Flutter client; the client sends its Firebase ID token as `Authorization: Bearer <token>`.
+- `FirebaseAuthGuard` verifies token signature, expiry and revocation with Firebase Admin SDK and stores the decoded identity on `request.firebaseUser`.
+- Configure `FIREBASE_PROJECT_ID` and Application Default Credentials (ADC) in the API runtime. Never commit service-account JSON or private keys.
+- This guard is exported by `AuthModule` but is not applied globally. Apply it only to protected controllers; keep health checks public.
+- This is only the identity-verification layer. PostgreSQL user provisioning, membership lookup, role checks, tenant scoping/RLS and authorization tests are still pending.
+- Do not store OTP codes or passwords in PostgreSQL or put society business records in Firestore.
