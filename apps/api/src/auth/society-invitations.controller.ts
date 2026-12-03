@@ -26,6 +26,14 @@ export class SocietyInvitationsController {
     return this.invitations.listMembers(req.societyId!, Number(page ?? 1), Number(pageSize ?? 25), search);
   }
 
+  @Get()
+  async listInvitations(@Req() req: SocietyAdminRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    if (req.membership?.role !== 'society_admin') {
+      throw new ForbiddenException('Only a Society Admin can view invitations');
+    }
+    return this.invitations.listInvitations(req.societyId!, Number(page ?? 1), Number(pageSize ?? 25));
+  }
+
   @Post()
   async create(@Req() req: SocietyAdminRequest, @Body() body: {
     phoneE164?: string;
