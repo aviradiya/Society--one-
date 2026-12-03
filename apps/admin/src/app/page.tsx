@@ -9,6 +9,8 @@ type Member = {
   role: string; unit: string | null; status: string; joinedAt: string | null;
 };
 type Directory = { items: Member[]; page: number; pageSize: number };
+type Invitation = { invitationId: string; phone: string; role: string; unit: string | null; status: string; expiresAt: string; createdAt: string };
+type InvitationList = { items: Invitation[]; page: number; pageSize: number };
 
 export default function HomePage() {
   const [phone, setPhone] = useState("+91");
@@ -17,6 +19,7 @@ export default function HomePage() {
   const [societyId, setSocietyId] = useState("");
   const [token, setToken] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [invitePhone, setInvitePhone] = useState("+91");
@@ -80,6 +83,26 @@ export default function HomePage() {
     finally { setBusy(false); }
   }
 
+  async function loadInvitations() {
+    setBusy(true); setMessage(\"\");
+    try {
+      const data = await api(\"/society/invitations?page=1&pageSize=50\") as InvitationList;
+      setInvitations(data.items);
+    } catch (error) { setMessage(error instanceof Error ? error.message : \"Invitations could not be loaded\"); }
+    finally { setBusy(false); }
+  }
+
+  async function revokeInvitation(invitationId: string) {
+    if (!window.confirm(\"આ આમંત્રણ રદ કરવું છે?\")) return;
+    setBusy(true); setMessage(\"\");
+    try {
+      await api(\`/society/invitations/\${invitationId}\`, { method: \"DELETE\" });
+      setMessage(\"Invitation revoked.\");
+      await loadInvitations();
+    } catch (error) { setMessage(error instanceof Error ? error.message : \"Invitation could not be revoked\"); }
+    finally { setBusy(false); }
+  }
+
   async function createInvite(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage(""); setInviteSecret("");
     try {
@@ -88,6 +111,7 @@ export default function HomePage() {
         body: JSON.stringify({ phoneE164: invitePhone.trim(), roleCode: inviteRole, unitId: inviteUnit.trim() || null }),
       }) as { secret: string; expiresAt: string };
       setInviteSecret(result.secret);
+      await loadInvitations();
       setMessage(`Invitation created. Expires: ${new Date(result.expiresAt).toLocaleString()}`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Invitation could not be created"); }
     finally { setBusy(false); }
