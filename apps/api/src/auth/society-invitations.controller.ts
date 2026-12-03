@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Param, Post, Req, UseGuards, BadRequestException, ForbiddenException,
+  Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards, BadRequestException, ForbiddenException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
@@ -17,6 +17,14 @@ interface SocietyAdminRequest extends Request {
 @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
 export class SocietyInvitationsController {
   constructor(private readonly invitations: SocietyInvitationAdminService) {}
+
+  @Get('members')
+  async listMembers(@Req() req: SocietyAdminRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('search') search?: string) {
+    if (req.membership?.role !== 'society_admin') {
+      throw new ForbiddenException('Only a Society Admin can view the member directory');
+    }
+    return this.invitations.listMembers(req.societyId!, Number(page ?? 1), Number(pageSize ?? 25), search);
+  }
 
   @Post()
   async create(@Req() req: SocietyAdminRequest, @Body() body: {
