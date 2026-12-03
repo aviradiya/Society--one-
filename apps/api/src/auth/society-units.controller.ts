@@ -1,0 +1,49 @@
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { Request } from 'express';
+import { DecodedIdToken } from 'firebase-admin/auth';
+import { FirebaseAuthGuard } from './firebase-auth.guard';
+import { SocietyMembershipGuard } from './society-membership.guard';
+import { SocietyUnitsService } from './society-units.service';
+
+interface SocietyUnitRequest extends Request {
+  firebaseUser?: DecodedIdToken;
+  societyId?: string;
+  membership?: { userId: string; role: string; unitId: string | null };
+}
+
+@Controller('society/units')
+@UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
+export class SocietyUnitsController {
+  constructor(private readonly units: SocietyUnitsService) {}
+
+  private assertAdmin(req: SocietyUnitRequest) {
+    if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can manage flats');
+  }
+
+  @Get()
+  async list(@Req() req: SocietyUnitRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('search') search?: string) {
+    this.assertAdmin(req);
+    return this.units.list(req.societyId!, Number(page ?? 1), Number(pageSize ?? 50), search);
+  }
+
+  @Post()
+  async create(@Req() req: SocietyUnitRequest, @Body() body: { unitNumber?: string; blockId?: string | null; floorNumber?: number | null; areaSqft?: number | null }) {
+    this.assertAdmin(req);
+    if (!body.unitNumber) throw new BadRequestException('Flat number is required');
+    return this.units.create(req.societyId!, body as { unitNumber: string; blockId?: string | null; floorNumber?: number | null; areaSqft?: number | null });
+  }
+
+  @Patch(':unitId/status')
+  async setStatus(@Req() req: SocietyUnitRequest, @Param('unitId') unitId: string, @Body() body: { status?: string }) {
+    this.assertAdmin(req);
+    if (body.status !== 'active' && body.status !== 'inactive') throw new BadRequestException('Status must be active or inactive');
+    return this.units.setStatus(req.societyId!, unitId, body.status);
+  }
+
+  @Patch('members/:membershipId/flat')
+  async assignMember(@Req() req: SocietyUnitRequest, @Param('membershipId') membershipId: string, @Body() body: { unitId?: string | null }) {
+    this.assertAdmin(req);
+    if (body.unitId !== null && typeof body.unitId !== 'string') throw new BadRequestException('unitId must be a flat UUID or null');
+    return this.units.assignMember(req.societyId!, membershipId, body.unitId ?? null);
+  }
+}
