@@ -11,6 +11,7 @@ type Member = {
 type Directory = { items: Member[]; page: number; pageSize: number };
 type Invitation = { invitationId: string; phone: string; role: string; unit: string | null; status: string; expiresAt: string; createdAt: string };
 type InvitationList = { items: Invitation[]; page: number; pageSize: number };
+type Unit = { unitId: string; unitNumber: string; floorNumber: number | null; areaSqft: number | null; status: string; blockName: string | null; activeMembers: number };
 
 export default function HomePage() {
   const [phone, setPhone] = useState("+91");
@@ -19,7 +20,7 @@ export default function HomePage() {
   const [societyId, setSocietyId] = useState("");
   const [token, setToken] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);\n  const [units, setUnits] = useState<Unit[]>([]);\n  const [newUnitNumber, setNewUnitNumber] = useState("");\n  const [newFloor, setNewFloor] = useState("");\n  const [newArea, setNewArea] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [invitePhone, setInvitePhone] = useState("+91");
@@ -78,8 +79,40 @@ export default function HomePage() {
     setBusy(true); setMessage("");
     try {
       const data = await api(`/society/invitations/members?page=${nextPage}&pageSize=25&search=${encodeURIComponent(search)}`) as Directory;
-      setMembers(data.items); setPage(data.page);
+      setMembers(data.items); setPage(data.page); await loadUnits(); await loadInvitations();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Members could not be loaded"); }
+    finally { setBusy(false); }
+  }
+
+  async function loadUnits() {
+    try {
+      const data = await api("/society/units?page=1&pageSize=100") as { items: Unit[] };
+      setUnits(data.items);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Flats could not be loaded"); }
+  }
+
+  async function createUnit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    try {
+      await api("/society/units", { method: "POST", body: JSON.stringify({
+        unitNumber: newUnitNumber.trim(),
+        floorNumber: newFloor.trim() === "" ? null : Number(newFloor),
+        areaSqft: newArea.trim() === "" ? null : Number(newArea),
+      }) });
+      setNewUnitNumber(""); setNewFloor(""); setNewArea("");
+      await loadUnits(); setMessage("ફ્લેટ સફળતાપૂર્વક ઉમેરાયો.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Flat could not be created"); }
+    finally { setBusy(false); }
+  }
+
+  async function assignFlat(membershipId: string, unitId: string) {
+    setBusy(true); setMessage("");
+    try {
+      await api(`/society/units/members/${membershipId}/flat`, {
+        method: "PATCH", body: JSON.stringify({ unitId: unitId || null }),
+      });
+      await loadMembers(page); setMessage("સભ્યનો ફ્લેટ અપડેટ થયો.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Flat assignment failed"); }
     finally { setBusy(false); }
   }
 
@@ -143,7 +176,7 @@ export default function HomePage() {
         <div className="section-title"><h2>સભ્યોની યાદી</h2><span>{members.length} shown</span></div>
         <div className="inline"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="નામ / ફોન / ફ્લેટ / Role શોધો" onKeyDown={e=>e.key==="Enter" && loadMembers(1)} /><button className="secondary" onClick={()=>loadMembers(1)} disabled={busy}>Search</button></div>
         <div className="table-wrap"><table><thead><tr><th>નામ</th><th>ફોન</th><th>ફ્લેટ</th><th>Role</th><th>Status</th></tr></thead>
-          <tbody>{members.map(m=><tr key={m.membershipId}><td>{m.name || "—"}</td><td>{m.phone}</td><td>{m.unit || "—"}</td><td>{m.role}</td><td><span className={m.status==="active"?"active":"status"}>{m.status}</span></td></tr>)}
+          <tbody>{members.map(m=><tr key={m.membershipId}><td>{m.name || "—"}</td><td>{m.phone}</td><td><select aria-label="સભ્યનો ફ્લેટ" value={units.find(u=>u.unitNumber===m.unit)?.unitId || ""} onChange={e=>assignFlat(m.membershipId,e.target.value)} disabled={busy}><option value="">ફ્લેટ પસંદ કરો</option>{units.filter(u=>u.status==="active").map(u=><option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select></td><td>{m.role}</td><td><span className={m.status==="active"?"active":"status"}>{m.status}</span></td></tr>)}
           {!members.length && <tr><td colSpan={5} className="empty">સભ્યોની યાદી લોડ કરો.</td></tr>}</tbody></table></div>
         <div className="pager"><button className="secondary" disabled={busy || page<=1} onClick={()=>loadMembers(page-1)}>Previous</button><span>Page {page}</span><button className="secondary" disabled={busy || members.length<25} onClick={()=>loadMembers(page+1)}>Next</button></div>
       </section>
@@ -152,7 +185,7 @@ export default function HomePage() {
         <form onSubmit={createInvite}>
           <label>સભ્યનો મોબાઇલ નંબર</label><input value={invitePhone} onChange={e=>setInvitePhone(e.target.value)} placeholder="+919876543210" required />
           <label>Role</label><select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="resident">Resident</option><option value="committee_member">Committee Member</option><option value="guard">Guard</option></select>
-          <label>Flat ID (વૈકલ્પિક)</label><input value={inviteUnit} onChange={e=>setInviteUnit(e.target.value)} placeholder="Unit UUID" />
+          <label>ફ્લેટ (વૈકલ્પિક)</label><select value={inviteUnit} onChange={e=>setInviteUnit(e.target.value)}><option value="">ફ્લેટ પસંદ કરો</option>{units.filter(u=>u.status==="active").map(u=><option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select>
           <button disabled={busy}>{busy ? "Please wait..." : "Create Invitation"}</button>
         </form>
         {inviteSecret && <div className="secret"><strong>Invitation Secret (ફક્ત એક વખત દેખાશે)</strong><code>{inviteSecret}</code><button className="secondary" onClick={()=>navigator.clipboard.writeText(inviteSecret)}>Copy Secret</button></div>}
