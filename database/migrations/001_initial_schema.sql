@@ -78,7 +78,7 @@ CREATE TABLE invoices (
  subtotal_paise bigint NOT NULL CHECK(subtotal_paise>=0), late_fee_paise bigint NOT NULL DEFAULT 0 CHECK(late_fee_paise>=0),
  total_paise bigint NOT NULL CHECK(total_paise>=0),
  status varchar(20) NOT NULL DEFAULT 'issued' CHECK(status IN ('draft','issued','part_paid','paid','overdue','void')),
- UNIQUE(society_id,invoice_number), UNIQUE(society_id,unit_id,billing_period),
+ UNIQUE(society_id,id), UNIQUE(society_id,invoice_number), UNIQUE(society_id,unit_id,billing_period),
  FOREIGN KEY(society_id,unit_id) REFERENCES units(society_id,id)
 );
 CREATE TABLE invoice_items (
@@ -96,7 +96,7 @@ CREATE TABLE payments (
  status varchar(20) NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','claimed','verified','failed','refunded')),
  gateway_name varchar(60), gateway_order_id varchar(160), gateway_payment_id varchar(160),
  utr_reference varchar(100), idempotency_key varchar(160), received_at timestamptz,
- verified_by uuid REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(),
+ verified_by uuid REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(society_id,id),
  FOREIGN KEY(society_id,invoice_id) REFERENCES invoices(society_id,id), UNIQUE(society_id,idempotency_key)
 );
 CREATE TABLE ledger_entries (
@@ -136,7 +136,7 @@ CREATE TABLE complaints (
  priority varchar(20) NOT NULL DEFAULT 'normal' CHECK(priority IN ('low','normal','high','urgent')),
  created_by uuid NOT NULL REFERENCES users(id), assigned_to uuid REFERENCES users(id),
  due_at timestamptz, resolved_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
- updated_at timestamptz NOT NULL DEFAULT now(), FOREIGN KEY(society_id,unit_id) REFERENCES units(society_id,id)
+ updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(society_id,id), FOREIGN KEY(society_id,unit_id) REFERENCES units(society_id,id)
 );
 CREATE TABLE complaint_comments (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), society_id uuid NOT NULL REFERENCES societies(id),
@@ -153,7 +153,7 @@ CREATE TABLE polls (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), society_id uuid NOT NULL REFERENCES societies(id),
  title varchar(180) NOT NULL, description text, options jsonb NOT NULL,
  starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, created_by uuid NOT NULL REFERENCES users(id),
- created_at timestamptz NOT NULL DEFAULT now(), CHECK(ends_at>starts_at)
+ created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(society_id,id), CHECK(ends_at>starts_at)
 );
 CREATE TABLE poll_votes (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), society_id uuid NOT NULL REFERENCES societies(id),
