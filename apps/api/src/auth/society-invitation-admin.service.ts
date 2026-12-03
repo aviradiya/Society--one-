@@ -95,6 +95,46 @@ export class SocietyInvitationAdminService {
     });
   }
 
+  async listInvitations(societyId: string, page = 1, pageSize = 25): Promise<{
+    items: Array<{ invitationId: string; phone: string; role: string; unit: string | null; status: string; expiresAt: string; createdAt: string }>;
+    page: number;
+    pageSize: number;
+  }> {
+    const safePage = Number.isInteger(page) && page > 0 ? Math.min(page, 100000) : 1;
+    const safeSize = Number.isInteger(pageSize) && pageSize > 0 ? Math.min(pageSize, 100) : 25;
+    return this.tenantDb.withSociety(societyId, async (client) => {
+      const result = await client.query(
+        `SELECT i.id AS "invitationId", i.phone_e164 AS phone, r.code AS role,
+                un.unit_number AS unit, i.expires_at AS "expiresAt",
+                i.created_at AS "createdAt",
+                CASE WHEN i.redeemed_at IS NOT NULL THEN 'redeemed'
+                     WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+                     WHEN i.expires_at <= now() THEN 'expired'
+                     ELSE 'pending' END AS status
+         FROM society_invitations i
+         JOIN roles r ON r.id = i.role_id
+         LEFT JOIN units un ON un.id = i.unit_id AND un.society_id = i.society_id
+         WHERE i.society_id = $1
+         ORDER BY i.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [societyId, safeSize, (safePage - 1) * safeSize],
+      );
+      return {
+        items: result.rows.map((row) => ({
+          invitationId: row.invitationId as string,
+          phone: row.phone as string,
+          role: row.role as string,
+          unit: row.unit as string | null,
+          status: row.status as string,
+          expiresAt: new Date(row.expiresAt).toISOString(),
+          createdAt: new Date(row.createdAt).toISOString(),
+        })),
+        page: safePage,
+        pageSize: safeSize,
+      };
+    });
+  }
+
   async revoke(societyId: string, invitationId: string): Promise<void> {
     const result = await this.tenantDb.withSociety(societyId, (client) =>
       client.query(
