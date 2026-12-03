@@ -53,6 +53,48 @@ export class SocietyInvitationAdminService {
     });
   }
 
+  async listMembers(societyId: string, page = 1, pageSize = 25, search?: string): Promise<{
+    items: Array<{ membershipId: string; userId: string; name: string | null; phone: string; role: string; unit: string | null; status: string; joinedAt: string | null }>;
+    page: number;
+    pageSize: number;
+  }> {
+    const safePage = Number.isInteger(page) && page > 0 ? Math.min(page, 100000) : 1;
+    const safeSize = Number.isInteger(pageSize) && pageSize > 0 ? Math.min(pageSize, 100) : 25;
+    const offset = (safePage - 1) * safeSize;
+    const term = search?.trim() ? `%${search.trim().slice(0, 80)}%` : null;
+    return this.tenantDb.withSociety(societyId, async (client) => {
+      const result = await client.query(
+        `SELECT m.id AS "membershipId", u.id AS "userId", u.display_name AS name,
+                u.phone_e164 AS phone, r.code AS role, un.unit_number AS unit,
+                m.status, m.joined_at AS "joinedAt"
+         FROM memberships m
+         JOIN users u ON u.id = m.user_id
+         JOIN roles r ON r.id = m.role_id
+         LEFT JOIN units un ON un.id = m.unit_id AND un.society_id = m.society_id
+         WHERE m.society_id = $1
+           AND ($2::text IS NULL OR u.display_name ILIKE $2 OR u.phone_e164 ILIKE $2 OR un.unit_number ILIKE $2 OR r.code ILIKE $2)
+         ORDER BY CASE m.status WHEN 'active' THEN 0 WHEN 'invited' THEN 1 ELSE 2 END,
+                  u.display_name NULLS LAST, u.phone_e164
+         LIMIT $3 OFFSET $4`,
+        [societyId, term, safeSize, offset],
+      );
+      return {
+        items: result.rows.map((row) => ({
+          membershipId: row.membershipId as string,
+          userId: row.userId as string,
+          name: row.name as string | null,
+          phone: row.phone as string,
+          role: row.role as string,
+          unit: row.unit as string | null,
+          status: row.status as string,
+          joinedAt: row.joinedAt ? new Date(row.joinedAt).toISOString() : null,
+        })),
+        page: safePage,
+        pageSize: safeSize,
+      };
+    });
+  }
+
   async revoke(societyId: string, invitationId: string): Promise<void> {
     const result = await this.tenantDb.withSociety(societyId, (client) =>
       client.query(
