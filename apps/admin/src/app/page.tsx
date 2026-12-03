@@ -84,22 +84,22 @@ export default function HomePage() {
   }
 
   async function loadInvitations() {
-    setBusy(true); setMessage(\"\");
+    setBusy(true); setMessage("");
     try {
-      const data = await api(\"/society/invitations?page=1&pageSize=50\") as InvitationList;
+      const data = await api("/society/invitations?page=1&pageSize=50") as InvitationList;
       setInvitations(data.items);
-    } catch (error) { setMessage(error instanceof Error ? error.message : \"Invitations could not be loaded\"); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Invitations could not be loaded"); }
     finally { setBusy(false); }
   }
 
   async function revokeInvitation(invitationId: string) {
-    if (!window.confirm(\"આ આમંત્રણ રદ કરવું છે?\")) return;
-    setBusy(true); setMessage(\"\");
+    if (!window.confirm("આ આમંત્રણ રદ કરવું છે?")) return;
+    setBusy(true); setMessage("");
     try {
-      await api(\`/society/invitations/\${invitationId}\`, { method: \"DELETE\" });
-      setMessage(\"Invitation revoked.\");
+      await api(`/society/invitations/${invitationId}`, { method: "DELETE" });
+      setMessage("Invitation revoked.");
       await loadInvitations();
-    } catch (error) { setMessage(error instanceof Error ? error.message : \"Invitation could not be revoked\"); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Invitation could not be revoked"); }
     finally { setBusy(false); }
   }
 
