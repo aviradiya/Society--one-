@@ -30,7 +30,7 @@ export class SocietyMembershipGuard implements CanActivate {
          JOIN roles r ON r.id = m.role_id
          WHERE u.firebase_uid = $1 AND u.status = 'active'
            AND m.society_id = $2 AND m.status = 'active'
-         ORDER BY m.is_primary DESC, m.joined_at ASC NULLS LAST
+         ORDER BY CASE WHEN r.code = 'society_admin' THEN 0 ELSE 1 END, m.is_primary DESC, m.joined_at ASC NULLS LAST
          LIMIT 1`,
         [uid, societyId],
       );
