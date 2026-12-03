@@ -14,6 +14,10 @@ SELECT c.id,'Demo Society','demo-society','Surat','Gujarat','pilot',true
 FROM companies c WHERE c.slug='society-one-demo'
 ON CONFLICT (company_id,slug) DO NOTHING;
 
+-- Establish tenant context before inserting RLS-protected society records.
+SELECT set_config('app.current_society_id', id::text, true)
+FROM societies WHERE slug='demo-society';
+
 INSERT INTO subscriptions(company_id,society_id,plan_id,status)
 SELECT s.company_id,s.id,p.id,'trial'
 FROM societies s CROSS JOIN plans p
