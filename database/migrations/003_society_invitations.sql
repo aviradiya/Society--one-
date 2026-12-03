@@ -15,7 +15,7 @@ CREATE TABLE society_invitations (
   revoked_at timestamptz,
   invited_by uuid NOT NULL REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  CHECK (left(phone_e164, 1) = '+' AND substring(phone_e164 from 2) ~ '^[1-9][0-9]{7,14}$'),
   CHECK (expires_at > created_at),
   CHECK (NOT (redeemed_at IS NOT NULL AND revoked_at IS NOT NULL)),
   FOREIGN KEY (society_id, unit_id) REFERENCES units(society_id, id)
