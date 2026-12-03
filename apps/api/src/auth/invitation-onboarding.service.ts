@@ -23,7 +23,7 @@ export class InvitationOnboardingService {
   }> {
     const uid = firebaseUser.uid;
     const phone = firebaseUser.phone_number;
-    if (!uid || !phone || !/^\\+[1-9][0-9]{7,14}$/.test(phone)) {
+    if (!uid || !phone || !/^\+[1-9][0-9]{7,14}$/.test(phone)) {
       throw new UnauthorizedException('A verified Firebase phone number is required');
     }
     if (!secret || secret.length < 32 || secret.length > 256) {
