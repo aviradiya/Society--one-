@@ -20,7 +20,11 @@ export default function HomePage() {
   const [societyId, setSocietyId] = useState("");
   const [token, setToken] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
-  const [invitations, setInvitations] = useState<Invitation[]>([]);\n  const [units, setUnits] = useState<Unit[]>([]);\n  const [newUnitNumber, setNewUnitNumber] = useState("");\n  const [newFloor, setNewFloor] = useState("");\n  const [newArea, setNewArea] = useState("");
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [newUnitNumber, setNewUnitNumber] = useState("");
+  const [newFloor, setNewFloor] = useState("");
+  const [newArea, setNewArea] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [invitePhone, setInvitePhone] = useState("+91");
@@ -79,7 +83,7 @@ export default function HomePage() {
     setBusy(true); setMessage("");
     try {
       const data = await api(`/society/invitations/members?page=${nextPage}&pageSize=25&search=${encodeURIComponent(search)}`) as Directory;
-      setMembers(data.items); setPage(data.page); await loadUnits(); await loadInvitations();
+      setMembers(data.items); setPage(data.page); await loadUnits(); await loadInvitations(); await loadUnits(); await loadInvitations();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Members could not be loaded"); }
     finally { setBusy(false); }
   }
@@ -111,6 +115,36 @@ export default function HomePage() {
       await api(`/society/units/members/${membershipId}/flat`, {
         method: "PATCH", body: JSON.stringify({ unitId: unitId || null }),
       });
+      await loadMembers(page); setMessage("સભ્યનો ફ્લેટ અપડેટ થયો.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Flat assignment failed"); }
+    finally { setBusy(false); }
+  }
+
+  async function loadUnits() {
+    try {
+      const data = await api("/society/units?page=1&pageSize=100") as { items: Unit[] };
+      setUnits(data.items);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Flats could not be loaded"); }
+  }
+
+  async function createUnit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    try {
+      await api("/society/units", { method: "POST", body: JSON.stringify({
+        unitNumber: newUnitNumber.trim(),
+        floorNumber: newFloor.trim() === "" ? null : Number(newFloor),
+        areaSqft: newArea.trim() === "" ? null : Number(newArea),
+      }) });
+      setNewUnitNumber(""); setNewFloor(""); setNewArea("");
+      await loadUnits(); setMessage("ફ્લેટ સફળતાપૂર્વક ઉમેરાયો.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Flat could not be created"); }
+    finally { setBusy(false); }
+  }
+
+  async function assignFlat(membershipId: string, unitId: string) {
+    setBusy(true); setMessage("");
+    try {
+      await api(`/society/units/members/${membershipId}/flat`, { method: "PATCH", body: JSON.stringify({ unitId: unitId || null }) });
       await loadMembers(page); setMessage("સભ્યનો ફ્લેટ અપડેટ થયો.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Flat assignment failed"); }
     finally { setBusy(false); }
@@ -171,6 +205,19 @@ export default function HomePage() {
         <h2>Society પસંદ કરો</h2><label>Society ID</label>
         <div className="inline"><input value={societyId} onChange={e=>setSocietyId(e.target.value)} placeholder="Society UUID" /><button disabled={!societyId || busy} onClick={()=>loadMembers(1)}>Load Members</button></div>
         <p className="hint">આ ID તમારા Society Admin account માટે backend માં નોંધાયેલ Society નું હોવું જોઈએ.</p>
+      </section>
+      <section className="panel">
+        <h2>ફ્લેટ / યુનિટ વ્યવસ્થા</h2>
+        <form onSubmit={createUnit}>
+          <label>ફ્લેટ નંબર</label><input value={newUnitNumber} onChange={e=>setNewUnitNumber(e.target.value)} placeholder="જેમ કે A-101" required />
+          <div className="inline">
+            <div style={{flex:1}}><label>માળ (વૈકલ્પિક)</label><input type="number" value={newFloor} onChange={e=>setNewFloor(e.target.value)} placeholder="1" /></div>
+            <div style={{flex:1}}><label>વિસ્તાર sq.ft. (વૈકલ્પિક)</label><input type="number" min="1" value={newArea} onChange={e=>setNewArea(e.target.value)} placeholder="850" /></div>
+          </div>
+          <button disabled={busy}>{busy ? "Please wait..." : "ફ્લેટ ઉમેરો"}</button>
+        </form>
+        <div className="table-wrap"><table><thead><tr><th>ફ્લેટ</th><th>માળ</th><th>વિસ્તાર</th><th>સભ્યો</th><th>Status</th></tr></thead>
+          <tbody>{units.map(u=><tr key={u.unitId}><td>{u.unitNumber}</td><td>{u.floorNumber ?? "—"}</td><td>{u.areaSqft ?? "—"}</td><td>{u.activeMembers}</td><td>{u.status}</td></tr>)}{!units.length && <tr><td colSpan={5} className="empty">હજુ ફ્લેટ ઉમેર્યા નથી.</td></tr>}</tbody></table></div>
       </section>
       <section className="panel">
         <div className="section-title"><h2>સભ્યોની યાદી</h2><span>{members.length} shown</span></div>
