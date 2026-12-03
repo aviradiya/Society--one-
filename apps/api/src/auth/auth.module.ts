@@ -3,10 +3,13 @@ import { FirebaseAuthGuard } from './firebase-auth.guard';
 import { SocietyMembershipGuard } from './society-membership.guard';
 import { DatabaseModule } from '../database/database.module';
 import { InvitationOnboardingService } from './invitation-onboarding.service';
+import { SocietyInvitationAdminService } from './society-invitation-admin.service';
+import { SocietyInvitationsController } from './society-invitations.controller';
 
 @Module({
   imports: [DatabaseModule],
-  providers: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService],
-  exports: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService],
+  controllers: [SocietyInvitationsController],
+  providers: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService, SocietyInvitationAdminService],
+  exports: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService, SocietyInvitationAdminService],
 })
 export class AuthModule {}
