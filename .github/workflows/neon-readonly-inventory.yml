@@ -1,0 +1,43 @@
+name: Neon Read-only Inventory
+
+# Looks at the Neon database WITHOUT changing anything and without reading table contents.
+# Run it from the Actions tab (or API). Output appears in the job summary.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    environment: neon-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Check the secret exists
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::NEON_DATABASE_URL is not set in the neon-production environment."
+            exit 1
+          fi
+
+      - name: Read-only inventory
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          {
+            echo '# Neon read-only inventory'
+            echo
+            echo '```'
+            PGOPTIONS='-c default_transaction_read_only=on' psql "$DATABASE_URL" -X -P pager=off -f scripts/neon-readonly-inventory.sql
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
