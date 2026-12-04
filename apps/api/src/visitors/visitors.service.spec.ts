@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, TooManyRequestsException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, HttpException, HttpStatus } from '@nestjs/common';
 import { VisitorsService, hashPassCode } from './visitors.service';
 import { OTHER_UNIT_ID, ROW_ID, SOCIETY_ID, UNIT_ID, USER_ID, ctx, fakeDb } from '../common/fake-db.spec-helper.spec';
 
@@ -90,6 +90,6 @@ describe('VisitorsService', () => {
       [/SELECT count\(\*\)::int AS attempts/, { rows: [{ attempts: 5 }] }],
     ]);
     await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' }))
-      .rejects.toBeInstanceOf(TooManyRequestsException);
+      .rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
   });
 });
