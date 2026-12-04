@@ -1,0 +1,43 @@
+name: Neon Fresh Database Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_empty_database:
+        description: "Confirm that the selected Neon database is NEW and EMPTY"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-fresh-neon:
+    if: ${{ inputs.confirm_empty_database == true }}
+    runs-on: ubuntu-latest
+    environment: neon-production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Validate required secret is present
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add NEON_DATABASE_URL as an environment secret in the neon-production environment."
+            exit 1
+          fi
+          echo "NEON_DATABASE_URL secret is configured."
+
+      - name: Run guarded fresh database setup
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          CONFIRM_EMPTY_NEON_DB: "YES"
+        run: bash scripts/setup-neon-demo-society.sh
