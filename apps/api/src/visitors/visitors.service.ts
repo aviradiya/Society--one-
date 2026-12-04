@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
-import { createHash, randomInt } from 'crypto';
+import { PhotoStorageService, UploadedPhoto, validatePhoto } from './photo-storage.service';
+import { createHash, randomInt, randomUUID } from 'crypto';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
@@ -22,13 +23,14 @@ export function hashPassCode(societyId: string, code: string) {
 const VISITOR_COLUMNS = `v.id AS "visitorId", v.visitor_name AS "visitorName", v.phone_e164 AS "phone",
   v.visitor_type AS "visitorType", v.purpose, v.unit_id AS "unitId", un.unit_number AS "unitNumber",
   v.approval_status AS "approvalStatus", v.entry_at AS "entryAt", v.exit_at AS "exitAt",
-  v.decided_at AS "decidedAt", gu.display_name AS "enteredByName"`;
+  v.decided_at AS "decidedAt", gu.display_name AS "enteredByName", (v.photo_object_key IS NOT NULL) AS "hasPhoto"`;
 
 @Injectable()
 export class VisitorsService {
   constructor(
     private readonly tenantDb: TenantDatabaseService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly photos?: PhotoStorageService,
   ) {}
 
   /** Gate staff and the office see every visitor; a resident sees only visitors for their own flat. */
@@ -57,30 +59,94 @@ export class VisitorsService {
     });
   }
 
-  /** Guard records a walk-in visitor; the flat must approve before entry. */
-  async recordEntry(ctx: TenantContext, body: Record<string, unknown>) {
+  /**
+   * Guard records anyone arriving at the gate (guest, worker, delivery…): name, mobile, work,
+   * flat and a photo. The flat owner gets the details and must approve before entry.
+   */
+  async recordEntry(ctx: TenantContext, body: Record<string, unknown>, photo?: UploadedPhoto) {
     requireRole(ctx, GATE_ROLES, 'Only gate staff can record visitors');
     const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
-    const phone = optionalText(body.phone, 'Phone', 20);
-    if (phone && !PHONE_RE.test(phone)) throw new BadRequestException('Phone must be in +91XXXXXXXXXX format');
+    const phone = requiredText(body.phone, 'Mobile number', 20).replace(/\s+/g, '');
+    if (!PHONE_RE.test(phone)) throw new BadRequestException('Mobile number must be in +91XXXXXXXXXX format');
     const visitorType = oneOf(body.visitorType, VISITOR_TYPES, 'visitorType', 'guest');
-    const purpose = optionalText(body.purpose, 'Purpose', 240);
+    const purpose = requiredText(body.purpose, 'Work / purpose', 240);
     const unitId = assertUuid(body.unitId, 'unitId');
-    const saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
-      await this.assertActiveUnit(client, ctx.societyId, unitId);
-      const result = await client.query(
-        `INSERT INTO visitors (society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, approval_status, entered_by)
-         VALUES ($1,$2,$3,$4,$5,$6,'pending',$7)
-         RETURNING id AS "visitorId", approval_status AS "approvalStatus", entry_at AS "entryAt"`,
-        [ctx.societyId, unitId, visitorName, phone, visitorType, purpose, ctx.membership.userId],
-      );
-      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor.recorded', 'visitor', result.rows[0].visitorId, { visitorType });
-      return result.rows[0];
-    });
+    const photoType = validatePhoto(photo);
+
+    const visitorId = randomUUID();
+    let photoKey: string | null = null;
+    if (photo && photoType && this.photos?.enabled) {
+      photoKey = `societies/${ctx.societyId}/visitors/${visitorId}.${photoType.split('/')[1]}`;
+      await this.photos.save(photoKey, photo.buffer, photoType);
+    }
+    let saved: { visitorId: string; approvalStatus: string; entryAt: string };
+    try {
+      saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+        await this.assertActiveUnit(client, ctx.societyId, unitId);
+        const result = await client.query(
+          `INSERT INTO visitors (id, society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, photo_object_key, approval_status, entered_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9)
+           RETURNING id AS "visitorId", approval_status AS "approvalStatus", entry_at AS "entryAt"`,
+          [visitorId, ctx.societyId, unitId, visitorName, phone, visitorType, purpose, photoKey, ctx.membership.userId],
+        );
+        if (photoKey && photo) {
+          await client.query(
+            `INSERT INTO file_metadata (society_id, owner_user_id, object_key, content_type, size_bytes, purpose)
+             VALUES ($1,$2,$3,$4,$5,'visitor_photo')`,
+            [ctx.societyId, ctx.membership.userId, photoKey, photoType, photo.buffer.length],
+          );
+        }
+        await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor.recorded', 'visitor', visitorId, { visitorType, photo: Boolean(photoKey) });
+        return result.rows[0];
+      });
+    } catch (error) {
+      if (photoKey) await this.photos?.remove(photoKey);
+      throw error;
+    }
+    const typeLabels: Record<string, string> = { guest: 'મહેમાન', delivery: 'ડિલિવરી', cab: 'કેબ', service: 'કારીગર / સર્વિસ', other: 'અન્ય' };
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
-      title: `${visitorName} ગેટ પર છે`, body: 'મંજૂરી આપવા કે નામંજૂર કરવા એપ ખોલો', data: { type: 'visitor', id: saved.visitorId },
+      title: `${visitorName} ગેટ પર છે`,
+      body: `${typeLabels[visitorType]} · ${purpose} · ${phone}. મંજૂરી આપવા એપ ખોલો`,
+      data: { type: 'visitor', id: visitorId },
     });
-    return saved;
+    return { ...saved, photoSaved: Boolean(photoKey) };
+  }
+
+  /** One visitor's details, for the approval screen. */
+  async get(ctx: TenantContext, visitorId: string) {
+    assertUuid(visitorId, 'visitorId');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT ${VISITOR_COLUMNS}
+         FROM visitors v
+         LEFT JOIN units un ON un.id = v.unit_id AND un.society_id = v.society_id
+         LEFT JOIN users gu ON gu.id = v.entered_by
+         WHERE v.society_id = $1 AND v.id = $2`,
+        [ctx.societyId, visitorId],
+      );
+      const row = result.rows[0];
+      if (!row || !this.canSee(ctx, row.unitId)) throw new NotFoundException('Visitor not found');
+      return row;
+    });
+  }
+
+  /** Photo bytes, only for the visitor's flat, the gate team and the office. */
+  async photo(ctx: TenantContext, visitorId: string) {
+    assertUuid(visitorId, 'visitorId');
+    const row = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT unit_id AS "unitId", photo_object_key AS "photoKey" FROM visitors WHERE society_id = $1 AND id = $2`,
+        [ctx.societyId, visitorId],
+      );
+      return result.rows[0] as { unitId: string | null; photoKey: string | null } | undefined;
+    });
+    if (!row || !this.canSee(ctx, row.unitId) || !row.photoKey || !this.photos?.enabled) throw new NotFoundException('Photo not found');
+    return this.photos.read(row.photoKey);
+  }
+
+  private canSee(ctx: TenantContext, unitId: string | null) {
+    return GATE_ROLES.includes(ctx.membership.role as typeof GATE_ROLES[number])
+      || (ctx.membership.unitId !== null && unitId === ctx.membership.unitId);
   }
 
   /** A resident of the visitor's flat (or the office) approves or rejects a pending visitor. */
