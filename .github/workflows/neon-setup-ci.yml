@@ -1,0 +1,54 @@
+name: Neon Setup Safety CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/neon-preflight.sh"
+      - "scripts/setup-neon-demo-society.sh"
+      - "database/migrations/**"
+      - "database/seeds/001_demo_society.sql"
+      - "database/tests/neon_post_deploy.sql"
+      - ".github/workflows/neon-setup-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/neon-preflight.sh"
+      - "scripts/setup-neon-demo-society.sh"
+      - "database/migrations/**"
+      - "database/seeds/001_demo_society.sql"
+      - "database/tests/neon_post_deploy.sql"
+      - ".github/workflows/neon-setup-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  neon-setup-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell syntax
+        run: |
+          bash -n scripts/neon-preflight.sh
+          bash -n scripts/setup-neon-demo-society.sh
+      - name: Validate reviewed migration set
+        run: |
+          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 3
+          test -f database/migrations/001_initial_schema.sql
+          test -f database/migrations/002_tenant_rls.sql
+          test -f database/migrations/003_society_invitations.sql
+      - name: Validate guarded fresh-database behavior
+        run: |
+          grep -q 'sslmode=require' scripts/neon-preflight.sh
+          grep -q 'Database is not empty' scripts/neon-preflight.sh
+          grep -q 'CONFIRM_EMPTY_NEON_DB' scripts/setup-neon-demo-society.sh
+          grep -q 'A Wing' database/seeds/001_demo_society.sql
+          grep -q 'B Wing' database/seeds/001_demo_society.sql
+          grep -q '150000' database/seeds/001_demo_society.sql
+          grep -q 'FORCE ROW LEVEL SECURITY' database/migrations/002_tenant_rls.sql
+      - name: Validate post-deploy assertions
+        run: |
+          grep -q 'A Wing' database/tests/neon_post_deploy.sql
+          grep -q 'B Wing' database/tests/neon_post_deploy.sql
+          grep -q 'relforcerowsecurity=true' database/tests/neon_post_deploy.sql
