@@ -16,11 +16,11 @@ bash "$PREFLIGHT"
 }
 
 mapfile -t migrations < <(find "$MIGRATIONS" -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' -print | sort)
-[[ "${#migrations[@]}" -eq 4 ]] || {
-  echo "STOP: Expected exactly the reviewed migrations 001-004; found ${#migrations[@]}." >&2
+[[ "${#migrations[@]}" -eq 5 ]] || {
+  echo "STOP: Expected exactly the reviewed migrations 001-005; found ${#migrations[@]}." >&2
   exit 1
 }
-for expected in 001_initial_schema.sql 002_tenant_rls.sql 003_society_invitations.sql 004_society_upi.sql; do
+for expected in 001_initial_schema.sql 002_tenant_rls.sql 003_society_invitations.sql 004_society_upi.sql 005_society_invitation_rls.sql; do
   found=0
   for file in "${migrations[@]}"; do [[ "${file##*/}" == "$expected" ]] && found=1; done
   [[ "$found" -eq 1 ]] || { echo "STOP: Missing reviewed migration $expected." >&2; exit 1; }
@@ -38,5 +38,5 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$SEED"
 echo "Running post-deployment verification..."
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$VERIFY"
 
-echo "SUCCESS: migrations 001-003, demo seed, and verification completed."
+echo "SUCCESS: migrations 001-005, demo seed, and verification completed."
 echo "Keep DATABASE_URL private. Do not paste credentials into chat or commit them."
