@@ -1,25 +1,33 @@
 -- Society One: least-privilege login for the running API.
--- society_app must not bypass row-level security, create roles/databases or own tables.
--- Safe to re-run; refuses to continue if an existing role is still a superuser.
+-- society_app must not bypass RLS, inherit elevated memberships, or own application tables.
+-- Safe to re-run; refuses to continue if existing ownership/memberships need admin cleanup.
 -- Expects psql variable :app_password (never echoed).
 \set ON_ERROR_STOP on
 \set QUIET on
 
 SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'society_app') AS role_exists \gset
 \if :role_exists
-  SELECT format('ALTER ROLE society_app LOGIN PASSWORD %L NOBYPASSRLS NOCREATEDB NOCREATEROLE', :'app_password') \gexec
+  SELECT format('ALTER ROLE society_app LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT CONNECTION LIMIT 50', :'app_password') \gexec
 \else
-  SELECT format('CREATE ROLE society_app LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 50', :'app_password') \gexec
+  SELECT format('CREATE ROLE society_app LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT CONNECTION LIMIT 50', :'app_password') \gexec
 \endif
 
 DO $$
+DECLARE app_role_oid oid;
 BEGIN
+  SELECT oid INTO app_role_oid FROM pg_roles WHERE rolname = 'society_app';
   IF EXISTS (
     SELECT 1 FROM pg_roles
-    WHERE rolname = 'society_app'
-      AND (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole)
+    WHERE oid = app_role_oid
+      AND (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication OR rolinherit)
   ) THEN
     RAISE EXCEPTION 'society_app has privileged role attributes; an authorized database administrator must correct them before grants are applied';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = app_role_oid) THEN
+    RAISE EXCEPTION 'society_app is a member of another role; an authorized database administrator must revoke memberships before grants are applied';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_class WHERE relowner = app_role_oid AND relkind IN ('r','p','v','m','S','f')) THEN
+    RAISE EXCEPTION 'society_app owns database objects; transfer ownership to an administrator before grants are applied';
   END IF;
 END $$;
 
@@ -36,5 +44,5 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO society_app;
 COMMIT;
 
 \unset QUIET
-SELECT rolname, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolcanlogin
+SELECT rolname, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolinherit, rolcanlogin
 FROM pg_roles WHERE rolname = 'society_app';
