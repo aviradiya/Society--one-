@@ -22,7 +22,10 @@ export class SocietyUnitsController {
 
   @Get()
   async list(@Req() req: SocietyUnitRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('search') search?: string) {
-    this.assertAdmin(req);
+    // Gate staff need the flat list to record visitors; residents do not.
+    if (!['society_admin', 'committee_member', 'guard'].includes(req.membership?.role ?? '')) {
+      throw new ForbiddenException('You do not have permission to view the flat list');
+    }
     return this.units.list(req.societyId!, Number(page ?? 1), Number(pageSize ?? 50), search);
   }
 

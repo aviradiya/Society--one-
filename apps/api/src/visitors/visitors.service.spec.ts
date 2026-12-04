@@ -14,15 +14,20 @@ describe('VisitorsService', () => {
       [/SELECT 1 FROM units/, { rows: [{}] }],
       [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, approvalStatus: 'pending' }] }],
     ]);
-    const result = await new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+919876543210' });
+    const result = await new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+91 98765 43210', purpose: 'Plumber' });
     expect(result.approvalStatus).toBe('pending');
+    expect(result.photoSaved).toBe(false);
     const insert = calls.find((c) => c.sql.includes('INSERT INTO visitors'))!;
-    expect(insert.params).toEqual([SOCIETY_ID, UNIT_ID, 'Ravi', '+919876543210', 'guest', null, USER_ID]);
+    expect(insert.params.slice(1)).toEqual([SOCIETY_ID, UNIT_ID, 'Ravi', '+919876543210', 'guest', 'Plumber', null, USER_ID]);
   });
 
   it('rejects a badly formatted visitor phone', async () => {
     const { db } = fakeDb();
     await expect(new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '98765' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    await expect(new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, purpose: 'Delivery' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    await expect(new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+919876543210' }))
       .rejects.toBeInstanceOf(BadRequestException);
   });
 

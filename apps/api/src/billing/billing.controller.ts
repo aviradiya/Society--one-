@@ -25,6 +25,21 @@ export class BillingController {
     return this.billing.setChargeHeadActive(tenantContext(req), id, body ?? {});
   }
 
+  @Get('upi-settings')
+  upiSettings(@Req() req: TenantRequest) {
+    return this.billing.getUpiSettings(tenantContext(req));
+  }
+
+  @Patch('upi-settings')
+  setUpiSettings(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
+    return this.billing.setUpiSettings(tenantContext(req), body ?? {});
+  }
+
+  @Get('invoices/:invoiceId/upi')
+  upiLink(@Req() req: TenantRequest, @Param('invoiceId') invoiceId: string) {
+    return this.billing.upiPaymentLink(tenantContext(req), invoiceId);
+  }
+
   @Post('invoices/generate')
   generate(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
     return this.billing.generateInvoices(tenantContext(req), body ?? {});

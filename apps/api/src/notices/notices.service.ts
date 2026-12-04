@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
 import {
@@ -12,7 +13,17 @@ const NOTICE_COLUMNS = `n.id AS "noticeId", n.title, n.body, n.priority, n.publi
 
 @Injectable()
 export class NoticesService {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(
+    private readonly tenantDb: TenantDatabaseService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
+
+  private announce(ctx: TenantContext, notice: { noticeId: string; title: string; priority: string }) {
+    const prefix = notice.priority === 'emergency' ? '🚨 ' : notice.priority === 'important' ? '📢 ' : '';
+    void this.notifications?.notify(ctx.societyId, { kind: 'society' }, {
+      title: `${prefix}New notice`, body: notice.title, data: { type: 'notice', id: notice.noticeId },
+    }, ctx.membership.userId);
+  }
 
   /** Members see live notices; the society office also sees drafts and expired notices. */
   async list(ctx: TenantContext, query: { page?: string; pageSize?: string; includeAll?: string }) {
@@ -42,7 +53,7 @@ export class NoticesService {
     const publishNow = body.publish !== false;
     const expiresAt = optionalTimestamp(body.expiresAt, 'expiresAt');
     if (expiresAt && expiresAt.getTime() <= Date.now()) throw new BadRequestException('Expiry must be in the future');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const created = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const result = await client.query(
         `INSERT INTO notices (society_id, title, body, priority, published_at, expires_at, created_by)
          VALUES ($1,$2,$3,$4, CASE WHEN $5::boolean THEN now() ELSE NULL END, $6, $7)
@@ -52,22 +63,28 @@ export class NoticesService {
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'notice.created', 'notice', result.rows[0].noticeId, { priority, publishNow });
       return result.rows[0];
     });
+    if (publishNow) this.announce(ctx, created);
+    return created;
   }
 
   async publish(ctx: TenantContext, noticeId: string) {
     requireRole(ctx, MANAGEMENT_ROLES, 'Only the society office can publish notices');
     assertUuid(noticeId, 'noticeId');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const published = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const previous = await client.query(`SELECT published_at FROM notices WHERE society_id = $1 AND id = $2 FOR UPDATE`, [ctx.societyId, noticeId]);
       const result = await client.query(
         `UPDATE notices SET published_at = COALESCE(published_at, now())
          WHERE society_id = $1 AND id = $2
-         RETURNING id AS "noticeId", published_at AS "publishedAt"`,
+         RETURNING id AS "noticeId", title, priority, published_at AS "publishedAt"`,
         [ctx.societyId, noticeId],
       );
       if (!result.rowCount) throw new NotFoundException('Notice not found');
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'notice.published', 'notice', noticeId);
-      return result.rows[0];
+      return { ...result.rows[0], wasDraft: previous.rows[0]?.published_at == null };
     });
+    if (published.wasDraft) this.announce(ctx, published);
+    const { wasDraft: _ignored, ...response } = published;
+    return response;
   }
 
   /** Notices are never deleted; withdrawing one expires it immediately so the history stays auditable. */

@@ -1,0 +1,90 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+import '../widgets.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final phone = TextEditingController(text: '+91');
+  final otp = TextEditingController();
+  String? verificationId;
+  bool busy = false;
+
+  Future<void> sendOtp() async {
+    final number = phone.text.trim();
+    if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) {
+      showMessage(context, 'Enter your mobile number with +91');
+      return;
+    }
+    setState(() => busy = true);
+    await FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: number,
+      verificationCompleted: (credential) async {
+        // Android can read the SMS automatically.
+        await FirebaseAuth.instance.signInWithCredential(credential);
+      },
+      verificationFailed: (e) {
+        if (!mounted) return;
+        setState(() => busy = false);
+        showMessage(context, e.message ?? 'Could not send OTP');
+      },
+      codeSent: (id, _) {
+        if (!mounted) return;
+        setState(() { verificationId = id; busy = false; });
+        showMessage(context, 'OTP sent');
+      },
+      codeAutoRetrievalTimeout: (_) {},
+    );
+  }
+
+  Future<void> verify() async {
+    if (verificationId == null) return;
+    setState(() => busy = true);
+    try {
+      final credential = PhoneAuthProvider.credential(verificationId: verificationId!, smsCode: otp.text.trim());
+      await FirebaseAuth.instance.signInWithCredential(credential);
+    } catch (_) {
+      if (mounted) showMessage(context, 'Wrong or expired OTP');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(24), children: [
+          const SizedBox(height: 48),
+          Text('Society One', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('Your society, on your phone'),
+          const SizedBox(height: 40),
+          TextField(
+            controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
+            decoration: const InputDecoration(labelText: 'Mobile number', border: OutlineInputBorder()),
+          ),
+          if (verificationId != null) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: otp, keyboardType: TextInputType.number, maxLength: 6,
+              decoration: const InputDecoration(labelText: 'OTP from SMS', border: OutlineInputBorder()),
+            ),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: busy ? null : (verificationId == null ? sendOtp : verify),
+            child: Padding(padding: const EdgeInsets.all(12), child: Text(busy ? 'Please wait…' : verificationId == null ? 'Send OTP' : 'Login')),
+          ),
+          if (verificationId != null)
+            TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: const Text('Change number')),
+        ]),
+      ),
+    );
+  }
+}

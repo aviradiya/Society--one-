@@ -1,0 +1,119 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'push.dart';
+import 'screens/home.dart';
+import 'screens/join.dart';
+import 'screens/login.dart';
+
+/// Firebase settings are passed at build time with --dart-define so no keys live in the code.
+const _firebaseOptions = FirebaseOptions(
+  apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
+  appId: String.fromEnvironment('FIREBASE_APP_ID'),
+  messagingSenderId: String.fromEnvironment('FIREBASE_SENDER_ID'),
+  projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
+);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  String? setupError;
+  if (_firebaseOptions.apiKey.isEmpty || _firebaseOptions.appId.isEmpty || apiBaseUrl.isEmpty) {
+    setupError = 'This app is not set up yet.\nFirebase and API details must be added when building it.';
+  } else {
+    try {
+      await Firebase.initializeApp(options: _firebaseOptions);
+      await Api.instance.loadSociety();
+    } catch (e) {
+      setupError = 'Firebase could not start: $e';
+    }
+  }
+  runApp(SocietyOneApp(setupError: setupError));
+}
+
+class SocietyOneApp extends StatelessWidget {
+  const SocietyOneApp({super.key, this.setupError});
+  final String? setupError;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Society One',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorSchemeSeed: const Color(0xFF244E9A), useMaterial3: true),
+      home: setupError != null
+          ? Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center))))
+          : const AuthGate(),
+    );
+  }
+}
+
+/// Login → join society → home, decided by current state.
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  Membership? membership;
+  bool checking = false;
+  String? error;
+
+  Future<void> _loadMembership() async {
+    if (checking) return;
+    setState(() { checking = true; error = null; });
+    try {
+      final m = await Api.instance.me();
+      await Push.register(m.isGuard);
+      if (mounted) setState(() => membership = m);
+    } on ApiException catch (e) {
+      // Membership gone or society ID wrong: forget it and ask to join again.
+      if (e.status == 403 || e.status == 400) await Api.instance.saveSociety(null);
+      if (mounted) setState(() => error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    await Push.unregister();
+    await Api.instance.saveSociety(null);
+    await FirebaseAuth.instance.signOut();
+    setState(() => membership = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        if (snapshot.data == null) return const LoginScreen();
+        if (Api.instance.societyId == null) {
+          return JoinScreen(onJoined: () { membership = null; _loadMembership(); }, onLogout: _logout);
+        }
+        if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
+        if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
+        return Scaffold(
+          body: Center(
+            child: error == null
+                ? const CircularProgressIndicator()
+                : Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      FilledButton(onPressed: _loadMembership, child: const Text('Try again')),
+                      TextButton(onPressed: _logout, child: const Text('Logout')),
+                    ]),
+                  ),
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
+import { MAX_PHOTO_BYTES, UploadedPhoto } from './photo-storage.service';
 import { FirebaseAuthGuard } from '../auth/firebase-auth.guard';
 import { SocietyMembershipGuard } from '../auth/society-membership.guard';
 import { TenantRequest, tenantContext } from '../common/tenant-request';
@@ -18,9 +21,25 @@ export class VisitorsController {
     return this.visitors.list(tenantContext(req), { status, date, inside, page, pageSize });
   }
 
+  /** Accepts JSON, or multipart form data with a `photo` file taken at the gate. */
   @Post()
-  record(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
-    return this.visitors.recordEntry(tenantContext(req), body ?? {});
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } }))
+  record(@Req() req: TenantRequest, @Body() body: Record<string, unknown>, @UploadedFile() photo?: UploadedPhoto) {
+    return this.visitors.recordEntry(tenantContext(req), body ?? {}, photo);
+  }
+
+  @Get(':visitorId')
+  one(@Req() req: TenantRequest, @Param('visitorId') visitorId: string) {
+    return this.visitors.get(tenantContext(req), visitorId);
+  }
+
+  @Get(':visitorId/photo')
+  async photo(@Req() req: TenantRequest, @Param('visitorId') visitorId: string, @Res() res: Response) {
+    const { data, contentType } = await this.visitors.photo(tenantContext(req), visitorId);
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(data);
   }
 
   @Patch(':visitorId/decision')

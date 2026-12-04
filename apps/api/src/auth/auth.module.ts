@@ -8,10 +8,11 @@ import { SocietyInvitationsController } from './society-invitations.controller';
 import { InvitationRedemptionController } from './invitation-redemption.controller';
 import { SocietyUnitsService } from './society-units.service';
 import { SocietyUnitsController } from './society-units.controller';
+import { SocietyMeController } from './society-me.controller';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController],
+  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController],
   providers: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
   exports: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
 })

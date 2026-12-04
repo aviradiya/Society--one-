@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
@@ -11,6 +12,24 @@ export const PAYMENT_METHODS = ['upi', 'cash', 'cheque', 'bank_transfer', 'other
 export const CALCULATION_METHODS = ['fixed', 'per_sqft'] as const;
 const ADMIN_ONLY = ['society_admin'] as const;
 const PERIOD_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+export const UPI_ID_RE = /^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;
+/** A UPI transaction's bank reference (UTR / RRN) is 12 digits. */
+export const UPI_UTR_RE = /^\d{12}$/;
+
+/**
+ * Standard UPI deep link (NPCI "upi://pay"). Opens GPay / PhonePe / Paytm / BHIM
+ * with the society's UPI ID, the exact amount and the bill number pre-filled.
+ */
+export function buildUpiUri(input: { upiId: string; payeeName: string; amountPaise: number; note: string }) {
+  const params = new URLSearchParams({
+    pa: input.upiId,
+    pn: input.payeeName,
+    am: (input.amountPaise / 100).toFixed(2),
+    cu: 'INR',
+    tn: input.note.slice(0, 50),
+  });
+  return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+}
 
 export interface ChargeHead { id: string; name: string; calculationMethod: string; defaultAmountPaise: string | number }
 export interface BillableUnit { id: string; unitNumber: string; areaSqft: string | number | null }
@@ -44,7 +63,10 @@ const PAID_SUBQUERY = `COALESCE((SELECT sum(p.amount_paise) FROM payments p
 
 @Injectable()
 export class BillingService {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(
+    private readonly tenantDb: TenantDatabaseService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   // ---------- Charge heads ----------
 
@@ -99,6 +121,56 @@ export class BillingService {
     });
   }
 
+  // ---------- Society UPI ----------
+
+  async getUpiSettings(ctx: TenantContext) {
+    requireRole(ctx, MANAGEMENT_ROLES, 'Only the society office can view payment settings');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT upi_id AS "upiId", COALESCE(upi_payee_name, name) AS "payeeName" FROM societies WHERE id = $1`,
+        [ctx.societyId],
+      );
+      return result.rows[0] ?? { upiId: null, payeeName: null };
+    });
+  }
+
+  async setUpiSettings(ctx: TenantContext, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can change the UPI ID');
+    const upiId = requiredText(body.upiId, 'UPI ID', 256).replace(/\s+/g, '');
+    if (!UPI_ID_RE.test(upiId)) throw new BadRequestException('Enter a valid UPI ID, for example greenpark@sbi');
+    const payeeName = requiredText(body.payeeName, 'Account holder name', 100);
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `UPDATE societies SET upi_id = $2, upi_payee_name = $3 WHERE id = $1
+         RETURNING upi_id AS "upiId", upi_payee_name AS "payeeName"`,
+        [ctx.societyId, upiId, payeeName],
+      );
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'society.upi_updated', 'society', ctx.societyId, { upiId });
+      return result.rows[0];
+    });
+  }
+
+  /** The UPI link a resident opens to pay a bill's remaining balance directly to the society. */
+  async upiPaymentLink(ctx: TenantContext, invoiceId: string) {
+    assertUuid(invoiceId, 'invoiceId');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId);
+      if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
+      if (invoice.balancePaise <= 0) throw new ConflictException('This bill is already fully paid');
+      const society = await client.query(
+        `SELECT upi_id AS "upiId", COALESCE(upi_payee_name, name) AS "payeeName" FROM societies WHERE id = $1`,
+        [ctx.societyId],
+      );
+      const { upiId, payeeName } = society.rows[0] ?? {};
+      if (!upiId) throw new ConflictException('The society has not added its UPI ID yet. Please contact the office.');
+      const note = `Maint ${invoice.invoiceNumber}`;
+      return {
+        upiUri: buildUpiUri({ upiId, payeeName, amountPaise: invoice.balancePaise, note }),
+        upiId, payeeName, amountPaise: invoice.balancePaise, invoiceNumber: invoice.invoiceNumber, note,
+      };
+    });
+  }
+
   // ---------- Invoices ----------
 
   /**
@@ -110,7 +182,7 @@ export class BillingService {
     const { periodDate, compact } = parsePeriod(body.billingPeriod);
     const dueDate = isoDate(body.dueDate, 'dueDate');
     if (dueDate < periodDate) throw new BadRequestException('Due date cannot be before the billing month');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const generated = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const heads = await client.query(
         `SELECT id, name, calculation_method AS "calculationMethod", default_amount_paise AS "defaultAmountPaise"
          FROM charge_heads WHERE society_id = $1 AND is_active = true AND calculation_method IN ('fixed','per_sqft') ORDER BY name`,
@@ -158,6 +230,12 @@ export class BillingService {
       });
       return summary;
     });
+    if (generated.created > 0) {
+      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['resident', 'committee_member'] }, {
+        title: 'New maintenance bill', body: `Your bill for ${body.billingPeriod} is ready. Due date: ${dueDate}`, data: { type: 'invoice' },
+      }, ctx.membership.userId);
+    }
+    return generated;
   }
 
   async listInvoices(ctx: TenantContext, query: { period?: string; status?: string; page?: string; pageSize?: string }) {
@@ -256,6 +334,9 @@ export class BillingService {
     const method = oneOf(body.method, PAYMENT_METHODS, 'method');
     const utr = optionalText(body.utrReference, 'UTR / reference', 100);
     if ((method === 'upi' || method === 'bank_transfer') && !utr) throw new BadRequestException('UTR / transaction reference is required for UPI and bank transfers');
+    if (method === 'upi' && utr && !UPI_UTR_RE.test(utr)) {
+      throw new BadRequestException('Enter the 12-digit UTR / UPI reference number shown in your UPI app');
+    }
     const idempotencyKey = requiredText(body.idempotencyKey, 'idempotencyKey', 160);
     const verifyNow = body.verifyNow === true;
     if (verifyNow && ctx.membership.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can verify payments');
@@ -268,6 +349,14 @@ export class BillingService {
 
       const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId, true);
       if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
+      if (utr) {
+        // One bank transfer can only pay once: stops the same UTR being submitted twice.
+        const reused = await client.query(
+          `SELECT 1 FROM payments WHERE society_id = $1 AND utr_reference = $2 AND status IN ('pending','claimed','verified') LIMIT 1`,
+          [ctx.societyId, utr],
+        );
+        if (reused.rowCount) throw new ConflictException('This UTR / reference number has already been submitted');
+      }
       const balance = invoice.totalPaise - invoice.paidPaise;
       if (balance <= 0) throw new ConflictException('This bill is already fully paid');
       if (amount > balance) throw new BadRequestException(`Amount is more than the balance due (₹${(balance / 100).toFixed(2)})`);
@@ -280,7 +369,7 @@ export class BillingService {
       );
       const payment = { ...result.rows[0], amountPaise: Number(result.rows[0].amountPaise) };
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.claimed', 'payment', payment.paymentId, { invoiceId, amount, method });
-      if (verifyNow) return this.applyVerification(client, ctx, payment.paymentId);
+      if (verifyNow) return this.applyVerification(client, ctx.societyId, ctx.membership.userId, payment.paymentId);
       return payment;
     });
   }
@@ -310,7 +399,18 @@ export class BillingService {
   async verifyPayment(ctx: TenantContext, paymentId: string) {
     requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can verify payments');
     assertUuid(paymentId, 'paymentId');
-    return this.tenantDb.withSociety(ctx.societyId, (client) => this.applyVerification(client, ctx, paymentId));
+    const verified = await this.tenantDb.withSociety(ctx.societyId, (client) => this.applyVerification(client, ctx.societyId, ctx.membership.userId, paymentId));
+    this.paymentReceived(ctx.societyId, verified);
+    return verified;
+  }
+
+  /** Tells the flat its payment was accepted. */
+  paymentReceived(societyId: string, verified: { unitId: string; amountPaise: number; invoiceStatus: string }) {
+    void this.notifications?.notify(societyId, { kind: 'unit', unitId: verified.unitId }, {
+      title: 'Payment received ✅',
+      body: `₹${(verified.amountPaise / 100).toFixed(2)} received${verified.invoiceStatus === 'paid' ? '. Bill fully paid.' : ''}`,
+      data: { type: 'invoice' },
+    });
   }
 
   async rejectPayment(ctx: TenantContext, paymentId: string, body: Record<string, unknown>) {
@@ -329,46 +429,55 @@ export class BillingService {
     });
   }
 
-  private async applyVerification(client: PoolClient, ctx: TenantContext, paymentId: string) {
+  /**
+   * Marks a payment verified, credits the ledger and updates the bill.
+   * actorUserId is null when the payment gateway's signed webhook is the verifier.
+   * allowOverpay is only for gateway money that has already been captured: refusing it would
+   * not return the money, so it is recorded and flagged in the audit log instead.
+   */
+  async applyVerification(client: PoolClient, societyId: string, actorUserId: string | null, paymentId: string, allowOverpay = false) {
     const found = await client.query(
       `SELECT p.id, p.status, p.amount_paise AS "amountPaise", p.invoice_id AS "invoiceId", i.unit_id AS "unitId",
               i.total_paise AS "totalPaise", i.invoice_number AS "invoiceNumber", i.status AS "invoiceStatus"
        FROM payments p JOIN invoices i ON i.id = p.invoice_id AND i.society_id = p.society_id
        WHERE p.society_id = $1 AND p.id = $2
        FOR UPDATE OF p, i`,
-      [ctx.societyId, paymentId],
+      [societyId, paymentId],
     );
     const payment = found.rows[0];
     if (!payment) throw new NotFoundException('Payment not found');
     if (payment.status === 'verified') throw new ConflictException('Payment is already verified');
     if (payment.status !== 'claimed' && payment.status !== 'pending') throw new ConflictException(`Payment is ${payment.status}`);
-    if (payment.invoiceStatus === 'void') throw new ConflictException('The bill for this payment was cancelled');
+    if (payment.invoiceStatus === 'void' && !allowOverpay) throw new ConflictException('The bill for this payment was cancelled');
     const alreadyPaid = await client.query(
       `SELECT COALESCE(sum(amount_paise),0)::bigint AS paid FROM payments WHERE society_id = $1 AND invoice_id = $2 AND status = 'verified'`,
-      [ctx.societyId, payment.invoiceId],
+      [societyId, payment.invoiceId],
     );
     const paidBefore = Number(alreadyPaid.rows[0].paid);
     const amount = Number(payment.amountPaise);
     const total = Number(payment.totalPaise);
-    if (paidBefore + amount > total) throw new ConflictException('Verifying this payment would exceed the bill amount');
+    const overpaid = paidBefore + amount > total;
+    if (overpaid && !allowOverpay) throw new ConflictException('Verifying this payment would exceed the bill amount');
 
     await client.query(
       `UPDATE payments SET status = 'verified', verified_by = $3, received_at = COALESCE(received_at, now())
        WHERE society_id = $1 AND id = $2`,
-      [ctx.societyId, paymentId, ctx.membership.userId],
+      [societyId, paymentId, actorUserId],
     );
     await client.query(
       `INSERT INTO ledger_entries (society_id, unit_id, payment_id, entry_type, amount_paise, description, created_by)
        VALUES ($1,$2,$3,'credit',$4,$5,$6)`,
-      [ctx.societyId, payment.unitId, paymentId, amount, `Payment for invoice ${payment.invoiceNumber}`, ctx.membership.userId],
+      [societyId, payment.unitId, paymentId, amount, `Payment for invoice ${payment.invoiceNumber}`, actorUserId],
     );
-    const newStatus = paidBefore + amount >= total ? 'paid' : 'part_paid';
-    await client.query(`UPDATE invoices SET status = $3 WHERE society_id = $1 AND id = $2`, [ctx.societyId, payment.invoiceId, newStatus]);
-    await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.verified', 'payment', paymentId, { amount, invoiceStatus: newStatus });
-    return { paymentId, status: 'verified', amountPaise: amount, invoiceStatus: newStatus };
+    const newStatus = payment.invoiceStatus === 'void' ? 'void' : paidBefore + amount >= total ? 'paid' : 'part_paid';
+    await client.query(`UPDATE invoices SET status = $3 WHERE society_id = $1 AND id = $2`, [societyId, payment.invoiceId, newStatus]);
+    await writeAudit(client, societyId, actorUserId, 'payment.verified', 'payment', paymentId, {
+      amount, invoiceStatus: newStatus, ...(overpaid ? { overpaid: true } : {}), ...(actorUserId ? {} : { verifiedBy: 'gateway' }),
+    });
+    return { paymentId, status: 'verified', amountPaise: amount, invoiceStatus: newStatus, unitId: payment.unitId as string };
   }
 
-  private async loadVisibleInvoice(client: PoolClient, ctx: TenantContext, invoiceId: string, lock = false) {
+  async loadVisibleInvoice(client: PoolClient, ctx: TenantContext, invoiceId: string, lock = false) {
     const result = await client.query(
       `SELECT i.id AS "invoiceId", i.invoice_number AS "invoiceNumber", i.billing_period AS "billingPeriod",
               i.issue_date AS "issueDate", i.due_date AS "dueDate", i.total_paise::bigint AS "totalPaise",

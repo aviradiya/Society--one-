@@ -19,12 +19,12 @@ type Invitation = { invitationId: string; phone: string; role: string; unit: str
 type InvitationList = { items: Invitation[]; page: number; pageSize: number };
 
 const TABS = [
-  { id: "members", label: "સભ્યો અને ફ્લેટ" },
-  { id: "billing", label: "બિલ અને પેમેન્ટ" },
-  { id: "accounts", label: "ખર્ચ અને હિસાબ" },
-  { id: "visitors", label: "વિઝિટર / ગેટ" },
-  { id: "complaints", label: "ફરિયાદો" },
-  { id: "notices", label: "નોટિસ" },
+  { id: "members", label: "Flats & members" },
+  { id: "billing", label: "Bills & UPI" },
+  { id: "accounts", label: "Accounts" },
+  { id: "visitors", label: "Gate" },
+  { id: "complaints", label: "Complaints" },
+  { id: "notices", label: "Notices" },
 ] as const;
 type TabId = typeof TABS[number]["id"];
 
@@ -69,7 +69,7 @@ export default function HomePage() {
       await work();
       if (success) setMessage(success);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "કંઈક ખોટું થયું. ફરી પ્રયત્ન કરો.");
+      setMessage(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally { setBusy(false); }
   }
 
@@ -110,6 +110,16 @@ export default function HomePage() {
     return data;
   }
 
+  async function fetchObjectUrl(path: string) {
+    const current = getFirebaseAuth().currentUser;
+    const bearer = current ? await current.getIdToken() : token;
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
+      headers: { Authorization: `Bearer ${bearer}`, "X-Society-Id": societyId },
+    });
+    if (!response.ok) throw new Error("Photo not found");
+    return URL.createObjectURL(await response.blob());
+  }
+
   async function fetchUnits() {
     const data = await api("/society/units?page=1&pageSize=100") as { items: Unit[] };
     setUnits(data.items);
@@ -128,7 +138,7 @@ export default function HomePage() {
   const openSociety = () => run(async () => {
     await fetchMembers(1); await fetchUnits(); await fetchInvitations();
     setSocietyLoaded(true);
-  }, "Society લોડ થઈ.");
+  }, "Society loaded.");
 
   const loadMembers = (nextPage = page) => run(async () => { await fetchMembers(nextPage); });
 
@@ -140,15 +150,15 @@ export default function HomePage() {
     }) });
     setNewUnitNumber(""); setNewFloor(""); setNewArea("");
     await fetchUnits();
-  }, "ફ્લેટ સફળતાપૂર્વક ઉમેરાયો."); };
+  }, "Flat added."); };
 
   const assignFlat = (membershipId: string, unitId: string) => run(async () => {
     await api(`/society/units/members/${membershipId}/flat`, { method: "PATCH", body: JSON.stringify({ unitId: unitId || null }) });
     await fetchMembers(page); await fetchUnits();
-  }, "સભ્યનો ફ્લેટ અપડેટ થયો.");
+  }, "Member's flat updated.");
 
   const revokeInvitation = (invitationId: string) => {
-    if (!window.confirm("આ આમંત્રણ રદ કરવું છે?")) return;
+    if (!window.confirm("Revoke this invitation?")) return;
     run(async () => { await api(`/society/invitations/${invitationId}`, { method: "DELETE" }); await fetchInvitations(); }, "Invitation revoked.");
   };
 
@@ -167,25 +177,25 @@ export default function HomePage() {
     setMessage("You have been logged out.");
   }
 
-  const panelProps = { api, busy, run, units };
+  const panelProps = { api, fetchObjectUrl, busy, run, units };
 
   return <main className="shell">
-    <header><div><p className="eyebrow">SOCIETY ONE</p><h1>Society Admin Panel</h1><p className="sub">સોસાયટીનું સંપૂર્ણ સંચાલન</p></div>{token && <button className="secondary" onClick={logout}>Logout</button>}</header>
+    <header><div><p className="eyebrow">SOCIETY ONE</p><h1>Society Admin Panel</h1><p className="sub">Run your whole society from one place</p></div>{token && <button className="secondary" onClick={logout}>Logout</button>}</header>
     <div id="recaptcha-container" />
     {!token ? <section className="panel">
       <h2>Admin Login</h2>
       {!confirmation ? <form onSubmit={requestOtp}>
-        <label>મોબાઇલ નંબર (Country code સાથે)</label><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+919876543210" required />
+        <label>Mobile number (with country code)</label><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+919876543210" required />
         <button disabled={busy || !recaptcha}>{busy ? "Please wait..." : "Send OTP"}</button>
       </form> : <form onSubmit={verifyOtp}>
-        <label>SMS દ્વારા મળેલ OTP</label><input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} required />
+        <label>OTP received by SMS</label><input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} required />
         <button disabled={busy || otp.length < 6}>{busy ? "Verifying..." : "Verify OTP"}</button>
       </form>}
     </section> : <>
       <section className="panel">
-        <h2>Society પસંદ કરો</h2><label>Society ID</label>
+        <h2>Choose society</h2><label>Society ID</label>
         <div className="inline"><input value={societyId} onChange={e=>{ setSocietyId(e.target.value); setSocietyLoaded(false); }} placeholder="Society UUID" /><button disabled={!societyId || busy} onClick={openSociety}>Open</button></div>
-        <p className="hint">આ ID તમારા Society Admin account માટે backend માં નોંધાયેલ Society નું હોવું જોઈએ.</p>
+        <p className="hint">Use the Society ID where your account is a Society Admin.</p>
       </section>
 
       {societyLoaded && <nav className="tabs" aria-label="Sections">
@@ -194,39 +204,39 @@ export default function HomePage() {
 
       {societyLoaded && tab === "members" && <>
         <section className="panel">
-          <h2>ફ્લેટ / યુનિટ વ્યવસ્થા</h2>
+          <h2>Flats</h2>
           <form onSubmit={createUnit}>
-            <label>ફ્લેટ નંબર</label><input value={newUnitNumber} onChange={e=>setNewUnitNumber(e.target.value)} placeholder="જેમ કે A-101" required />
+            <label>Flat number</label><input value={newUnitNumber} onChange={e=>setNewUnitNumber(e.target.value)} placeholder="e.g. A-101" required />
             <div className="inline">
-              <div style={{flex:1}}><label>માળ (વૈકલ્પિક)</label><input type="number" value={newFloor} onChange={e=>setNewFloor(e.target.value)} placeholder="1" /></div>
-              <div style={{flex:1}}><label>વિસ્તાર sq.ft. (વૈકલ્પિક)</label><input type="number" min="1" value={newArea} onChange={e=>setNewArea(e.target.value)} placeholder="850" /></div>
+              <div style={{flex:1}}><label>Floor (optional)</label><input type="number" value={newFloor} onChange={e=>setNewFloor(e.target.value)} placeholder="1" /></div>
+              <div style={{flex:1}}><label>Area sq.ft. (optional)</label><input type="number" min="1" value={newArea} onChange={e=>setNewArea(e.target.value)} placeholder="850" /></div>
             </div>
-            <button disabled={busy}>{busy ? "Please wait..." : "ફ્લેટ ઉમેરો"}</button>
+            <button disabled={busy}>{busy ? "Please wait..." : "Add flat"}</button>
           </form>
-          <div className="table-wrap"><table><thead><tr><th>ફ્લેટ</th><th>માળ</th><th>વિસ્તાર</th><th>સભ્યો</th><th>Status</th></tr></thead>
-            <tbody>{units.map(u=><tr key={u.unitId}><td>{u.unitNumber}</td><td>{u.floorNumber ?? "—"}</td><td>{u.areaSqft ?? "—"}</td><td>{u.activeMembers}</td><td>{u.status}</td></tr>)}{!units.length && <tr><td colSpan={5} className="empty">હજુ ફ્લેટ ઉમેર્યા નથી.</td></tr>}</tbody></table></div>
+          <div className="table-wrap"><table><thead><tr><th>Flat</th><th>Floor</th><th>Area</th><th>Members</th><th>Status</th></tr></thead>
+            <tbody>{units.map(u=><tr key={u.unitId}><td>{u.unitNumber}</td><td>{u.floorNumber ?? "—"}</td><td>{u.areaSqft ?? "—"}</td><td>{u.activeMembers}</td><td>{u.status}</td></tr>)}{!units.length && <tr><td colSpan={5} className="empty">No flats yet.</td></tr>}</tbody></table></div>
         </section>
         <section className="panel">
-          <div className="section-title"><h2>સભ્યોની યાદી</h2><span>{members.length} shown</span></div>
-          <div className="inline"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="નામ / ફોન / ફ્લેટ / Role શોધો" onKeyDown={e=>e.key==="Enter" && loadMembers(1)} /><button className="secondary" onClick={()=>loadMembers(1)} disabled={busy}>Search</button></div>
-          <div className="table-wrap"><table><thead><tr><th>નામ</th><th>ફોન</th><th>ફ્લેટ</th><th>Role</th><th>Status</th></tr></thead>
-            <tbody>{members.map(m=><tr key={m.membershipId}><td>{m.name || "—"}</td><td>{m.phone}</td><td><select aria-label="સભ્યનો ફ્લેટ" value={units.find(u=>u.unitNumber===m.unit)?.unitId || ""} onChange={e=>assignFlat(m.membershipId,e.target.value)} disabled={busy}><option value="">ફ્લેટ પસંદ કરો</option>{units.filter(u=>u.status==="active").map(u=><option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select></td><td>{m.role}</td><td><span className={m.status==="active"?"active":"status"}>{m.status}</span></td></tr>)}
-            {!members.length && <tr><td colSpan={5} className="empty">કોઈ સભ્ય મળ્યા નથી.</td></tr>}</tbody></table></div>
+          <div className="section-title"><h2>Members</h2><span>{members.length} shown</span></div>
+          <div className="inline"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name / phone / flat / role" onKeyDown={e=>e.key==="Enter" && loadMembers(1)} /><button className="secondary" onClick={()=>loadMembers(1)} disabled={busy}>Search</button></div>
+          <div className="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Flat</th><th>Role</th><th>Status</th></tr></thead>
+            <tbody>{members.map(m=><tr key={m.membershipId}><td>{m.name || "—"}</td><td>{m.phone}</td><td><select aria-label="Member flat" value={units.find(u=>u.unitNumber===m.unit)?.unitId || ""} onChange={e=>assignFlat(m.membershipId,e.target.value)} disabled={busy}><option value="">Choose flat</option>{units.filter(u=>u.status==="active").map(u=><option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select></td><td>{m.role}</td><td><span className={m.status==="active"?"active":"status"}>{m.status}</span></td></tr>)}
+            {!members.length && <tr><td colSpan={5} className="empty">No members found.</td></tr>}</tbody></table></div>
           <div className="pager"><button className="secondary" disabled={busy || page<=1} onClick={()=>loadMembers(page-1)}>Previous</button><span>Page {page}</span><button className="secondary" disabled={busy || members.length<25} onClick={()=>loadMembers(page+1)}>Next</button></div>
         </section>
         <section className="panel">
-          <h2>નવા સભ્યને આમંત્રણ આપો</h2>
+          <h2>Invite a member</h2>
           <form onSubmit={createInvite}>
-            <label>સભ્યનો મોબાઇલ નંબર</label><input value={invitePhone} onChange={e=>setInvitePhone(e.target.value)} placeholder="+919876543210" required />
+            <label>Member mobile number</label><input value={invitePhone} onChange={e=>setInvitePhone(e.target.value)} placeholder="+919876543210" required />
             <label>Role</label><select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="resident">Resident</option><option value="committee_member">Committee Member</option><option value="guard">Guard</option></select>
-            <label>ફ્લેટ (વૈકલ્પિક)</label><select value={inviteUnit} onChange={e=>setInviteUnit(e.target.value)}><option value="">ફ્લેટ પસંદ કરો</option>{units.filter(u=>u.status==="active").map(u=><option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select>
+            <label>Flat (optional)</label><select value={inviteUnit} onChange={e=>setInviteUnit(e.target.value)}><option value="">Choose flat</option>{units.filter(u=>u.status==="active").map(u=><option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select>
             <button disabled={busy}>{busy ? "Please wait..." : "Create Invitation"}</button>
           </form>
-          {inviteSecret && <div className="secret"><strong>Invitation Secret (ફક્ત એક વખત દેખાશે)</strong><code>{inviteSecret}</code><button className="secondary" onClick={()=>navigator.clipboard.writeText(inviteSecret)}>Copy Secret</button></div>}
-          <div className="table-wrap"><table><thead><tr><th>ફોન</th><th>Role</th><th>ફ્લેટ</th><th>Status</th><th>Expiry</th><th></th></tr></thead>
+          {inviteSecret && <div className="secret"><strong>Invitation code (shown only once)</strong><code>{inviteSecret}</code><button className="secondary" onClick={()=>navigator.clipboard.writeText(inviteSecret)}>Copy Secret</button></div>}
+          <div className="table-wrap"><table><thead><tr><th>Phone</th><th>Role</th><th>Flat</th><th>Status</th><th>Expires</th><th></th></tr></thead>
             <tbody>{invitations.map(i=><tr key={i.invitationId}><td>{i.phone}</td><td>{i.role}</td><td>{i.unit ?? "—"}</td><td>{i.status}</td><td>{new Date(i.expiresAt).toLocaleString()}</td>
               <td>{i.status === "pending" && <button className="secondary" disabled={busy} onClick={()=>revokeInvitation(i.invitationId)}>Revoke</button>}</td></tr>)}
-            {!invitations.length && <tr><td colSpan={6} className="empty">કોઈ આમંત્રણ નથી.</td></tr>}</tbody></table></div>
+            {!invitations.length && <tr><td colSpan={6} className="empty">No invitations.</td></tr>}</tbody></table></div>
         </section>
       </>}
       {societyLoaded && tab === "billing" && <BillingPanel {...panelProps} />}

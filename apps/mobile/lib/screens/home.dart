@@ -1,0 +1,115 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import 'bills.dart';
+import 'complaints.dart';
+import 'gate.dart';
+import 'notices.dart';
+import 'visitors.dart';
+import '../visitor_widgets.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.membership, required this.onLogout});
+  final Membership membership;
+  final VoidCallback onLogout;
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int index = 0;
+  final subs = <StreamSubscription<RemoteMessage>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
+      subs.add(FirebaseMessaging.onMessageOpenedApp.listen((m) => _handle(m, foreground: false)));
+      FirebaseMessaging.instance.getInitialMessage().then((m) {
+        if (m != null) _handle(m, foreground: false);
+      });
+    } catch (_) {
+      // Push not available on this device; the app still works by refreshing.
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  /// Visitor at the gate → the flat owner sees the photo and OK / No buttons right away.
+  void _handle(RemoteMessage m, {required bool foreground}) {
+    if (!mounted) return;
+    final type = m.data['type'];
+    final id = m.data['id'];
+    if (widget.membership.isGuard) {
+      gateRefresh.value++;
+      if (foreground && m.notification != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${m.notification!.title ?? ''}: ${m.notification!.body ?? ''}')));
+      }
+      return;
+    }
+    if (type == 'visitor' && id is String) {
+      setState(() => index = 1);
+      showVisitorApproval(context, id);
+    } else if (foreground && m.notification != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.notification!.title ?? '')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.membership;
+    final tabs = m.isGuard
+        ? <(String, IconData, Widget)>[
+            ('Gate', Icons.shield_outlined, const GateScreen()),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+          ]
+        : <(String, IconData, Widget)>[
+            ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
+            ('Visitors', Icons.people_outline, const VisitorsScreen()),
+            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+          ];
+    final current = index < tabs.length ? index : 0;
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(m.societyName, style: const TextStyle(fontSize: 18)),
+          Text(m.isGuard ? 'Guard' : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? 'Society office' : 'Member')),
+              style: const TextStyle(fontSize: 13)),
+        ]),
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                title: const Text('Log out?'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes')),
+                ],
+              ));
+              if (ok == true) widget.onLogout();
+            },
+          ),
+        ],
+      ),
+      body: IndexedStack(index: current, children: [for (final t in tabs) t.$3]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: current,
+        onDestinationSelected: (i) => setState(() => index = i),
+        destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: t.$1)],
+      ),
+    );
+  }
+}

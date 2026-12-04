@@ -4,7 +4,7 @@ import { PoolClient } from 'pg';
 export async function writeAudit(
   client: PoolClient,
   societyId: string,
-  actorUserId: string,
+  actorUserId: string | null,
   action: string,
   entityType: string,
   entityId: string | null,

@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
@@ -35,7 +36,10 @@ export function canChangeStatus(ctx: TenantContext, complaint: { status: string;
 
 @Injectable()
 export class ComplaintsService {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(
+    private readonly tenantDb: TenantDatabaseService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   async list(ctx: TenantContext, query: { status?: string; page?: string; pageSize?: string }) {
     const { page, pageSize, offset } = pagination(query.page, query.pageSize);
@@ -97,8 +101,8 @@ export class ComplaintsService {
   async addComment(ctx: TenantContext, complaintId: string, body: Record<string, unknown>) {
     assertUuid(complaintId, 'complaintId');
     const text = requiredText(body.body, 'Comment', 2000);
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
-      await this.loadVisible(client, ctx, complaintId);
+    const { saved, complaint } = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const complaint = await this.loadVisible(client, ctx, complaintId);
       const result = await client.query(
         `INSERT INTO complaint_comments (society_id, complaint_id, author_id, body)
          VALUES ($1,$2,$3,$4)
@@ -106,8 +110,18 @@ export class ComplaintsService {
         [ctx.societyId, complaintId, ctx.membership.userId, text],
       );
       await client.query('UPDATE complaints SET updated_at = now() WHERE society_id = $1 AND id = $2', [ctx.societyId, complaintId]);
-      return result.rows[0];
+      return { saved: result.rows[0], complaint };
     });
+    {
+      // Office replies go to the person who complained; their replies go to the office.
+      const audience = complaint.createdBy === ctx.membership.userId
+        ? { kind: 'roles' as const, roles: ['society_admin', 'committee_member'] }
+        : { kind: 'users' as const, userIds: [complaint.createdBy] };
+      void this.notifications?.notify(ctx.societyId, audience, {
+        title: 'New reply on your complaint', body: String(complaint.title ?? ''), data: { type: 'complaint', id: complaintId },
+      }, ctx.membership.userId);
+    }
+    return saved;
   }
 
   async updateStatus(ctx: TenantContext, complaintId: string, body: Record<string, unknown>) {
@@ -116,8 +130,12 @@ export class ComplaintsService {
     if (next === 'open') throw new BadRequestException('Use "reopened" to reopen a complaint');
     const assignedTo = optionalUuid(body.assignedTo, 'assignedTo');
     if (assignedTo && !isManagement(ctx)) throw new ForbiddenException('Only the society office can assign complaints');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    let createdBy = '';
+    let title = '';
+    const updated = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const current = await this.loadVisible(client, ctx, complaintId, true);
+      createdBy = current.createdBy;
+      title = String(current.title ?? '');
       if (!canChangeStatus(ctx, current, next)) {
         throw new ForbiddenException(`Complaint cannot be moved from ${current.status} to ${next}`);
       }
@@ -142,6 +160,13 @@ export class ComplaintsService {
       });
       return result.rows[0];
     });
+    if (createdBy && createdBy !== ctx.membership.userId) {
+      const labels: Record<string, string> = { assigned: 'Assigned', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
+      void this.notifications?.notify(ctx.societyId, { kind: 'users', userIds: [createdBy] }, {
+        title: `Complaint ${(labels[next] ?? next).toLowerCase()}`, body: title, data: { type: 'complaint', id: complaintId },
+      });
+    }
+    return updated;
   }
 
   private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string) {
