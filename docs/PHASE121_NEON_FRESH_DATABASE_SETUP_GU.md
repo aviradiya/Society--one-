@@ -46,3 +46,16 @@ Repository root માં:
 - Existing database માટે upgrade/migration path
 
 આ checks અલગથી કરવાની રહેશે. Live Neon પર કોઈ migration આ દસ્તાવેજ લખવાથી આપમેળે ચલાતી નથી.
+
+
+## GitHub Actions દ્વારા manual deploy
+
+Repository માં `.github/workflows/neon-fresh-db-deploy.yml` workflow ઉમેરાયેલ છે. આ workflow આપમેળે deploy કરતું નથી; માત્ર GitHub Actions માંથી manual trigger થાય છે.
+
+1. GitHub Repository → Settings → Environments માં `neon-production` environment બનાવો.
+2. તે environment માં `NEON_DATABASE_URL` નામનું secret ઉમેરો. Secret માં Neon PostgreSQL URL અને `sslmode=require` હોવું જોઈએ.
+3. GitHub → Actions → Neon Fresh Database Deploy → Run workflow ખોલો.
+4. ફક્ત ખાતરી હોય કે પસંદ કરેલી Neon database નવી અને ખાલી છે ત્યારે જ `confirm_empty_database` ને true કરો.
+5. Workflow preflight પછી migrations 001–003, synthetic demo seed અને post-deploy checks ચલાવે છે.
+
+જો environment/secret configure ન હોય તો workflow સ્પષ્ટ error સાથે અટકશે. આ workflow કોઈ populated database માટે નથી. Existing data હોય તો આ manual deploy ચલાવશો નહીં.
