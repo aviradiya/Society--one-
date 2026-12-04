@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, TooManyRequestsException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, HttpException, HttpStatus } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PhotoStorageService, UploadedPhoto, validatePhoto } from './photo-storage.service';
 import { createHash, randomInt, randomUUID } from 'crypto';
@@ -245,7 +245,7 @@ export class VisitorsService {
         [ctx.societyId, ctx.membership.userId],
       );
       if (recent.rows[0].attempts >= 5) {
-        throw new TooManyRequestsException('Too many invalid pass codes. Try again after 15 minutes.');
+        throw new HttpException('Too many invalid pass codes. Try again after 15 minutes.', HttpStatus.TOO_MANY_REQUESTS);
       }
       const pass = await client.query(
         `SELECT id, unit_id AS "unitId" FROM visitor_passes
