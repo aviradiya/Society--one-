@@ -9,8 +9,9 @@ type Complaint = {
   comments?: { commentId: string; body: string; authorName: string | null; createdAt: string }[];
 };
 
+const COMPLAINT_STATUSES = ["open", "assigned", "in_progress", "resolved", "closed", "reopened"];
 const NEXT_STATUSES = ["assigned", "in_progress", "resolved", "closed", "reopened"];
-const PRIORITY_LABELS: Record<string, string> = { low: "ઓછી", normal: "સામાન્ય", high: "વધુ", urgent: "તાત્કાલિક" };
+const PRIORITY_LABELS: Record<string, string> = { low: "Low", normal: "Normal", high: "High", urgent: "Urgent" };
 
 export default function ComplaintsPanel({ api, busy, run, units }: PanelProps) {
   const [items, setItems] = useState<Complaint[]>([]);
@@ -19,79 +20,76 @@ export default function ComplaintsPanel({ api, busy, run, units }: PanelProps) {
   const [comment, setComment] = useState("");
   const [form, setForm] = useState({ title: "", description: "", category: "Maintenance", priority: "normal", unitId: "" });
 
-  const load = () => run(async () => {
-    const data = await api(`/society/complaints?pageSize=100${filter ? `&status=${filter}` : ""}`);
-    setItems(data.items);
-  });
-
+  const reload = async () => setItems((await api(`/society/complaints?pageSize=100${filter ? `&status=${filter}` : ""}`)).items);
+  const load = () => run(reload);
   const open = (id: string) => run(async () => setSelected(await api(`/society/complaints/${id}`)));
 
   const create = (e: FormEvent) => { e.preventDefault(); run(async () => {
     await api("/society/complaints", { method: "POST", body: JSON.stringify({ ...form, unitId: form.unitId || null }) });
     setForm({ ...form, title: "", description: "" });
-    const data = await api("/society/complaints?pageSize=100"); setItems(data.items);
-  }, "ફરિયાદ નોંધાઈ."); };
+    await reload();
+  }, "Complaint recorded."); };
 
   const addComment = (e: FormEvent) => { e.preventDefault(); if (!selected) return; run(async () => {
     await api(`/society/complaints/${selected.complaintId}/comments`, { method: "POST", body: JSON.stringify({ body: comment }) });
     setComment(""); setSelected(await api(`/society/complaints/${selected.complaintId}`));
-  }, "જવાબ ઉમેરાયો."); };
+  }, "Reply added."); };
 
   const changeStatus = (status: string) => { if (!selected || !status) return; run(async () => {
     await api(`/society/complaints/${selected.complaintId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
     setSelected(await api(`/society/complaints/${selected.complaintId}`));
-    const data = await api(`/society/complaints?pageSize=100${filter ? `&status=${filter}` : ""}`); setItems(data.items);
-  }, "સ્ટેટસ બદલાયું."); };
+    await reload();
+  }, "Status updated."); };
 
   return <>
     <section className="panel">
-      <div className="section-title"><h2>ફરિયાદો</h2><span>{items.length} shown</span></div>
+      <div className="section-title"><h2>Complaints</h2><span>{items.length} shown</span></div>
       <div className="inline">
         <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Status filter">
-          <option value="">બધી ફરિયાદો</option>
-          {Object.keys(STATUS_LABELS).slice(0, 6).map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+          <option value="">All complaints</option>
+          {COMPLAINT_STATUSES.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
         </select>
         <button className="secondary" onClick={load} disabled={busy}>Load</button>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>વિષય</th><th>ફ્લેટ</th><th>પ્રાથમિકતા</th><th>Status</th><th>તારીખ</th></tr></thead>
+      <div className="table-wrap"><table><thead><tr><th>Subject</th><th>Flat</th><th>Priority</th><th>Status</th><th>Raised</th></tr></thead>
         <tbody>{items.map(c => <tr key={c.complaintId} className="clickable" onClick={() => open(c.complaintId)}>
-          <td>{c.title}<div className="hint">{c.category} · {c.commentCount ?? 0} જવાબ</div></td><td>{c.unitNumber ?? "સામાન્ય વિસ્તાર"}</td>
+          <td>{c.title}<div className="hint">{c.category} · {c.commentCount ?? 0} replies</div></td><td>{c.unitNumber ?? "Common area"}</td>
           <td>{PRIORITY_LABELS[c.priority] ?? c.priority}</td><td><StatusPill value={c.status} /></td><td>{dateTime(c.createdAt)}</td></tr>)}
-        {!items.length && <tr><td colSpan={5} className="empty">ફરિયાદો જોવા Load દબાવો.</td></tr>}</tbody></table></div>
+        {!items.length && <tr><td colSpan={5} className="empty">Press Load to see complaints.</td></tr>}</tbody></table></div>
     </section>
 
     {selected && <section className="panel">
-      <div className="section-title"><h2>{selected.title}</h2><button className="secondary" onClick={() => setSelected(null)}>બંધ કરો</button></div>
+      <div className="section-title"><h2>{selected.title}</h2><button className="secondary" onClick={() => setSelected(null)}>Close</button></div>
       <p>{selected.description}</p>
-      <p className="hint">{selected.unitNumber ?? "સામાન્ય વિસ્તાર"} · {selected.createdByName ?? "—"} · {dateTime(selected.createdAt)} · <StatusPill value={selected.status} /></p>
-      <label>સ્ટેટસ બદલો</label>
+      <p className="hint">{selected.unitNumber ?? "Common area"} · {selected.createdByName ?? "—"} · {dateTime(selected.createdAt)} · <StatusPill value={selected.status} /></p>
+      <label>Change status</label>
       <select value="" onChange={e => changeStatus(e.target.value)} disabled={busy}>
-        <option value="">પસંદ કરો…</option>
+        <option value="">Choose…</option>
         {NEXT_STATUSES.filter(s => s !== selected.status).map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
       </select>
-      <h3>જવાબો</h3>
+      <h3>Replies</h3>
       {(selected.comments ?? []).map(c => <div key={c.commentId} className="comment"><strong>{c.authorName ?? "—"}</strong> <span className="hint">{dateTime(c.createdAt)}</span><p>{c.body}</p></div>)}
-      {!selected.comments?.length && <p className="hint">હજુ કોઈ જવાબ નથી.</p>}
+      {!selected.comments?.length && <p className="hint">No replies yet.</p>}
       <form onSubmit={addComment}>
-        <label>જવાબ લખો</label><textarea value={comment} onChange={e => setComment(e.target.value)} required maxLength={2000} />
-        <button disabled={busy}>જવાબ મોકલો</button>
+        <label>Write a reply</label><textarea value={comment} onChange={e => setComment(e.target.value)} required maxLength={2000} />
+        <button disabled={busy}>Send reply</button>
       </form>
     </section>}
 
     <section className="panel">
-      <h2>નવી ફરિયાદ નોંધો</h2>
+      <h2>Record a complaint</h2>
       <form onSubmit={create}>
-        <label>વિષય</label><input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required maxLength={180} placeholder="જેમ કે B વિંગની લિફ્ટ બંધ છે" />
-        <label>વિગત</label><textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} required maxLength={4000} />
+        <label>Subject</label><input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required maxLength={180} placeholder="e.g. B wing lift not working" />
+        <label>Details</label><textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} required maxLength={4000} />
         <div className="inline">
-          <div style={{ flex: 1 }}><label>પ્રકાર</label><select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
+          <div style={{ flex: 1 }}><label>Category</label><select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
             {["Maintenance", "Plumbing", "Electrical", "Lift", "Security", "Cleaning", "Parking", "Other"].map(c => <option key={c}>{c}</option>)}</select></div>
-          <div style={{ flex: 1 }}><label>પ્રાથમિકતા</label><select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
+          <div style={{ flex: 1 }}><label>Priority</label><select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
             {Object.entries(PRIORITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div style={{ flex: 1 }}><label>ફ્લેટ</label><select value={form.unitId} onChange={e => setForm({ ...form, unitId: e.target.value })}>
-            <option value="">સામાન્ય વિસ્તાર</option>{units.filter(u => u.status === "active").map(u => <option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select></div>
+          <div style={{ flex: 1 }}><label>Flat</label><select value={form.unitId} onChange={e => setForm({ ...form, unitId: e.target.value })}>
+            <option value="">Common area</option>{units.filter(u => u.status === "active").map(u => <option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select></div>
         </div>
-        <button disabled={busy}>ફરિયાદ નોંધો</button>
+        <button disabled={busy}>Record complaint</button>
       </form>
     </section>
   </>;

@@ -5,7 +5,7 @@ import 'api.dart';
 import 'widgets.dart';
 
 const visitorTypeLabels = <String, String>{
-  'guest': 'મહેમાન', 'service': 'કારીગર / સર્વિસ', 'delivery': 'ડિલિવરી', 'cab': 'કેબ', 'other': 'અન્ય',
+  'guest': 'Guest', 'service': 'Service / worker', 'delivery': 'Delivery', 'cab': 'Cab', 'other': 'Other',
 };
 
 /// Loads a private visitor photo through the API (login required).
@@ -54,7 +54,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('ગેટ પર કોઈ આવ્યું છે', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text('Someone is at the gate', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         Center(child: v['hasPhoto'] == true ? VisitorPhoto(visitorId: visitorId, size: 220) : const Icon(Icons.person, size: 120, color: Colors.grey)),
         const SizedBox(height: 16),
@@ -66,7 +66,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
             onTap: () => Clipboard.setData(ClipboardData(text: v['phone'] as String)),
             child: _row(Icons.phone, '${v['phone']}  (copy)'),
           ),
-        _row(Icons.home_outlined, 'ફ્લેટ ${v['unitNumber'] ?? ''}'),
+        _row(Icons.home_outlined, 'Flat ${v['unitNumber'] ?? ''}'),
         _row(Icons.schedule, shortDateTime(v['entryAt'] as String?)),
         const SizedBox(height: 20),
         if (pending)
@@ -74,19 +74,19 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
             Expanded(child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: Colors.red, padding: const EdgeInsets.all(14)),
               onPressed: () async {
-                final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'rejected'}), success: 'ના પાડી. ગાર્ડને જાણ થઈ.');
+                final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'rejected'}), success: 'Denied. The guard has been told.');
                 if (ok && ctx.mounted) Navigator.pop(ctx, true);
               },
-              icon: const Icon(Icons.close), label: const Text('ના, અંદર નહીં'),
+              icon: const Icon(Icons.close), label: const Text('Deny'),
             )),
             const SizedBox(width: 12),
             Expanded(child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(14)),
               onPressed: () async {
-                final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'approved'}), success: 'OK આપ્યું. ગાર્ડ અંદર મોકલશે.');
+                final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'approved'}), success: 'Approved. The guard will let them in.');
                 if (ok && ctx.mounted) Navigator.pop(ctx, true);
               },
-              icon: const Icon(Icons.check), label: const Text('OK, આવવા દો'),
+              icon: const Icon(Icons.check), label: const Text('Approve'),
             )),
           ])
         else

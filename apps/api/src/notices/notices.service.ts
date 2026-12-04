@@ -21,7 +21,7 @@ export class NoticesService {
   private announce(ctx: TenantContext, notice: { noticeId: string; title: string; priority: string }) {
     const prefix = notice.priority === 'emergency' ? '🚨 ' : notice.priority === 'important' ? '📢 ' : '';
     void this.notifications?.notify(ctx.societyId, { kind: 'society' }, {
-      title: `${prefix}નવી નોટિસ`, body: notice.title, data: { type: 'notice', id: notice.noticeId },
+      title: `${prefix}New notice`, body: notice.title, data: { type: 'notice', id: notice.noticeId },
     }, ctx.membership.userId);
   }
 

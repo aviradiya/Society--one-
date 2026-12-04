@@ -12,6 +12,24 @@ export const PAYMENT_METHODS = ['upi', 'cash', 'cheque', 'bank_transfer', 'other
 export const CALCULATION_METHODS = ['fixed', 'per_sqft'] as const;
 const ADMIN_ONLY = ['society_admin'] as const;
 const PERIOD_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+export const UPI_ID_RE = /^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;
+/** A UPI transaction's bank reference (UTR / RRN) is 12 digits. */
+export const UPI_UTR_RE = /^\d{12}$/;
+
+/**
+ * Standard UPI deep link (NPCI "upi://pay"). Opens GPay / PhonePe / Paytm / BHIM
+ * with the society's UPI ID, the exact amount and the bill number pre-filled.
+ */
+export function buildUpiUri(input: { upiId: string; payeeName: string; amountPaise: number; note: string }) {
+  const params = new URLSearchParams({
+    pa: input.upiId,
+    pn: input.payeeName,
+    am: (input.amountPaise / 100).toFixed(2),
+    cu: 'INR',
+    tn: input.note.slice(0, 50),
+  });
+  return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+}
 
 export interface ChargeHead { id: string; name: string; calculationMethod: string; defaultAmountPaise: string | number }
 export interface BillableUnit { id: string; unitNumber: string; areaSqft: string | number | null }
@@ -103,6 +121,56 @@ export class BillingService {
     });
   }
 
+  // ---------- Society UPI ----------
+
+  async getUpiSettings(ctx: TenantContext) {
+    requireRole(ctx, MANAGEMENT_ROLES, 'Only the society office can view payment settings');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT upi_id AS "upiId", COALESCE(upi_payee_name, name) AS "payeeName" FROM societies WHERE id = $1`,
+        [ctx.societyId],
+      );
+      return result.rows[0] ?? { upiId: null, payeeName: null };
+    });
+  }
+
+  async setUpiSettings(ctx: TenantContext, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can change the UPI ID');
+    const upiId = requiredText(body.upiId, 'UPI ID', 256).replace(/\s+/g, '');
+    if (!UPI_ID_RE.test(upiId)) throw new BadRequestException('Enter a valid UPI ID, for example greenpark@sbi');
+    const payeeName = requiredText(body.payeeName, 'Account holder name', 100);
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `UPDATE societies SET upi_id = $2, upi_payee_name = $3 WHERE id = $1
+         RETURNING upi_id AS "upiId", upi_payee_name AS "payeeName"`,
+        [ctx.societyId, upiId, payeeName],
+      );
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'society.upi_updated', 'society', ctx.societyId, { upiId });
+      return result.rows[0];
+    });
+  }
+
+  /** The UPI link a resident opens to pay a bill's remaining balance directly to the society. */
+  async upiPaymentLink(ctx: TenantContext, invoiceId: string) {
+    assertUuid(invoiceId, 'invoiceId');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId);
+      if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
+      if (invoice.balancePaise <= 0) throw new ConflictException('This bill is already fully paid');
+      const society = await client.query(
+        `SELECT upi_id AS "upiId", COALESCE(upi_payee_name, name) AS "payeeName" FROM societies WHERE id = $1`,
+        [ctx.societyId],
+      );
+      const { upiId, payeeName } = society.rows[0] ?? {};
+      if (!upiId) throw new ConflictException('The society has not added its UPI ID yet. Please contact the office.');
+      const note = `Maint ${invoice.invoiceNumber}`;
+      return {
+        upiUri: buildUpiUri({ upiId, payeeName, amountPaise: invoice.balancePaise, note }),
+        upiId, payeeName, amountPaise: invoice.balancePaise, invoiceNumber: invoice.invoiceNumber, note,
+      };
+    });
+  }
+
   // ---------- Invoices ----------
 
   /**
@@ -164,7 +232,7 @@ export class BillingService {
     });
     if (generated.created > 0) {
       void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['resident', 'committee_member'] }, {
-        title: 'નવું મેન્ટેનન્સ બિલ', body: `${body.billingPeriod} નું બિલ આવી ગયું છે. છેલ્લી તારીખ ${dueDate}`, data: { type: 'invoice' },
+        title: 'New maintenance bill', body: `Your bill for ${body.billingPeriod} is ready. Due date: ${dueDate}`, data: { type: 'invoice' },
       }, ctx.membership.userId);
     }
     return generated;
@@ -266,6 +334,9 @@ export class BillingService {
     const method = oneOf(body.method, PAYMENT_METHODS, 'method');
     const utr = optionalText(body.utrReference, 'UTR / reference', 100);
     if ((method === 'upi' || method === 'bank_transfer') && !utr) throw new BadRequestException('UTR / transaction reference is required for UPI and bank transfers');
+    if (method === 'upi' && utr && !UPI_UTR_RE.test(utr)) {
+      throw new BadRequestException('Enter the 12-digit UTR / UPI reference number shown in your UPI app');
+    }
     const idempotencyKey = requiredText(body.idempotencyKey, 'idempotencyKey', 160);
     const verifyNow = body.verifyNow === true;
     if (verifyNow && ctx.membership.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can verify payments');
@@ -278,6 +349,14 @@ export class BillingService {
 
       const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId, true);
       if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
+      if (utr) {
+        // One bank transfer can only pay once: stops the same UTR being submitted twice.
+        const reused = await client.query(
+          `SELECT 1 FROM payments WHERE society_id = $1 AND utr_reference = $2 AND status IN ('pending','claimed','verified') LIMIT 1`,
+          [ctx.societyId, utr],
+        );
+        if (reused.rowCount) throw new ConflictException('This UTR / reference number has already been submitted');
+      }
       const balance = invoice.totalPaise - invoice.paidPaise;
       if (balance <= 0) throw new ConflictException('This bill is already fully paid');
       if (amount > balance) throw new BadRequestException(`Amount is more than the balance due (₹${(balance / 100).toFixed(2)})`);
@@ -328,8 +407,8 @@ export class BillingService {
   /** Tells the flat its payment was accepted. */
   paymentReceived(societyId: string, verified: { unitId: string; amountPaise: number; invoiceStatus: string }) {
     void this.notifications?.notify(societyId, { kind: 'unit', unitId: verified.unitId }, {
-      title: 'પેમેન્ટ મળી ગયું ✅',
-      body: `₹${(verified.amountPaise / 100).toFixed(2)} જમા થયા${verified.invoiceStatus === 'paid' ? '. બિલ પૂરું ભરાઈ ગયું.' : ''}`,
+      title: 'Payment received ✅',
+      body: `₹${(verified.amountPaise / 100).toFixed(2)} received${verified.invoiceStatus === 'paid' ? '. Bill fully paid.' : ''}`,
       data: { type: 'invoice' },
     });
   }

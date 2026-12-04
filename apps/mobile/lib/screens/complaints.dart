@@ -25,21 +25,21 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('નવી ફરિયાદ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'વિષય')),
-          TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'વિગત')),
+          const Text('New complaint', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'Subject')),
+          TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Details')),
           DropdownButtonFormField<String>(
-            initialValue: category, decoration: const InputDecoration(labelText: 'પ્રકાર'),
+            initialValue: category, decoration: const InputDecoration(labelText: 'Category'),
             items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
             onChanged: (v) => setSheet(() => category = v ?? category),
           ),
           DropdownButtonFormField<String>(
-            initialValue: priority, decoration: const InputDecoration(labelText: 'કેટલું તાત્કાલિક'),
+            initialValue: priority, decoration: const InputDecoration(labelText: 'Priority'),
             items: const [
-              DropdownMenuItem(value: 'low', child: Text('ઓછું')),
-              DropdownMenuItem(value: 'normal', child: Text('સામાન્ય')),
-              DropdownMenuItem(value: 'high', child: Text('વધુ')),
-              DropdownMenuItem(value: 'urgent', child: Text('તાત્કાલિક')),
+              DropdownMenuItem(value: 'low', child: Text('Low')),
+              DropdownMenuItem(value: 'normal', child: Text('Normal')),
+              DropdownMenuItem(value: 'high', child: Text('High')),
+              DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
             ],
             onChanged: (v) => setSheet(() => priority = v ?? priority),
           ),
@@ -51,13 +51,13 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
               }));
               if (ok && ctx.mounted) Navigator.pop(ctx, true);
             },
-            child: const Padding(padding: EdgeInsets.all(12), child: Text('ફરિયાદ મોકલો')),
+            child: const Padding(padding: EdgeInsets.all(12), child: Text('Submit complaint')),
           ),
         ]),
       )),
     );
     if (saved == true && mounted) {
-      showMessage(context, 'ફરિયાદ નોંધાઈ');
+      showMessage(context, 'Complaint submitted to the committee');
       listKey.currentState?.refresh();
     }
   }
@@ -68,12 +68,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       LoadingList(
         key: listKey,
         load: () async => ((await Api.instance.get('/society/complaints?pageSize=50')) as Map)['items'] as List,
-        empty: 'કોઈ ફરિયાદ નથી.',
+        empty: 'No complaints.',
         itemBuilder: (context, c, refresh) => Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: ListTile(
             title: Text(c['title'] as String),
-            subtitle: Text('${c['category']} · ${shortDate(c['createdAt'] as String?)} · ${c['commentCount'] ?? 0} જવાબ'),
+            subtitle: Text('${c['category']} · ${shortDate(c['createdAt'] as String?)} · ${c['commentCount'] ?? 0} replies'),
             trailing: StatusChip(c['status'] as String),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
@@ -82,7 +82,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ),
         ),
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(onPressed: create, icon: const Icon(Icons.add), label: const Text('નવી ફરિયાદ'))),
+      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(onPressed: create, icon: const Icon(Icons.add), label: const Text('New complaint'))),
     ]);
   }
 }
@@ -119,7 +119,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
   }
 
   Future<void> setStatus(String status) async {
-    await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'બદલાયું');
+    await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'Updated');
     load();
   }
 
@@ -129,7 +129,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
     final status = d?['status'] as String?;
     final mine = d?['createdBy'] == widget.membership.json['userId'];
     return Scaffold(
-      appBar: AppBar(title: const Text('ફરિયાદ')),
+      appBar: AppBar(title: const Text('Complaint')),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [
@@ -141,12 +141,12 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                 Text('${d['category']} · ${shortDateTime(d['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
                 if (mine && status == 'resolved')
                   Padding(padding: const EdgeInsets.only(top: 12), child: Row(children: [
-                    Expanded(child: FilledButton(onPressed: () => setStatus('closed'), child: const Text('બરાબર છે, બંધ કરો'))),
+                    Expanded(child: FilledButton(onPressed: () => setStatus('closed'), child: const Text('Resolved, close it'))),
                     const SizedBox(width: 8),
-                    Expanded(child: OutlinedButton(onPressed: () => setStatus('reopened'), child: const Text('હજી પ્રશ્ન છે'))),
+                    Expanded(child: OutlinedButton(onPressed: () => setStatus('reopened'), child: const Text('Still a problem'))),
                   ])),
                 if (mine && status == 'closed')
-                  TextButton(onPressed: () => setStatus('reopened'), child: const Text('ફરી ખોલો')),
+                  TextButton(onPressed: () => setStatus('reopened'), child: const Text('Reopen')),
                 const Divider(height: 32),
                 for (final c in (d['comments'] as List? ?? []))
                   ListTile(
@@ -158,7 +158,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
               SafeArea(child: Padding(
                 padding: const EdgeInsets.all(8),
                 child: Row(children: [
-                  Expanded(child: TextField(controller: reply, decoration: const InputDecoration(hintText: 'જવાબ લખો…', border: OutlineInputBorder()))),
+                  Expanded(child: TextField(controller: reply, decoration: const InputDecoration(hintText: 'Write a reply…', border: OutlineInputBorder()))),
                   IconButton(onPressed: send, icon: const Icon(Icons.send)),
                 ]),
               )),

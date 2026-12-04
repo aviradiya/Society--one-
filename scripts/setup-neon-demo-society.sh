@@ -16,11 +16,11 @@ bash "$PREFLIGHT"
 }
 
 mapfile -t migrations < <(find "$MIGRATIONS" -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' -print | sort)
-[[ "${#migrations[@]}" -eq 3 ]] || {
-  echo "STOP: Expected exactly the reviewed migrations 001-003; found ${#migrations[@]}." >&2
+[[ "${#migrations[@]}" -eq 4 ]] || {
+  echo "STOP: Expected exactly the reviewed migrations 001-004; found ${#migrations[@]}." >&2
   exit 1
 }
-for expected in 001_initial_schema.sql 002_tenant_rls.sql 003_society_invitations.sql; do
+for expected in 001_initial_schema.sql 002_tenant_rls.sql 003_society_invitations.sql 004_society_upi.sql; do
   found=0
   for file in "${migrations[@]}"; do [[ "${file##*/}" == "$expected" ]] && found=1; done
   [[ "$found" -eq 1 ]] || { echo "STOP: Missing reviewed migration $expected." >&2; exit 1; }

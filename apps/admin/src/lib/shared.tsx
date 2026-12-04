@@ -22,7 +22,7 @@ export function rupees(paise: number | string | null | undefined) {
 
 export function toPaise(rupeeText: string) {
   const value = Number(rupeeText);
-  if (!Number.isFinite(value) || value <= 0) throw new Error("રકમ સાચી લખો (0 થી વધુ)");
+  if (!Number.isFinite(value) || value <= 0) throw new Error("Enter a valid amount greater than 0");
   return Math.round(value * 100);
 }
 
@@ -45,10 +45,10 @@ export function newKey() {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-  open: "ખુલ્લી", assigned: "સોંપાયેલ", in_progress: "કામ ચાલુ", resolved: "ઉકેલાઈ", closed: "બંધ", reopened: "ફરી ખોલી",
-  pending: "રાહ જુએ છે", approved: "મંજૂર", rejected: "નામંજૂર", not_required: "જરૂર નથી",
-  issued: "બાકી", part_paid: "થોડું ભરાયું", paid: "ભરાઈ ગયું", overdue: "મુદત વીતી", void: "રદ",
-  claimed: "ચકાસણી બાકી", verified: "ચકાસાયેલ", failed: "નામંજૂર", refunded: "પરત",
+  open: "Open", assigned: "Assigned", in_progress: "In progress", resolved: "Resolved", closed: "Closed", reopened: "Reopened",
+  pending: "Waiting", approved: "Approved", rejected: "Denied", not_required: "Not required",
+  issued: "Due", part_paid: "Part paid", paid: "Paid", overdue: "Overdue", void: "Cancelled",
+  claimed: "To verify", verified: "Verified", failed: "Rejected", refunded: "Refunded",
 };
 
 export function StatusPill({ value }: { value: string }) {

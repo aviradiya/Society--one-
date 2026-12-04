@@ -103,10 +103,10 @@ export class VisitorsService {
       if (photoKey) await this.photos?.remove(photoKey);
       throw error;
     }
-    const typeLabels: Record<string, string> = { guest: 'મહેમાન', delivery: 'ડિલિવરી', cab: 'કેબ', service: 'કારીગર / સર્વિસ', other: 'અન્ય' };
+    const typeLabels: Record<string, string> = { guest: 'Guest', delivery: 'Delivery', cab: 'Cab', service: 'Service / worker', other: 'Other' };
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
-      title: `${visitorName} ગેટ પર છે`,
-      body: `${typeLabels[visitorType]} · ${purpose} · ${phone}. મંજૂરી આપવા એપ ખોલો`,
+      title: `${visitorName} is at the gate`,
+      body: `${typeLabels[visitorType]} · ${purpose} · ${phone}. Tap to approve or deny.`,
       data: { type: 'visitor', id: visitorId },
     });
     return { ...saved, photoSaved: Boolean(photoKey) };
@@ -173,8 +173,8 @@ export class VisitorsService {
       return result.rows[0];
     });
     void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['guard'] }, {
-      title: decision === 'approved' ? 'મહેમાનને અંદર જવા દો' : 'મહેમાનને રોકો',
-      body: decision === 'approved' ? 'ફ્લેટે મંજૂરી આપી છે' : 'ફ્લેટે મંજૂરી નથી આપી',
+      title: decision === 'approved' ? 'Approved: let the visitor in' : 'Denied: do not let the visitor in',
+      body: decision === 'approved' ? 'The flat has approved the entry' : 'The flat has denied the entry',
       data: { type: 'visitor', id: visitorId },
     });
     return decided;
@@ -256,7 +256,7 @@ export class VisitorsService {
       return visitor.rows[0];
     });
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId: entered.unitId }, {
-      title: `${visitorName} આવી ગયા`, body: 'તમારા ગેસ્ટ પાસથી અંદર આવ્યા', data: { type: 'visitor', id: entered.visitorId },
+      title: `${visitorName} has arrived`, body: 'Entered using your guest pass', data: { type: 'visitor', id: entered.visitorId },
     });
     return entered;
   }

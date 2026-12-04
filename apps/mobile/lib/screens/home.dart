@@ -70,21 +70,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final m = widget.membership;
     final tabs = m.isGuard
         ? <(String, IconData, Widget)>[
-            ('ગેટ', Icons.shield_outlined, const GateScreen()),
-            ('નોટિસ', Icons.campaign_outlined, const NoticesScreen()),
+            ('Gate', Icons.shield_outlined, const GateScreen()),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ]
         : <(String, IconData, Widget)>[
-            ('બિલ', Icons.receipt_long_outlined, BillsScreen(membership: m)),
-            ('મહેમાન', Icons.people_outline, const VisitorsScreen()),
-            ('ફરિયાદ', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('નોટિસ', Icons.campaign_outlined, const NoticesScreen()),
+            ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
+            ('Visitors', Icons.people_outline, const VisitorsScreen()),
+            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ];
     final current = index < tabs.length ? index : 0;
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(m.societyName, style: const TextStyle(fontSize: 18)),
-          Text(m.isGuard ? 'ગાર્ડ' : (m.unitNumber != null ? 'ફ્લેટ ${m.unitNumber}' : (m.isOffice ? 'સોસાયટી ઓફિસ' : 'સભ્ય')),
+          Text(m.isGuard ? 'Guard' : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? 'Society office' : 'Member')),
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
@@ -93,10 +93,10 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.logout),
             onPressed: () async {
               final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-                title: const Text('Logout કરવું છે?'),
+                title: const Text('Log out?'),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ના')),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('હા')),
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes')),
                 ],
               ));
               if (ok == true) widget.onLogout();

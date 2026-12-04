@@ -61,7 +61,7 @@ describe('BillingService', () => {
       [/INSERT INTO payments/, { rows: [{ paymentId: ROW_ID, status: 'claimed', amountPaise: '150000' }] }],
     ]);
     const result = await new BillingService(db).recordPayment(ctx('resident'), {
-      invoiceId: ROW_ID, amountPaise: 150000, method: 'upi', utrReference: 'UTR123', idempotencyKey: 'k1',
+      invoiceId: ROW_ID, amountPaise: 150000, method: 'upi', utrReference: '412345678901', idempotencyKey: 'k1',
     });
     expect(result.status).toBe('claimed');
     expect(calls.some((c) => c.sql.includes("status = 'verified'") && c.sql.startsWith('UPDATE'))).toBe(false);

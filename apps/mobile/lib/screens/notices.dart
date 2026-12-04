@@ -10,7 +10,7 @@ class NoticesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return LoadingList(
       load: () async => ((await Api.instance.get('/society/notices?pageSize=50')) as Map)['items'] as List,
-      empty: 'હાલ કોઈ નોટિસ નથી.',
+      empty: 'No notices right now.',
       itemBuilder: (context, n, refresh) {
         final priority = n['priority'] as String? ?? 'normal';
         final color = priority == 'emergency' ? Colors.red : priority == 'important' ? Colors.orange : Colors.blueGrey;
@@ -24,7 +24,7 @@ class NoticesScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text(n['body'] as String),
               const SizedBox(height: 8),
-              Text('${n['createdByName'] ?? 'સોસાયટી ઓફિસ'} · ${shortDateTime(n['publishedAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${n['createdByName'] ?? 'Society office'} · ${shortDateTime(n['publishedAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
         );

@@ -9,6 +9,6 @@ void main() {
   });
 
   test('labels statuses in Gujarati', () {
-    expect(statusLabels['paid'], 'ભરાઈ ગયું');
+    expect(statusLabels['paid'], 'Paid');
   });
 }

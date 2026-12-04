@@ -23,7 +23,7 @@ class _JoinScreenState extends State<JoinScreen> {
     final ok = await attempt(context, () async {
       final result = await Api.instance.post('/society/invitations/redeem', {'secret': code.text.trim()}) as Map;
       await Api.instance.saveSociety(result['societyId'] as String);
-    }, success: 'સોસાયટીમાં જોડાઈ ગયા');
+    }, success: 'You have joined the society');
     if (mounted) setState(() => busy = false);
     if (ok) widget.onJoined();
   }
@@ -31,7 +31,7 @@ class _JoinScreenState extends State<JoinScreen> {
   Future<void> useExisting() async {
     final id = societyId.text.trim();
     if (!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id)) {
-      showMessage(context, 'Society ID સાચો લખો');
+      showMessage(context, 'Enter a valid Society ID');
       return;
     }
     await Api.instance.saveSociety(id);
@@ -41,19 +41,19 @@ class _JoinScreenState extends State<JoinScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('સોસાયટીમાં જોડાઓ'), actions: [TextButton(onPressed: widget.onLogout, child: const Text('Logout'))]),
+      appBar: AppBar(title: const Text('Join your society'), actions: [TextButton(onPressed: widget.onLogout, child: const Text('Logout'))]),
       body: ListView(padding: const EdgeInsets.all(24), children: [
-        const Text('સોસાયટી ઓફિસે આપેલો આમંત્રણ કોડ અહીં લખો:'),
+        const Text('Enter the invitation code from your society office:'),
         const SizedBox(height: 12),
-        TextField(controller: code, maxLines: 2, decoration: const InputDecoration(labelText: 'આમંત્રણ કોડ', border: OutlineInputBorder())),
+        TextField(controller: code, maxLines: 2, decoration: const InputDecoration(labelText: 'Invitation code', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        FilledButton(onPressed: busy ? null : redeem, child: const Padding(padding: EdgeInsets.all(12), child: Text('જોડાઓ'))),
+        FilledButton(onPressed: busy ? null : redeem, child: const Padding(padding: EdgeInsets.all(12), child: Text('Join'))),
         const Divider(height: 48),
-        const Text('પહેલેથી સભ્ય છો અને નવો ફોન છે? Society ID લખો:'),
+        const Text('Already a member on a new phone? Enter the Society ID:'),
         const SizedBox(height: 12),
         TextField(controller: societyId, decoration: const InputDecoration(labelText: 'Society ID', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: busy ? null : useExisting, child: const Padding(padding: EdgeInsets.all(12), child: Text('ખોલો'))),
+        OutlinedButton(onPressed: busy ? null : useExisting, child: const Padding(padding: EdgeInsets.all(12), child: Text('Open'))),
       ]),
     );
   }

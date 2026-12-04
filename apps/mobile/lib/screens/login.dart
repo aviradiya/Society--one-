@@ -18,7 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> sendOtp() async {
     final number = phone.text.trim();
     if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) {
-      showMessage(context, 'મોબાઇલ નંબર +91 સાથે લખો');
+      showMessage(context, 'Enter your mobile number with +91');
       return;
     }
     setState(() => busy = true);
@@ -31,12 +31,12 @@ class _LoginScreenState extends State<LoginScreen> {
       verificationFailed: (e) {
         if (!mounted) return;
         setState(() => busy = false);
-        showMessage(context, e.message ?? 'OTP મોકલી ન શકાયો');
+        showMessage(context, e.message ?? 'Could not send OTP');
       },
       codeSent: (id, _) {
         if (!mounted) return;
         setState(() { verificationId = id; busy = false; });
-        showMessage(context, 'OTP મોકલ્યો છે');
+        showMessage(context, 'OTP sent');
       },
       codeAutoRetrievalTimeout: (_) {},
     );
@@ -49,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final credential = PhoneAuthProvider.credential(verificationId: verificationId!, smsCode: otp.text.trim());
       await FirebaseAuth.instance.signInWithCredential(credential);
     } catch (_) {
-      if (mounted) showMessage(context, 'OTP ખોટો છે અથવા સમય પૂરો થયો');
+      if (mounted) showMessage(context, 'Wrong or expired OTP');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -63,26 +63,26 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 48),
           Text('Society One', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          const Text('તમારી સોસાયટી, તમારા ફોનમાં'),
+          const Text('Your society, on your phone'),
           const SizedBox(height: 40),
           TextField(
             controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
-            decoration: const InputDecoration(labelText: 'મોબાઇલ નંબર', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Mobile number', border: OutlineInputBorder()),
           ),
           if (verificationId != null) ...[
             const SizedBox(height: 16),
             TextField(
               controller: otp, keyboardType: TextInputType.number, maxLength: 6,
-              decoration: const InputDecoration(labelText: 'SMS માં આવેલો OTP', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'OTP from SMS', border: OutlineInputBorder()),
             ),
           ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: busy ? null : (verificationId == null ? sendOtp : verify),
-            child: Padding(padding: const EdgeInsets.all(12), child: Text(busy ? 'રાહ જુઓ…' : verificationId == null ? 'OTP મોકલો' : 'Login')),
+            child: Padding(padding: const EdgeInsets.all(12), child: Text(busy ? 'Please wait…' : verificationId == null ? 'Send OTP' : 'Login')),
           ),
           if (verificationId != null)
-            TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: const Text('નંબર બદલો')),
+            TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: const Text('Change number')),
         ]),
       ),
     );

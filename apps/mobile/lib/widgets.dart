@@ -94,8 +94,8 @@ Future<String?> askText(BuildContext context, String title, {String hint = '', T
       title: Text(title),
       content: TextField(controller: controller, autofocus: true, keyboardType: keyboard, decoration: InputDecoration(hintText: hint)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('રહેવા દો')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('બરાબર')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('OK')),
       ],
     ),
   );

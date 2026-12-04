@@ -118,7 +118,7 @@ export class ComplaintsService {
         ? { kind: 'roles' as const, roles: ['society_admin', 'committee_member'] }
         : { kind: 'users' as const, userIds: [complaint.createdBy] };
       void this.notifications?.notify(ctx.societyId, audience, {
-        title: 'ફરિયાદમાં નવો જવાબ', body: String(complaint.title ?? ''), data: { type: 'complaint', id: complaintId },
+        title: 'New reply on your complaint', body: String(complaint.title ?? ''), data: { type: 'complaint', id: complaintId },
       }, ctx.membership.userId);
     }
     return saved;
@@ -161,9 +161,9 @@ export class ComplaintsService {
       return result.rows[0];
     });
     if (createdBy && createdBy !== ctx.membership.userId) {
-      const labels: Record<string, string> = { assigned: 'સોંપાઈ', in_progress: 'કામ ચાલુ', resolved: 'ઉકેલાઈ ગઈ', closed: 'બંધ', reopened: 'ફરી ખોલી' };
+      const labels: Record<string, string> = { assigned: 'Assigned', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
       void this.notifications?.notify(ctx.societyId, { kind: 'users', userIds: [createdBy] }, {
-        title: `ફરિયાદ: ${labels[next] ?? next}`, body: title, data: { type: 'complaint', id: complaintId },
+        title: `Complaint ${(labels[next] ?? next).toLowerCase()}`, body: title, data: { type: 'complaint', id: complaintId },
       });
     }
     return updated;

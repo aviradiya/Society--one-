@@ -20,13 +20,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   String? setupError;
   if (_firebaseOptions.apiKey.isEmpty || _firebaseOptions.appId.isEmpty || apiBaseUrl.isEmpty) {
-    setupError = 'આ એપ હજી setup થઈ નથી.\nFirebase અને API ની વિગતો build વખતે ઉમેરવાની બાકી છે.';
+    setupError = 'This app is not set up yet.\nFirebase and API details must be added when building it.';
   } else {
     try {
       await Firebase.initializeApp(options: _firebaseOptions);
       await Api.instance.loadSociety();
     } catch (e) {
-      setupError = 'Firebase શરૂ ન થયું: $e';
+      setupError = 'Firebase could not start: $e';
     }
   }
   runApp(SocietyOneApp(setupError: setupError));
@@ -107,7 +107,7 @@ class _AuthGateState extends State<AuthGate> {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(error!, textAlign: TextAlign.center),
                       const SizedBox(height: 16),
-                      FilledButton(onPressed: _loadMembership, child: const Text('ફરી પ્રયત્ન કરો')),
+                      FilledButton(onPressed: _loadMembership, child: const Text('Try again')),
                       TextButton(onPressed: _logout, child: const Text('Logout')),
                     ]),
                   ),

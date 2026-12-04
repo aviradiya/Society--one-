@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../widgets.dart';
 
+/// Resident pays the society directly by UPI (no gateway):
+/// 1. "Pay via UPI" opens GPay / PhonePe / Paytm / BHIM with the society's UPI ID and exact amount.
+/// 2. After paying, the resident enters the 12-digit UTR from the UPI app.
+/// 3. The office checks the bank statement and marks it verified; the bill then shows Paid.
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key, required this.membership});
   final Membership membership;
@@ -13,59 +17,43 @@ class BillsScreen extends StatefulWidget {
 
 class _BillsScreenState extends State<BillsScreen> {
   final listKey = GlobalKey<LoadingListState>();
-  final razorpay = Razorpay();
 
-  @override
-  void initState() {
-    super.initState();
-    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _onSuccess);
-    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _onError);
+  Future<void> payByUpi(Map<String, dynamic> invoice) async {
+    Map link;
+    try {
+      link = await Api.instance.get('/society/billing/invoices/${invoice['invoiceId']}/upi') as Map;
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+      return;
+    }
+    final opened = await launchUrl(Uri.parse(link['upiUri'] as String), mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!mounted) return;
+    if (!opened) {
+      showMessage(context, 'No UPI app found. Pay ${rupees(link['amountPaise'])} to ${link['upiId']} and then tap "I have paid".');
+    }
+    // Give the resident time to finish in the UPI app, then ask for the reference.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (mounted) await reportPaid(invoice, upiId: link['upiId'] as String?);
   }
 
-  @override
-  void dispose() {
-    razorpay.clear();
-    super.dispose();
-  }
-
-  Future<void> _onSuccess(PaymentSuccessResponse r) async {
-    await attempt(context, () async {
-      await Api.instance.post('/society/billing/online/confirm', {
-        'razorpayOrderId': r.orderId, 'razorpayPaymentId': r.paymentId, 'razorpaySignature': r.signature,
-      });
-    }, success: 'પેમેન્ટ સફળ ✅');
-    listKey.currentState?.refresh();
-  }
-
-  void _onError(PaymentFailureResponse r) {
-    showMessage(context, r.message?.isNotEmpty == true ? 'પેમેન્ટ ન થયું: ${r.message}' : 'પેમેન્ટ ન થયું');
-  }
-
-  Future<void> payOnline(Map<String, dynamic> invoice) async {
-    await attempt(context, () async {
-      final order = await Api.instance.post('/society/billing/online/order', {'invoiceId': invoice['invoiceId']}) as Map;
-      razorpay.open({
-        'key': order['keyId'],
-        'amount': order['amountPaise'],
-        'currency': 'INR',
-        'order_id': order['orderId'],
-        'name': widget.membership.societyName,
-        'description': 'Bill ${order['invoiceNumber']}',
-        'prefill': {'contact': widget.membership.json['phone'] ?? ''},
-      });
-    });
-  }
-
-  /// For money already sent by UPI/bank: the office verifies it before the bill is marked paid.
-  Future<void> reportPaid(Map<String, dynamic> invoice) async {
-    final utr = await askText(context, 'UPI / બેંક Transaction ID (UTR)', hint: '12 અંકનો UTR નંબર');
+  Future<void> reportPaid(Map<String, dynamic> invoice, {String? upiId}) async {
+    final utr = await askText(
+      context,
+      'Enter the UTR / UPI reference',
+      hint: '12-digit number from your UPI app${upiId != null ? ' (paid to $upiId)' : ''}',
+      keyboard: TextInputType.number,
+    );
     if (utr == null || utr.isEmpty || !mounted) return;
+    if (!RegExp(r'^\d{12}$').hasMatch(utr)) {
+      showMessage(context, 'The UTR is 12 digits. You can find it in the payment details in your UPI app.');
+      return;
+    }
     await attempt(context, () async {
       await Api.instance.post('/society/billing/payments', {
         'invoiceId': invoice['invoiceId'], 'amountPaise': invoice['balancePaise'], 'method': 'upi',
         'utrReference': utr, 'idempotencyKey': '${invoice['invoiceId']}-$utr',
       });
-    }, success: 'નોંધાયું. ઓફિસ ચકાસશે પછી બિલ ભરાયેલું દેખાશે.');
+    }, success: 'Thank you. The office will verify your payment and mark the bill paid.');
     listKey.currentState?.refresh();
   }
 
@@ -74,7 +62,7 @@ class _BillsScreenState extends State<BillsScreen> {
     return LoadingList(
       key: listKey,
       load: () async => ((await Api.instance.get('/society/billing/invoices?pageSize=24')) as Map)['items'] as List,
-      empty: 'હજુ કોઈ બિલ નથી.',
+      empty: 'No bills yet.',
       itemBuilder: (context, inv, refresh) {
         final balance = (inv['balancePaise'] as num?) ?? 0;
         final open = balance > 0 && inv['status'] != 'void';
@@ -85,19 +73,18 @@ class _BillsScreenState extends State<BillsScreen> {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(period.length >= 7 ? 'મહિનો ${period.substring(0, 7)}' : 'બિલ', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                Expanded(child: Text(period.length >= 7 ? 'Maintenance ${period.substring(0, 7)}' : 'Bill', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                 StatusChip(inv['status'] as String),
               ]),
               const SizedBox(height: 6),
-              Text('કુલ ${rupees(inv['totalPaise'])} · ભર્યા ${rupees(inv['paidPaise'])} · બાકી ${rupees(balance)}'),
-              Text('છેલ્લી તારીખ: ${shortDate(inv['dueDate'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+              Text('Total ${rupees(inv['totalPaise'])} · Paid ${rupees(inv['paidPaise'])} · Due ${rupees(balance)}'),
+              Text('Due date: ${shortDate(inv['dueDate'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
               if (open) ...[
                 const SizedBox(height: 10),
                 Row(children: [
-                  Expanded(child: FilledButton(onPressed: () => payOnline(inv), child: const Text('Online ભરો'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton(onPressed: () => reportPaid(inv), child: const Text('UPI થી ભર્યા'))),
+                  Expanded(child: FilledButton.icon(onPressed: () => payByUpi(inv), icon: const Icon(Icons.currency_rupee), label: Text('Pay ${rupees(balance)} via UPI'))),
                 ]),
+                TextButton(onPressed: () => reportPaid(inv), child: const Text('Already paid? Enter UTR')),
               ],
             ]),
           ),

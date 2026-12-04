@@ -121,8 +121,8 @@ String shortDateTime(String? iso) {
 String shortDate(String? iso) => iso == null ? '—' : shortDateTime(iso).split(' ').first;
 
 const statusLabels = <String, String>{
-  'open': 'ખુલ્લી', 'assigned': 'સોંપાયેલ', 'in_progress': 'કામ ચાલુ', 'resolved': 'ઉકેલાઈ', 'closed': 'બંધ', 'reopened': 'ફરી ખોલી',
-  'pending': 'રાહ જુએ છે', 'approved': 'મંજૂર', 'rejected': 'નામંજૂર',
-  'issued': 'બાકી', 'part_paid': 'થોડું ભરાયું', 'paid': 'ભરાઈ ગયું', 'overdue': 'મુદત વીતી', 'void': 'રદ',
-  'claimed': 'ચકાસણી બાકી', 'verified': 'ચકાસાયેલ', 'failed': 'નામંજૂર',
+  'open': 'Open', 'assigned': 'Assigned', 'in_progress': 'In progress', 'resolved': 'Resolved', 'closed': 'Closed', 'reopened': 'Reopened',
+  'pending': 'Waiting', 'approved': 'Approved', 'rejected': 'Denied',
+  'issued': 'Due', 'part_paid': 'Part paid', 'paid': 'Paid', 'overdue': 'Overdue', 'void': 'Cancelled',
+  'claimed': 'Being verified', 'verified': 'Verified', 'failed': 'Denied',
 };

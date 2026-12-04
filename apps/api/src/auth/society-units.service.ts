@@ -51,7 +51,7 @@ export class SocietyUnitsService {
         return result.rows[0];
       });
     } catch (error: any) {
-      if (error?.code === '23505') throw new ConflictException('આ ફ્લેટ નંબર પહેલેથી નોંધાયેલો છે');
+      if (error?.code === '23505') throw new ConflictException('This flat number already exists');
       throw error;
     }
   }
@@ -63,7 +63,7 @@ export class SocietyUnitsService {
           `SELECT 1 FROM memberships WHERE society_id=$1 AND unit_id=$2 AND status='active' LIMIT 1`,
           [societyId, unitId],
         );
-        if (used.rowCount) throw new ConflictException('આ ફ્લેટ સાથે સક્રિય સભ્ય જોડાયેલો છે; પહેલાં સભ્યને બીજા ફ્લેટમાં ખસેડો');
+        if (used.rowCount) throw new ConflictException('This flat has active members. Move them to another flat first.');
       }
       const result = await client.query(
         `UPDATE units SET status=$3 WHERE society_id=$1 AND id=$2
