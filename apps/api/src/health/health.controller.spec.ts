@@ -19,7 +19,17 @@ describe('HealthController', () => {
     query.mockReset();
   });
 
-  it('returns service health when the database responds', async () => {
+  it('reports liveness without requiring a database', async () => {
+    const controller = await createController(null);
+    expect(controller.live()).toEqual({
+      status: 'ok',
+      service: 'society-one-api',
+      version: '0.1.0',
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('returns readiness when the database responds', async () => {
     query.mockResolvedValue({ rows: [{ '?column?': 1 }] });
     const controller = await createController({ query } as unknown as Pool);
 
