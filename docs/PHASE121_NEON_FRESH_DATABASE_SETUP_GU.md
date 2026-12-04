@@ -9,7 +9,7 @@
 - `database/migrations/003_society_invitations.sql`
 - `database/seeds/001_demo_society.sql`
 
-હાલની Demo Society seed માં Surat, Gujarat અને A Wing સાથે ત્રણ synthetic units બનાવાય છે. B Wing આ seed માં નથી. આ verification એ હાલના seed ને જ ચકાસે છે; B Wing બનાવવાનો દાવો કરતું નથી.
+આ branch માં Demo Society seed ને સુધારી Surat, Gujarat સાથે A Wing અને B Wing તથા synthetic sample units બનાવવામાં આવે છે. કોઈ વાસ્તવિક રહેવાસીનું નામ, ફોન અથવા ચુકવણી વિગતો ઉમેરાતી નથી.
 
 ## સુરક્ષા મર્યાદા
 - આ setup ફક્ત નવી અને સંપૂર્ણ ખાલી database માટે છે.
@@ -34,7 +34,7 @@ Repository root માં:
 ## શું verify થાય છે
 - જરૂરી core tables હાજર છે.
 - Demo Society seed એક જ વાર હાજર છે અને Surat/Gujarat તરીકે ઓળખાય છે.
-- હાલની seed મુજબ A Wing હાજર છે.
+- Demo Society માં A Wing અને B Wing બંને હાજર છે.
 - migration 002 દ્વારા સૂચવાયેલી 19 tenant tables પર RLS અને FORCE RLS ચાલુ છે.
 
 ## શું આથી હજી સાબિત થતું નથી
