@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { firebaseApp } from '../common/firebase-app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 
@@ -32,7 +32,7 @@ export class FcmSender implements PushSender {
   constructor(private readonly projectId?: string) {}
 
   async send(tokens: string[], message: PushMessage) {
-    const app = getApps().length ? getApp() : initializeApp(this.projectId ? { projectId: this.projectId } : undefined);
+    const app = firebaseApp(this.projectId);
     const messaging = getMessaging(app);
     const invalidTokens: string[] = [];
     for (let i = 0; i < tokens.length; i += 500) {
@@ -62,7 +62,9 @@ export class NotificationsService {
   private sender: PushSender | null;
 
   constructor(private readonly tenantDb: TenantDatabaseService, config: ConfigService) {
-    const enabled = config.get<string>('PUSH_NOTIFICATIONS_ENABLED') === 'true';
+    // 'true' = on; 'auto' = on once a service account (FIREBASE_SERVICE_ACCOUNT) is configured.
+    const setting = config.get<string>('PUSH_NOTIFICATIONS_ENABLED');
+    const enabled = setting === 'true' || (setting === 'auto' && Boolean(process.env.FIREBASE_SERVICE_ACCOUNT?.trim()));
     this.sender = enabled ? new FcmSender(config.get<string>('FIREBASE_PROJECT_ID')) : null;
   }
 

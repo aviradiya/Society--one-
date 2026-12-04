@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { firebaseApp } from '../common/firebase-app';
 import { getStorage } from 'firebase-admin/storage';
 
 export interface UploadedPhoto {
@@ -59,7 +59,7 @@ export class PhotoStorageService implements PhotoStore {
     const bucketName = this.config.get<string>('FIREBASE_STORAGE_BUCKET');
     if (!bucketName) throw new ServiceUnavailableException('Photo storage is not set up');
     const projectId = this.config.get<string>('FIREBASE_PROJECT_ID');
-    const app = getApps().length ? getApp() : initializeApp(projectId ? { projectId } : undefined);
+    const app = firebaseApp(projectId);
     return getStorage(app).bucket(bucketName);
   }
 

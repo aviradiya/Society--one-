@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { firebaseApp } from '../common/firebase-app';
 import { getAuth, DecodedIdToken } from 'firebase-admin/auth';
 import { Request } from 'express';
 
@@ -25,7 +25,7 @@ export class FirebaseAuthGuard implements CanActivate {
     try {
       const projectId = this.config.get<string>('FIREBASE_PROJECT_ID');
       if (!projectId) throw new Error('FIREBASE_PROJECT_ID is not configured');
-      const app = getApps().length ? getApp() : initializeApp({ projectId });
+      const app = firebaseApp(projectId);
       // Signature, expiry, audience and issuer are always checked (needs only the project ID).
       // Checking for revoked sessions calls the Firebase Admin API and needs a service account,
       // so it is only enabled when FIREBASE_CHECK_REVOKED=true and credentials are configured.
