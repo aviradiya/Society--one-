@@ -90,5 +90,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -v app_password="$APP_PASSWORD" -f scripts/neon-app-role.sql
       - name: Verify tenant RLS and invitation token isolation as app role
         run: |
-          psql -v ON_ERROR_STOP=1 -U society_app -v PGPASSWORD="$APP_PASSWORD" -f scripts/neon-app-role-verify.sql
-          psql -v ON_ERROR_STOP=1 -U society_app -v PGPASSWORD="$APP_PASSWORD" -f database/tests/rls_integration.sql
+          export PGPASSWORD="$APP_PASSWORD"
+          psql -v ON_ERROR_STOP=1 -U society_app -f scripts/neon-app-role-verify.sql
+          psql -v ON_ERROR_STOP=1 -U society_app -f database/tests/rls_integration.sql
