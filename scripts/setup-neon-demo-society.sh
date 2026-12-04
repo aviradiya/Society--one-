@@ -8,7 +8,7 @@ SEED="$ROOT/database/seeds/001_demo_society.sql"
 VERIFY="$ROOT/database/tests/neon_post_deploy.sql"
 
 [[ -f "$PREFLIGHT" && -f "$SEED" && -f "$VERIFY" ]] || { echo "Required setup files are missing." >&2; exit 1; }
-"$PREFLIGHT"
+bash "$PREFLIGHT"
 
 [[ "${CONFIRM_EMPTY_NEON_DB:-}" == "YES" ]] || {
   echo "STOP: Set CONFIRM_EMPTY_NEON_DB=YES only after confirming this is a NEW, EMPTY Neon database." >&2
