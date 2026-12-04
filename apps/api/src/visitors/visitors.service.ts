@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { createHash, randomInt } from 'crypto';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
@@ -25,7 +26,10 @@ const VISITOR_COLUMNS = `v.id AS "visitorId", v.visitor_name AS "visitorName", v
 
 @Injectable()
 export class VisitorsService {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(
+    private readonly tenantDb: TenantDatabaseService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   /** Gate staff and the office see every visitor; a resident sees only visitors for their own flat. */
   async list(ctx: TenantContext, query: { status?: string; date?: string; inside?: string; page?: string; pageSize?: string }) {
@@ -62,7 +66,7 @@ export class VisitorsService {
     const visitorType = oneOf(body.visitorType, VISITOR_TYPES, 'visitorType', 'guest');
     const purpose = optionalText(body.purpose, 'Purpose', 240);
     const unitId = assertUuid(body.unitId, 'unitId');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       await this.assertActiveUnit(client, ctx.societyId, unitId);
       const result = await client.query(
         `INSERT INTO visitors (society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, approval_status, entered_by)
@@ -71,9 +75,12 @@ export class VisitorsService {
         [ctx.societyId, unitId, visitorName, phone, visitorType, purpose, ctx.membership.userId],
       );
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor.recorded', 'visitor', result.rows[0].visitorId, { visitorType });
-      // Push notification to the flat's residents is sent by the notification worker (not yet built).
       return result.rows[0];
     });
+    void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
+      title: `${visitorName} ગેટ પર છે`, body: 'મંજૂરી આપવા કે નામંજૂર કરવા એપ ખોલો', data: { type: 'visitor', id: saved.visitorId },
+    });
+    return saved;
   }
 
   /** A resident of the visitor's flat (or the office) approves or rejects a pending visitor. */
@@ -81,7 +88,7 @@ export class VisitorsService {
     assertUuid(visitorId, 'visitorId');
     const decision = oneOf(body.decision, ['approved', 'rejected'] as const, 'decision');
     if (ctx.membership.role === 'guard') throw new ForbiddenException('Gate staff cannot approve their own entries');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const decided = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const found = await client.query(
         `SELECT unit_id AS "unitId", approval_status AS "approvalStatus" FROM visitors WHERE society_id = $1 AND id = $2 FOR UPDATE`,
         [ctx.societyId, visitorId],
@@ -99,6 +106,12 @@ export class VisitorsService {
       await writeAudit(client, ctx.societyId, ctx.membership.userId, `visitor.${decision}`, 'visitor', visitorId);
       return result.rows[0];
     });
+    void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['guard'] }, {
+      title: decision === 'approved' ? 'મહેમાનને અંદર જવા દો' : 'મહેમાનને રોકો',
+      body: decision === 'approved' ? 'ફ્લેટે મંજૂરી આપી છે' : 'ફ્લેટે મંજૂરી નથી આપી',
+      data: { type: 'visitor', id: visitorId },
+    });
+    return decided;
   }
 
   async markExit(ctx: TenantContext, visitorId: string) {
@@ -154,7 +167,7 @@ export class VisitorsService {
     const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
     const phone = optionalText(body.phone, 'Phone', 20);
     if (phone && !PHONE_RE.test(phone)) throw new BadRequestException('Phone must be in +91XXXXXXXXXX format');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const entered = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const pass = await client.query(
         `SELECT id, unit_id AS "unitId" FROM visitor_passes
          WHERE society_id = $1 AND pass_code_hash = $2 AND redeemed_at IS NULL AND expires_at > now()
@@ -176,6 +189,10 @@ export class VisitorsService {
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.redeemed', 'visitor_pass', passId, { visitorId: visitor.rows[0].visitorId });
       return visitor.rows[0];
     });
+    void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId: entered.unitId }, {
+      title: `${visitorName} આવી ગયા`, body: 'તમારા ગેસ્ટ પાસથી અંદર આવ્યા', data: { type: 'visitor', id: entered.visitorId },
+    });
+    return entered;
   }
 
   private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string) {

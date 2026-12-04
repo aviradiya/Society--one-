@@ -37,6 +37,7 @@ export function fakeDb(responders: Array<[RegExp, Responder | { rows: any[]; row
       expect(societyId).toBe(SOCIETY_ID);
       return work(client);
     }),
+    withoutTenant: jest.fn(async (work: (c: any) => Promise<unknown>) => work(client)),
   } as unknown as TenantDatabaseService;
   return { db, client, calls };
 }

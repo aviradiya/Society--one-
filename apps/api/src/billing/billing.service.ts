@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
@@ -44,7 +45,10 @@ const PAID_SUBQUERY = `COALESCE((SELECT sum(p.amount_paise) FROM payments p
 
 @Injectable()
 export class BillingService {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(
+    private readonly tenantDb: TenantDatabaseService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   // ---------- Charge heads ----------
 
@@ -110,7 +114,7 @@ export class BillingService {
     const { periodDate, compact } = parsePeriod(body.billingPeriod);
     const dueDate = isoDate(body.dueDate, 'dueDate');
     if (dueDate < periodDate) throw new BadRequestException('Due date cannot be before the billing month');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const generated = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const heads = await client.query(
         `SELECT id, name, calculation_method AS "calculationMethod", default_amount_paise AS "defaultAmountPaise"
          FROM charge_heads WHERE society_id = $1 AND is_active = true AND calculation_method IN ('fixed','per_sqft') ORDER BY name`,
@@ -158,6 +162,12 @@ export class BillingService {
       });
       return summary;
     });
+    if (generated.created > 0) {
+      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['resident', 'committee_member'] }, {
+        title: 'નવું મેન્ટેનન્સ બિલ', body: `${body.billingPeriod} નું બિલ આવી ગયું છે. છેલ્લી તારીખ ${dueDate}`, data: { type: 'invoice' },
+      }, ctx.membership.userId);
+    }
+    return generated;
   }
 
   async listInvoices(ctx: TenantContext, query: { period?: string; status?: string; page?: string; pageSize?: string }) {
@@ -280,7 +290,7 @@ export class BillingService {
       );
       const payment = { ...result.rows[0], amountPaise: Number(result.rows[0].amountPaise) };
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.claimed', 'payment', payment.paymentId, { invoiceId, amount, method });
-      if (verifyNow) return this.applyVerification(client, ctx, payment.paymentId);
+      if (verifyNow) return this.applyVerification(client, ctx.societyId, ctx.membership.userId, payment.paymentId);
       return payment;
     });
   }
@@ -310,7 +320,18 @@ export class BillingService {
   async verifyPayment(ctx: TenantContext, paymentId: string) {
     requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can verify payments');
     assertUuid(paymentId, 'paymentId');
-    return this.tenantDb.withSociety(ctx.societyId, (client) => this.applyVerification(client, ctx, paymentId));
+    const verified = await this.tenantDb.withSociety(ctx.societyId, (client) => this.applyVerification(client, ctx.societyId, ctx.membership.userId, paymentId));
+    this.paymentReceived(ctx.societyId, verified);
+    return verified;
+  }
+
+  /** Tells the flat its payment was accepted. */
+  paymentReceived(societyId: string, verified: { unitId: string; amountPaise: number; invoiceStatus: string }) {
+    void this.notifications?.notify(societyId, { kind: 'unit', unitId: verified.unitId }, {
+      title: 'પેમેન્ટ મળી ગયું ✅',
+      body: `₹${(verified.amountPaise / 100).toFixed(2)} જમા થયા${verified.invoiceStatus === 'paid' ? '. બિલ પૂરું ભરાઈ ગયું.' : ''}`,
+      data: { type: 'invoice' },
+    });
   }
 
   async rejectPayment(ctx: TenantContext, paymentId: string, body: Record<string, unknown>) {
@@ -329,46 +350,55 @@ export class BillingService {
     });
   }
 
-  private async applyVerification(client: PoolClient, ctx: TenantContext, paymentId: string) {
+  /**
+   * Marks a payment verified, credits the ledger and updates the bill.
+   * actorUserId is null when the payment gateway's signed webhook is the verifier.
+   * allowOverpay is only for gateway money that has already been captured: refusing it would
+   * not return the money, so it is recorded and flagged in the audit log instead.
+   */
+  async applyVerification(client: PoolClient, societyId: string, actorUserId: string | null, paymentId: string, allowOverpay = false) {
     const found = await client.query(
       `SELECT p.id, p.status, p.amount_paise AS "amountPaise", p.invoice_id AS "invoiceId", i.unit_id AS "unitId",
               i.total_paise AS "totalPaise", i.invoice_number AS "invoiceNumber", i.status AS "invoiceStatus"
        FROM payments p JOIN invoices i ON i.id = p.invoice_id AND i.society_id = p.society_id
        WHERE p.society_id = $1 AND p.id = $2
        FOR UPDATE OF p, i`,
-      [ctx.societyId, paymentId],
+      [societyId, paymentId],
     );
     const payment = found.rows[0];
     if (!payment) throw new NotFoundException('Payment not found');
     if (payment.status === 'verified') throw new ConflictException('Payment is already verified');
     if (payment.status !== 'claimed' && payment.status !== 'pending') throw new ConflictException(`Payment is ${payment.status}`);
-    if (payment.invoiceStatus === 'void') throw new ConflictException('The bill for this payment was cancelled');
+    if (payment.invoiceStatus === 'void' && !allowOverpay) throw new ConflictException('The bill for this payment was cancelled');
     const alreadyPaid = await client.query(
       `SELECT COALESCE(sum(amount_paise),0)::bigint AS paid FROM payments WHERE society_id = $1 AND invoice_id = $2 AND status = 'verified'`,
-      [ctx.societyId, payment.invoiceId],
+      [societyId, payment.invoiceId],
     );
     const paidBefore = Number(alreadyPaid.rows[0].paid);
     const amount = Number(payment.amountPaise);
     const total = Number(payment.totalPaise);
-    if (paidBefore + amount > total) throw new ConflictException('Verifying this payment would exceed the bill amount');
+    const overpaid = paidBefore + amount > total;
+    if (overpaid && !allowOverpay) throw new ConflictException('Verifying this payment would exceed the bill amount');
 
     await client.query(
       `UPDATE payments SET status = 'verified', verified_by = $3, received_at = COALESCE(received_at, now())
        WHERE society_id = $1 AND id = $2`,
-      [ctx.societyId, paymentId, ctx.membership.userId],
+      [societyId, paymentId, actorUserId],
     );
     await client.query(
       `INSERT INTO ledger_entries (society_id, unit_id, payment_id, entry_type, amount_paise, description, created_by)
        VALUES ($1,$2,$3,'credit',$4,$5,$6)`,
-      [ctx.societyId, payment.unitId, paymentId, amount, `Payment for invoice ${payment.invoiceNumber}`, ctx.membership.userId],
+      [societyId, payment.unitId, paymentId, amount, `Payment for invoice ${payment.invoiceNumber}`, actorUserId],
     );
-    const newStatus = paidBefore + amount >= total ? 'paid' : 'part_paid';
-    await client.query(`UPDATE invoices SET status = $3 WHERE society_id = $1 AND id = $2`, [ctx.societyId, payment.invoiceId, newStatus]);
-    await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.verified', 'payment', paymentId, { amount, invoiceStatus: newStatus });
-    return { paymentId, status: 'verified', amountPaise: amount, invoiceStatus: newStatus };
+    const newStatus = payment.invoiceStatus === 'void' ? 'void' : paidBefore + amount >= total ? 'paid' : 'part_paid';
+    await client.query(`UPDATE invoices SET status = $3 WHERE society_id = $1 AND id = $2`, [societyId, payment.invoiceId, newStatus]);
+    await writeAudit(client, societyId, actorUserId, 'payment.verified', 'payment', paymentId, {
+      amount, invoiceStatus: newStatus, ...(overpaid ? { overpaid: true } : {}), ...(actorUserId ? {} : { verifiedBy: 'gateway' }),
+    });
+    return { paymentId, status: 'verified', amountPaise: amount, invoiceStatus: newStatus, unitId: payment.unitId as string };
   }
 
-  private async loadVisibleInvoice(client: PoolClient, ctx: TenantContext, invoiceId: string, lock = false) {
+  async loadVisibleInvoice(client: PoolClient, ctx: TenantContext, invoiceId: string, lock = false) {
     const result = await client.query(
       `SELECT i.id AS "invoiceId", i.invoice_number AS "invoiceNumber", i.billing_period AS "billingPeriod",
               i.issue_date AS "issueDate", i.due_date AS "dueDate", i.total_paise::bigint AS "totalPaise",

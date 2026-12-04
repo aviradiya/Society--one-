@@ -9,5 +9,6 @@ import { ExpensesService } from './expenses.service';
   imports: [AuthModule, DatabaseModule],
   controllers: [BillingController, ExpensesController],
   providers: [BillingService, ExpensesService],
+  exports: [BillingService],
 })
 export class BillingModule {}
