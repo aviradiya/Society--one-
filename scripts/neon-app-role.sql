@@ -6,10 +6,13 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 
-SELECT format('CREATE ROLE society_app LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 50', :'app_password')
-WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'society_app') \gexec
-SELECT format('ALTER ROLE society_app LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION', :'app_password')
-WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'society_app') \gexec
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'society_app') AS role_exists \gset
+\if :role_exists
+  -- Only attributes this (non-superuser) owner may change; a new role is never superuser.
+  SELECT format('ALTER ROLE society_app LOGIN PASSWORD %L NOBYPASSRLS NOCREATEDB NOCREATEROLE', :'app_password') \gexec
+\else
+  SELECT format('CREATE ROLE society_app LOGIN PASSWORD %L NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 50', :'app_password') \gexec
+\endif
 
 BEGIN;
 GRANT CONNECT ON DATABASE neondb TO society_app;
