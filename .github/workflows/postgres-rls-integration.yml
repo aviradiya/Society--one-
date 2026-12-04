@@ -1,0 +1,95 @@
+name: PostgreSQL RLS Integration CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "database/migrations/**"
+      - "database/seeds/**"
+      - "database/tests/rls_integration.sql"
+      - "scripts/neon-app-role.sql"
+      - "scripts/neon-app-role-verify.sql"
+      - ".github/workflows/postgres-rls-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "database/migrations/**"
+      - "database/seeds/**"
+      - "database/tests/rls_integration.sql"
+      - "scripts/neon-app-role.sql"
+      - "scripts/neon-app-role-verify.sql"
+      - ".github/workflows/postgres-rls-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: neondb
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d neondb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGDATABASE: neondb
+      PGUSER: postgres
+      PGPASSWORD: postgres_ci_password
+      APP_PASSWORD: society_ci_password_123
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply all migrations to disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          for migration in database/migrations/[0-9][0-9][0-9]_*.sql; do
+            echo "Applying $migration"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Seed two isolated societies
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f database/seeds/001_demo_society.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO companies(name,slug) VALUES ('Second CI Company','second-ci-company');
+          INSERT INTO societies(company_id,name,slug,city,status,is_demo)
+          SELECT id,'Second Test Society','second-test-society','Surat','pilot',false
+          FROM companies WHERE slug='second-ci-company';
+          SELECT set_config('app.current_society_id', id::text, false)
+          FROM societies WHERE slug='second-test-society';
+          INSERT INTO blocks(society_id,name)
+          SELECT id,'C Wing' FROM societies WHERE slug='second-test-society';
+          INSERT INTO units(society_id,block_id,unit_number)
+          SELECT s.id,b.id,'C-101'
+          FROM societies s JOIN blocks b ON b.society_id=s.id
+          WHERE s.slug='second-test-society';
+          INSERT INTO users(firebase_uid,phone_e164,display_name)
+          VALUES ('ci-rls-user','+919876543210','CI RLS User')
+          ON CONFLICT (firebase_uid) DO NOTHING;
+          INSERT INTO society_invitations(society_id,phone_e164,role_id,token_hash,expires_at,invited_by)
+          SELECT s.id,'+919876543211',r.id,repeat('a',64),now()+interval '1 day',u.id
+          FROM societies s CROSS JOIN roles r CROSS JOIN users u
+          WHERE s.slug='demo-society' AND r.code='resident' AND u.firebase_uid='ci-rls-user';
+          INSERT INTO society_invitations(society_id,phone_e164,role_id,token_hash,expires_at,invited_by)
+          SELECT s.id,'+919876543212',r.id,repeat('b',64),now()+interval '1 day',u.id
+          FROM societies s CROSS JOIN roles r CROSS JOIN users u
+          WHERE s.slug='second-test-society' AND r.code='resident' AND u.firebase_uid='ci-rls-user';
+          SQL
+      - name: Create least-privilege application role
+        run: |
+          psql -v ON_ERROR_STOP=1 -v app_password="$APP_PASSWORD" -f scripts/neon-app-role.sql
+      - name: Verify tenant RLS and invitation token isolation as app role
+        run: |
+          export PGPASSWORD="$APP_PASSWORD"
+          psql -v ON_ERROR_STOP=1 -U society_app -f scripts/neon-app-role-verify.sql
+          psql -v ON_ERROR_STOP=1 -U society_app -f database/tests/rls_integration.sql

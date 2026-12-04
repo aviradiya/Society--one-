@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, HttpException, HttpStatus } from '@nestjs/common';
 import { VisitorsService, hashPassCode } from './visitors.service';
 import { OTHER_UNIT_ID, ROW_ID, SOCIETY_ID, UNIT_ID, USER_ID, ctx, fakeDb } from '../common/fake-db.spec-helper.spec';
 
@@ -76,11 +76,20 @@ describe('VisitorsService', () => {
   });
 
   it('turns a valid pass into an approved visitor', async () => {
-    const { db } = fakeDb([
+    const { db, calls } = fakeDb([
       [/FROM visitor_passes/, { rows: [{ id: ROW_ID, unitId: UNIT_ID }] }],
       [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, unitId: UNIT_ID, approvalStatus: 'approved' }] }],
     ]);
     const result = await new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' });
     expect(result.approvalStatus).toBe('approved');
+    expect(calls.some((call) => call.sql.includes('pg_advisory_xact_lock'))).toBe(true);
+  });
+
+  it('blocks pass redemption after five invalid attempts in fifteen minutes', async () => {
+    const { db } = fakeDb([
+      [/SELECT count\(\*\)::int AS attempts/, { rows: [{ attempts: 5 }] }],
+    ]);
+    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' }))
+      .rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
   });
 });

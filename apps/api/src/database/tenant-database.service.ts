@@ -11,7 +11,9 @@ export class TenantDatabaseService {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      // The only unscoped lookup returns a tenant UUID for a high-entropy token hash.
+      // Scope the intentionally pre-tenant invitation lookup to this one high-entropy hash.
+      // Migration 005 enforces this context with RLS on society_invitations.
+      await client.query("SELECT set_config('app.invitation_token_hash', $1, true)", [tokenHash]);
       const lookup = await client.query('SELECT society_id FROM society_invitations WHERE token_hash = $1', [tokenHash]);
       const societyId = lookup.rows[0]?.society_id as string | undefined;
       if (!societyId) throw new NotFoundException('Invitation is invalid');

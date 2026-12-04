@@ -44,11 +44,11 @@ BEGIN
     AND c.relname IN (
       'subscriptions','blocks','units','memberships','charge_heads','invoices',
       'invoice_items','payments','ledger_entries','expenses','visitors','visitor_passes',
-      'complaints','complaint_comments','notices','polls','poll_votes','file_metadata','audit_logs'
+      'complaints','complaint_comments','notices','polls','poll_votes','file_metadata','audit_logs','society_invitations'
     )
     AND c.relrowsecurity=true AND c.relforcerowsecurity=true;
-  IF rls_count <> 19 THEN
-    RAISE EXCEPTION 'Expected RLS and FORCE RLS on 19 tenant tables; found %', rls_count;
+  IF rls_count <> 20 THEN
+    RAISE EXCEPTION 'Expected RLS and FORCE RLS on 20 tenant tables including invitations; found %', rls_count;
   END IF;
 END $$;
 
