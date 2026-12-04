@@ -53,6 +53,7 @@ class Api {
   Future<dynamic> get(String path) => _send('GET', path);
   Future<dynamic> post(String path, [Map<String, dynamic>? body]) => _send('POST', path, body);
   Future<dynamic> patch(String path, [Map<String, dynamic>? body]) => _send('PATCH', path, body);
+  Future<dynamic> delete(String path) => _send('DELETE', path);
 
   /// Login + society headers, also used to load private photos.
   Future<Map<String, String>> authHeaders() async {

@@ -9,6 +9,10 @@ import 'complaints.dart';
 import 'gate.dart';
 import 'notices.dart';
 import 'visitors.dart';
+import 'office/members.dart';
+import 'office/more.dart';
+import 'office/office_bills.dart';
+import 'office/office_home.dart';
 import '../visitor_widgets.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -72,6 +76,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ? <(String, IconData, Widget)>[
             ('Gate', Icons.shield_outlined, const GateScreen()),
             ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+          ]
+        : m.isOffice
+        // Society office (admin / committee): everything the web panel did, inside the app.
+        ? <(String, IconData, Widget)>[
+            ('Office', Icons.dashboard_outlined, OfficeHomeScreen(membership: m)),
+            ('Bills', Icons.receipt_long_outlined, OfficeBillsScreen(membership: m)),
+            if (m.role == 'society_admin') ('Members', Icons.groups_outlined, MembersScreen(membership: m)),
+            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
+            ('More', Icons.menu, OfficeMoreScreen(membership: m)),
           ]
         : <(String, IconData, Widget)>[
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),

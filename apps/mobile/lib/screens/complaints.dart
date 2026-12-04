@@ -147,6 +147,11 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                   ])),
                 if (mine && status == 'closed')
                   TextButton(onPressed: () => setStatus('reopened'), child: const Text('Reopen')),
+                if (widget.membership.isOffice && !mine)
+                  Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 4, children: [
+                    for (final s in const {'in_progress': 'Work started', 'resolved': 'Resolved', 'closed': 'Close'}.entries)
+                      if (s.key != status) ActionChip(label: Text(s.value), onPressed: () => setStatus(s.key)),
+                  ])),
                 const Divider(height: 32),
                 for (final c in (d['comments'] as List? ?? []))
                   ListTile(
