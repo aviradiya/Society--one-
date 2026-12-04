@@ -29,8 +29,13 @@ services:
       # Web origins allowed to call the API: the admin panel below.
       - key: CORS_ORIGINS
         value: https://society-one-admin.onrender.com
+      # Service-account JSON from Firebase (secret: entered in Render, never in git).
+      # Enables push notifications (and visitor photos once FIREBASE_STORAGE_BUCKET is set).
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      # auto = push turns on as soon as FIREBASE_SERVICE_ACCOUNT is present.
       - key: PUSH_NOTIFICATIONS_ENABLED
-        value: "false"
+        value: auto
 
   # Admin panel: static export of apps/admin (free static hosting, no server).
   - type: web

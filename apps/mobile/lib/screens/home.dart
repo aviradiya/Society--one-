@@ -105,10 +105,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: IndexedStack(index: current, children: [for (final t in tabs) t.$3]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: current,
-        onDestinationSelected: (i) => setState(() => index = i),
-        destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: t.$1)],
+      // Large phone font settings made tab labels wrap ("Complaint / s"), so cap scaling here only.
+      bottomNavigationBar: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.0,
+        child: NavigationBar(
+          selectedIndex: current,
+          onDestinationSelected: (i) => setState(() => index = i),
+          destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: t.$1)],
+        ),
       ),
     );
   }
