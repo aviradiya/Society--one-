@@ -1,0 +1,81 @@
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { VisitorsService, hashPassCode } from './visitors.service';
+import { OTHER_UNIT_ID, ROW_ID, SOCIETY_ID, UNIT_ID, USER_ID, ctx, fakeDb } from '../common/fake-db.spec-helper.spec';
+
+describe('VisitorsService', () => {
+  it('only lets gate staff record a walk-in visitor', async () => {
+    const { db } = fakeDb();
+    await expect(new VisitorsService(db).recordEntry(ctx('resident'), { visitorName: 'Ravi', unitId: UNIT_ID }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('records a pending visitor for an active flat', async () => {
+    const { db, calls } = fakeDb([
+      [/SELECT 1 FROM units/, { rows: [{}] }],
+      [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, approvalStatus: 'pending' }] }],
+    ]);
+    const result = await new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+919876543210' });
+    expect(result.approvalStatus).toBe('pending');
+    const insert = calls.find((c) => c.sql.includes('INSERT INTO visitors'))!;
+    expect(insert.params).toEqual([SOCIETY_ID, UNIT_ID, 'Ravi', '+919876543210', 'guest', null, USER_ID]);
+  });
+
+  it('rejects a badly formatted visitor phone', async () => {
+    const { db } = fakeDb();
+    await expect(new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '98765' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('does not let a resident decide for another flat', async () => {
+    const { db } = fakeDb([[/FROM visitors WHERE/, { rows: [{ unitId: OTHER_UNIT_ID, approvalStatus: 'pending' }] }]]);
+    await expect(new VisitorsService(db).decide(ctx('resident'), ROW_ID, { decision: 'approved' }))
+      .rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('does not let a guard approve a visitor', async () => {
+    const { db } = fakeDb();
+    await expect(new VisitorsService(db).decide(ctx('guard', null), ROW_ID, { decision: 'approved' }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('refuses to decide twice', async () => {
+    const { db } = fakeDb([[/FROM visitors WHERE/, { rows: [{ unitId: UNIT_ID, approvalStatus: 'approved' }] }]]);
+    await expect(new VisitorsService(db).decide(ctx('resident'), ROW_ID, { decision: 'rejected' }))
+      .rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('lets a resident approve their own flat\'s visitor', async () => {
+    const { db } = fakeDb([
+      [/FROM visitors WHERE/, { rows: [{ unitId: UNIT_ID, approvalStatus: 'pending' }] }],
+      [/UPDATE visitors/, { rows: [{ visitorId: ROW_ID, approvalStatus: 'approved' }] }],
+    ]);
+    const result = await new VisitorsService(db).decide(ctx('resident'), ROW_ID, { decision: 'approved' });
+    expect(result.approvalStatus).toBe('approved');
+  });
+
+  it('creates a 6-digit pass and stores only its hash', async () => {
+    const { db, calls } = fakeDb([[/INSERT INTO visitor_passes/, { rows: [{ passId: ROW_ID }] }]]);
+    const result = await new VisitorsService(db).createPass(ctx('resident'), { validHours: 4 });
+    expect(result.code).toMatch(/^\d{6}$/);
+    const insert = calls.find((c) => c.sql.includes('INSERT INTO visitor_passes'))!;
+    expect(insert.params[2]).toBe(hashPassCode(SOCIETY_ID, result.code));
+    expect(insert.params).not.toContain(result.code);
+  });
+
+  it('rejects an invalid pass code at the gate', async () => {
+    const { db } = fakeDb();
+    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' }))
+      .rejects.toBeInstanceOf(NotFoundException);
+    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { code: '12ab', visitorName: 'Asha' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('turns a valid pass into an approved visitor', async () => {
+    const { db } = fakeDb([
+      [/FROM visitor_passes/, { rows: [{ id: ROW_ID, unitId: UNIT_ID }] }],
+      [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, unitId: UNIT_ID, approvalStatus: 'approved' }] }],
+    ]);
+    const result = await new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' });
+    expect(result.approvalStatus).toBe('approved');
+  });
+});

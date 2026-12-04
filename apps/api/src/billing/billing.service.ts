@@ -1,0 +1,392 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PoolClient } from 'pg';
+import { TenantDatabaseService } from '../database/tenant-database.service';
+import { writeAudit } from '../common/audit';
+import {
+  MANAGEMENT_ROLES, TenantContext, assertUuid, isManagement, isoDate, nonNegativePaise, oneOf, optionalText, pagination,
+  positivePaise, requireRole, requiredText,
+} from '../common/tenant-request';
+
+export const PAYMENT_METHODS = ['upi', 'cash', 'cheque', 'bank_transfer', 'other'] as const;
+export const CALCULATION_METHODS = ['fixed', 'per_sqft'] as const;
+const ADMIN_ONLY = ['society_admin'] as const;
+const PERIOD_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+export interface ChargeHead { id: string; name: string; calculationMethod: string; defaultAmountPaise: string | number }
+export interface BillableUnit { id: string; unitNumber: string; areaSqft: string | number | null }
+
+/** Pure calculation so it can be tested without a database. Per-sq.ft. amounts are rounded to the nearest paisa. */
+export function calculateInvoiceItems(unit: BillableUnit, heads: ChargeHead[]) {
+  const items: Array<{ chargeHeadId: string; description: string; quantity: number; unitAmountPaise: number; amountPaise: number }> = [];
+  for (const head of heads) {
+    const rate = Number(head.defaultAmountPaise);
+    if (head.calculationMethod === 'fixed') {
+      if (rate > 0) items.push({ chargeHeadId: head.id, description: head.name, quantity: 1, unitAmountPaise: rate, amountPaise: rate });
+    } else if (head.calculationMethod === 'per_sqft') {
+      const area = unit.areaSqft === null ? NaN : Number(unit.areaSqft);
+      if (!Number.isFinite(area) || area <= 0) return { items: [], missingArea: true };
+      const amount = Math.round(area * rate);
+      if (amount > 0) items.push({ chargeHeadId: head.id, description: `${head.name} (${area} sq.ft.)`, quantity: area, unitAmountPaise: rate, amountPaise: amount });
+    }
+  }
+  return { items, missingArea: false };
+}
+
+export function parsePeriod(value: unknown) {
+  if (typeof value !== 'string' || !PERIOD_RE.test(value)) throw new BadRequestException('billingPeriod must be in YYYY-MM format');
+  return { periodDate: `${value}-01`, compact: value.replace('-', '') };
+}
+
+/** Status shown to people: an unpaid invoice past its due date reads as overdue. */
+const EFFECTIVE_STATUS = `CASE WHEN i.status IN ('issued','part_paid') AND i.due_date < CURRENT_DATE THEN 'overdue' ELSE i.status END`;
+const PAID_SUBQUERY = `COALESCE((SELECT sum(p.amount_paise) FROM payments p
+  WHERE p.society_id = i.society_id AND p.invoice_id = i.id AND p.status = 'verified'), 0)`;
+
+@Injectable()
+export class BillingService {
+  constructor(private readonly tenantDb: TenantDatabaseService) {}
+
+  // ---------- Charge heads ----------
+
+  async listChargeHeads(ctx: TenantContext) {
+    requireRole(ctx, MANAGEMENT_ROLES, 'Only the society office can view charge settings');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT id AS "chargeHeadId", name, calculation_method AS "calculationMethod",
+                default_amount_paise::bigint AS "defaultAmountPaise", is_active AS "isActive"
+         FROM charge_heads WHERE society_id = $1 ORDER BY is_active DESC, name`,
+        [ctx.societyId],
+      );
+      return { items: result.rows.map((r) => ({ ...r, defaultAmountPaise: Number(r.defaultAmountPaise) })) };
+    });
+  }
+
+  async createChargeHead(ctx: TenantContext, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can change charges');
+    const name = requiredText(body.name, 'Charge name', 120);
+    const calculationMethod = oneOf(body.calculationMethod, CALCULATION_METHODS, 'calculationMethod', 'fixed');
+    const amount = nonNegativePaise(body.defaultAmountPaise, 'defaultAmountPaise');
+    try {
+      return await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+        const result = await client.query(
+          `INSERT INTO charge_heads (society_id, name, calculation_method, default_amount_paise)
+           VALUES ($1,$2,$3,$4)
+           RETURNING id AS "chargeHeadId", name, calculation_method AS "calculationMethod", is_active AS "isActive"`,
+          [ctx.societyId, name, calculationMethod, amount],
+        );
+        await writeAudit(client, ctx.societyId, ctx.membership.userId, 'charge_head.created', 'charge_head', result.rows[0].chargeHeadId, { calculationMethod, amount });
+        return { ...result.rows[0], defaultAmountPaise: amount };
+      });
+    } catch (error: any) {
+      if (error?.code === '23505') throw new ConflictException('A charge with this name already exists');
+      throw error;
+    }
+  }
+
+  async setChargeHeadActive(ctx: TenantContext, chargeHeadId: string, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can change charges');
+    assertUuid(chargeHeadId, 'chargeHeadId');
+    if (typeof body.isActive !== 'boolean') throw new BadRequestException('isActive must be true or false');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `UPDATE charge_heads SET is_active = $3 WHERE society_id = $1 AND id = $2
+         RETURNING id AS "chargeHeadId", is_active AS "isActive"`,
+        [ctx.societyId, chargeHeadId, body.isActive],
+      );
+      if (!result.rowCount) throw new NotFoundException('Charge not found');
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'charge_head.updated', 'charge_head', chargeHeadId, { isActive: body.isActive });
+      return result.rows[0];
+    });
+  }
+
+  // ---------- Invoices ----------
+
+  /**
+   * Creates one invoice per active flat for the month. Safe to run again:
+   * a flat that already has an invoice for that month is skipped, never billed twice.
+   */
+  async generateInvoices(ctx: TenantContext, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can generate bills');
+    const { periodDate, compact } = parsePeriod(body.billingPeriod);
+    const dueDate = isoDate(body.dueDate, 'dueDate');
+    if (dueDate < periodDate) throw new BadRequestException('Due date cannot be before the billing month');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const heads = await client.query(
+        `SELECT id, name, calculation_method AS "calculationMethod", default_amount_paise AS "defaultAmountPaise"
+         FROM charge_heads WHERE society_id = $1 AND is_active = true AND calculation_method IN ('fixed','per_sqft') ORDER BY name`,
+        [ctx.societyId],
+      );
+      if (!heads.rowCount) throw new BadRequestException('Add at least one active charge (for example Maintenance) before generating bills');
+      const units = await client.query(
+        `SELECT id, unit_number AS "unitNumber", area_sqft AS "areaSqft" FROM units
+         WHERE society_id = $1 AND status = 'active' ORDER BY unit_number`,
+        [ctx.societyId],
+      );
+      const summary = { created: 0, alreadyBilled: 0, skippedMissingArea: [] as string[], skippedZero: [] as string[], totalPaise: 0 };
+      for (const unit of units.rows as BillableUnit[]) {
+        const { items, missingArea } = calculateInvoiceItems(unit, heads.rows as ChargeHead[]);
+        if (missingArea) { summary.skippedMissingArea.push(unit.unitNumber); continue; }
+        const total = items.reduce((sum, item) => sum + item.amountPaise, 0);
+        if (total <= 0) { summary.skippedZero.push(unit.unitNumber); continue; }
+        const invoiceNumber = `${compact}-${unit.unitNumber}`.slice(0, 60);
+        const inserted = await client.query(
+          `INSERT INTO invoices (society_id, unit_id, invoice_number, billing_period, due_date, subtotal_paise, total_paise, status)
+           VALUES ($1,$2,$3,$4,$5,$6,$6,'issued')
+           ON CONFLICT (society_id, unit_id, billing_period) DO NOTHING
+           RETURNING id`,
+          [ctx.societyId, unit.id, invoiceNumber, periodDate, dueDate, total],
+        );
+        if (!inserted.rowCount) { summary.alreadyBilled += 1; continue; }
+        const invoiceId = inserted.rows[0].id as string;
+        for (const item of items) {
+          await client.query(
+            `INSERT INTO invoice_items (society_id, invoice_id, charge_head_id, description, quantity, unit_amount_paise, amount_paise)
+             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+            [ctx.societyId, invoiceId, item.chargeHeadId, item.description.slice(0, 180), item.quantity, item.unitAmountPaise, item.amountPaise],
+          );
+        }
+        await client.query(
+          `INSERT INTO ledger_entries (society_id, unit_id, entry_type, amount_paise, description, created_by)
+           VALUES ($1,$2,'debit',$3,$4,$5)`,
+          [ctx.societyId, unit.id, total, `Invoice ${invoiceNumber}`, ctx.membership.userId],
+        );
+        summary.created += 1;
+        summary.totalPaise += total;
+      }
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'invoices.generated', 'invoice', null, {
+        billingPeriod: periodDate, created: summary.created, alreadyBilled: summary.alreadyBilled,
+      });
+      return summary;
+    });
+  }
+
+  async listInvoices(ctx: TenantContext, query: { period?: string; status?: string; page?: string; pageSize?: string }) {
+    const { page, pageSize, offset } = pagination(query.page, query.pageSize, 50);
+    const period = query.period ? parsePeriod(query.period).periodDate : null;
+    const status = query.status ? oneOf(query.status, ['issued', 'part_paid', 'paid', 'overdue', 'void'] as const, 'status') : null;
+    const everyone = isManagement(ctx);
+    if (!everyone && !ctx.membership.unitId) return { items: [], page, pageSize };
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT * FROM (
+           SELECT i.id AS "invoiceId", i.invoice_number AS "invoiceNumber", i.billing_period AS "billingPeriod",
+                  i.issue_date AS "issueDate", i.due_date AS "dueDate", i.total_paise::bigint AS "totalPaise",
+                  ${PAID_SUBQUERY}::bigint AS "paidPaise", ${EFFECTIVE_STATUS} AS status,
+                  i.unit_id AS "unitId", u.unit_number AS "unitNumber"
+           FROM invoices i JOIN units u ON u.id = i.unit_id AND u.society_id = i.society_id
+           WHERE i.society_id = $1 AND ($2::boolean OR i.unit_id = $3::uuid) AND ($4::date IS NULL OR i.billing_period = $4::date)
+         ) x
+         WHERE ($5::text IS NULL OR x.status = $5)
+         ORDER BY x."billingPeriod" DESC, x."unitNumber"
+         LIMIT $6 OFFSET $7`,
+        [ctx.societyId, everyone, ctx.membership.unitId, period, status, pageSize, offset],
+      );
+      return { items: result.rows.map(toInvoiceAmounts), page, pageSize };
+    });
+  }
+
+  async getInvoice(ctx: TenantContext, invoiceId: string) {
+    assertUuid(invoiceId, 'invoiceId');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId);
+      const items = await client.query(
+        `SELECT description, quantity, unit_amount_paise::bigint AS "unitAmountPaise", amount_paise::bigint AS "amountPaise"
+         FROM invoice_items WHERE society_id = $1 AND invoice_id = $2 ORDER BY description`,
+        [ctx.societyId, invoiceId],
+      );
+      const payments = await client.query(
+        `SELECT id AS "paymentId", amount_paise::bigint AS "amountPaise", method, status, utr_reference AS "utrReference",
+                received_at AS "receivedAt", created_at AS "createdAt"
+         FROM payments WHERE society_id = $1 AND invoice_id = $2 ORDER BY created_at`,
+        [ctx.societyId, invoiceId],
+      );
+      return {
+        ...invoice,
+        items: items.rows.map((r) => ({ ...r, quantity: Number(r.quantity), unitAmountPaise: Number(r.unitAmountPaise), amountPaise: Number(r.amountPaise) })),
+        payments: payments.rows.map((r) => ({ ...r, amountPaise: Number(r.amountPaise) })),
+      };
+    });
+  }
+
+  /** Cancels a wrong bill. Allowed only before any payment is verified; the ledger gets a reversal, nothing is deleted. */
+  async voidInvoice(ctx: TenantContext, invoiceId: string, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can cancel bills');
+    assertUuid(invoiceId, 'invoiceId');
+    const reason = requiredText(body.reason, 'Reason', 300);
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const found = await client.query(
+        `SELECT id, status, unit_id AS "unitId", invoice_number AS "invoiceNumber", total_paise AS "totalPaise"
+         FROM invoices WHERE society_id = $1 AND id = $2 FOR UPDATE`,
+        [ctx.societyId, invoiceId],
+      );
+      const invoice = found.rows[0];
+      if (!invoice) throw new NotFoundException('Invoice not found');
+      if (invoice.status === 'void') throw new ConflictException('Invoice is already cancelled');
+      const paid = await client.query(
+        `SELECT 1 FROM payments WHERE society_id = $1 AND invoice_id = $2 AND status IN ('verified','claimed','pending') LIMIT 1`,
+        [ctx.societyId, invoiceId],
+      );
+      if (paid.rowCount) throw new ConflictException('This bill has payments. Reject or refund them before cancelling.');
+      await client.query(`UPDATE invoices SET status = 'void' WHERE society_id = $1 AND id = $2`, [ctx.societyId, invoiceId]);
+      const debit = await client.query(
+        `SELECT id FROM ledger_entries WHERE society_id = $1 AND unit_id = $2 AND entry_type = 'debit' AND description = $3
+         ORDER BY created_at DESC LIMIT 1`,
+        [ctx.societyId, invoice.unitId, `Invoice ${invoice.invoiceNumber}`],
+      );
+      await client.query(
+        `INSERT INTO ledger_entries (society_id, unit_id, entry_type, amount_paise, description, reverses_entry_id, created_by)
+         VALUES ($1,$2,'reversal',$3,$4,$5,$6)`,
+        [ctx.societyId, invoice.unitId, invoice.totalPaise, `Cancelled invoice ${invoice.invoiceNumber}: ${reason}`, debit.rows[0]?.id ?? null, ctx.membership.userId],
+      );
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'invoice.voided', 'invoice', invoiceId, { reason });
+      return { invoiceId, status: 'void' };
+    });
+  }
+
+  // ---------- Payments ----------
+
+  /**
+   * A resident reports a payment (UPI/bank/cash). It stays "claimed" until the office verifies it,
+   * because a client-side claim is never proof of money received.
+   * A Society Admin recording cash in hand may verify in the same step.
+   */
+  async recordPayment(ctx: TenantContext, body: Record<string, unknown>) {
+    const invoiceId = assertUuid(body.invoiceId, 'invoiceId');
+    const amount = positivePaise(body.amountPaise, 'amountPaise');
+    const method = oneOf(body.method, PAYMENT_METHODS, 'method');
+    const utr = optionalText(body.utrReference, 'UTR / reference', 100);
+    if ((method === 'upi' || method === 'bank_transfer') && !utr) throw new BadRequestException('UTR / transaction reference is required for UPI and bank transfers');
+    const idempotencyKey = requiredText(body.idempotencyKey, 'idempotencyKey', 160);
+    const verifyNow = body.verifyNow === true;
+    if (verifyNow && ctx.membership.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can verify payments');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const existing = await client.query(
+        `SELECT id AS "paymentId", status, amount_paise::bigint AS "amountPaise" FROM payments WHERE society_id = $1 AND idempotency_key = $2`,
+        [ctx.societyId, idempotencyKey],
+      );
+      if (existing.rowCount) return { ...existing.rows[0], amountPaise: Number(existing.rows[0].amountPaise), duplicate: true };
+
+      const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId, true);
+      if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
+      const balance = invoice.totalPaise - invoice.paidPaise;
+      if (balance <= 0) throw new ConflictException('This bill is already fully paid');
+      if (amount > balance) throw new BadRequestException(`Amount is more than the balance due (₹${(balance / 100).toFixed(2)})`);
+
+      const result = await client.query(
+        `INSERT INTO payments (society_id, invoice_id, amount_paise, method, status, utr_reference, idempotency_key)
+         VALUES ($1,$2,$3,$4,'claimed',$5,$6)
+         RETURNING id AS "paymentId", status, amount_paise::bigint AS "amountPaise"`,
+        [ctx.societyId, invoiceId, amount, method, utr, idempotencyKey],
+      );
+      const payment = { ...result.rows[0], amountPaise: Number(result.rows[0].amountPaise) };
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.claimed', 'payment', payment.paymentId, { invoiceId, amount, method });
+      if (verifyNow) return this.applyVerification(client, ctx, payment.paymentId);
+      return payment;
+    });
+  }
+
+  async listPayments(ctx: TenantContext, query: { status?: string; page?: string; pageSize?: string }) {
+    const { page, pageSize, offset } = pagination(query.page, query.pageSize, 50);
+    const status = query.status ? oneOf(query.status, ['pending', 'claimed', 'verified', 'failed', 'refunded'] as const, 'status') : null;
+    const everyone = isManagement(ctx);
+    if (!everyone && !ctx.membership.unitId) return { items: [], page, pageSize };
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT p.id AS "paymentId", p.amount_paise::bigint AS "amountPaise", p.method, p.status, p.utr_reference AS "utrReference",
+                p.received_at AS "receivedAt", p.created_at AS "createdAt", i.id AS "invoiceId", i.invoice_number AS "invoiceNumber",
+                u.unit_number AS "unitNumber"
+         FROM payments p
+         JOIN invoices i ON i.id = p.invoice_id AND i.society_id = p.society_id
+         JOIN units u ON u.id = i.unit_id AND u.society_id = i.society_id
+         WHERE p.society_id = $1 AND ($2::boolean OR i.unit_id = $3::uuid) AND ($4::text IS NULL OR p.status = $4)
+         ORDER BY CASE p.status WHEN 'claimed' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, p.created_at DESC
+         LIMIT $5 OFFSET $6`,
+        [ctx.societyId, everyone, ctx.membership.unitId, status, pageSize, offset],
+      );
+      return { items: result.rows.map((r) => ({ ...r, amountPaise: Number(r.amountPaise) })), page, pageSize };
+    });
+  }
+
+  async verifyPayment(ctx: TenantContext, paymentId: string) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can verify payments');
+    assertUuid(paymentId, 'paymentId');
+    return this.tenantDb.withSociety(ctx.societyId, (client) => this.applyVerification(client, ctx, paymentId));
+  }
+
+  async rejectPayment(ctx: TenantContext, paymentId: string, body: Record<string, unknown>) {
+    requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can reject payments');
+    assertUuid(paymentId, 'paymentId');
+    const reason = requiredText(body.reason, 'Reason', 300);
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `UPDATE payments SET status = 'failed' WHERE society_id = $1 AND id = $2 AND status IN ('pending','claimed')
+         RETURNING id AS "paymentId", status`,
+        [ctx.societyId, paymentId],
+      );
+      if (!result.rowCount) throw new NotFoundException('Payment not found or already processed');
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.rejected', 'payment', paymentId, { reason });
+      return result.rows[0];
+    });
+  }
+
+  private async applyVerification(client: PoolClient, ctx: TenantContext, paymentId: string) {
+    const found = await client.query(
+      `SELECT p.id, p.status, p.amount_paise AS "amountPaise", p.invoice_id AS "invoiceId", i.unit_id AS "unitId",
+              i.total_paise AS "totalPaise", i.invoice_number AS "invoiceNumber", i.status AS "invoiceStatus"
+       FROM payments p JOIN invoices i ON i.id = p.invoice_id AND i.society_id = p.society_id
+       WHERE p.society_id = $1 AND p.id = $2
+       FOR UPDATE OF p, i`,
+      [ctx.societyId, paymentId],
+    );
+    const payment = found.rows[0];
+    if (!payment) throw new NotFoundException('Payment not found');
+    if (payment.status === 'verified') throw new ConflictException('Payment is already verified');
+    if (payment.status !== 'claimed' && payment.status !== 'pending') throw new ConflictException(`Payment is ${payment.status}`);
+    if (payment.invoiceStatus === 'void') throw new ConflictException('The bill for this payment was cancelled');
+    const alreadyPaid = await client.query(
+      `SELECT COALESCE(sum(amount_paise),0)::bigint AS paid FROM payments WHERE society_id = $1 AND invoice_id = $2 AND status = 'verified'`,
+      [ctx.societyId, payment.invoiceId],
+    );
+    const paidBefore = Number(alreadyPaid.rows[0].paid);
+    const amount = Number(payment.amountPaise);
+    const total = Number(payment.totalPaise);
+    if (paidBefore + amount > total) throw new ConflictException('Verifying this payment would exceed the bill amount');
+
+    await client.query(
+      `UPDATE payments SET status = 'verified', verified_by = $3, received_at = COALESCE(received_at, now())
+       WHERE society_id = $1 AND id = $2`,
+      [ctx.societyId, paymentId, ctx.membership.userId],
+    );
+    await client.query(
+      `INSERT INTO ledger_entries (society_id, unit_id, payment_id, entry_type, amount_paise, description, created_by)
+       VALUES ($1,$2,$3,'credit',$4,$5,$6)`,
+      [ctx.societyId, payment.unitId, paymentId, amount, `Payment for invoice ${payment.invoiceNumber}`, ctx.membership.userId],
+    );
+    const newStatus = paidBefore + amount >= total ? 'paid' : 'part_paid';
+    await client.query(`UPDATE invoices SET status = $3 WHERE society_id = $1 AND id = $2`, [ctx.societyId, payment.invoiceId, newStatus]);
+    await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.verified', 'payment', paymentId, { amount, invoiceStatus: newStatus });
+    return { paymentId, status: 'verified', amountPaise: amount, invoiceStatus: newStatus };
+  }
+
+  private async loadVisibleInvoice(client: PoolClient, ctx: TenantContext, invoiceId: string, lock = false) {
+    const result = await client.query(
+      `SELECT i.id AS "invoiceId", i.invoice_number AS "invoiceNumber", i.billing_period AS "billingPeriod",
+              i.issue_date AS "issueDate", i.due_date AS "dueDate", i.total_paise::bigint AS "totalPaise",
+              ${PAID_SUBQUERY}::bigint AS "paidPaise", ${EFFECTIVE_STATUS} AS status,
+              i.unit_id AS "unitId", u.unit_number AS "unitNumber"
+       FROM invoices i JOIN units u ON u.id = i.unit_id AND u.society_id = i.society_id
+       WHERE i.society_id = $1 AND i.id = $2 ${lock ? 'FOR UPDATE OF i' : ''}`,
+      [ctx.societyId, invoiceId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new NotFoundException('Invoice not found');
+    if (!isManagement(ctx) && row.unitId !== ctx.membership.unitId) throw new NotFoundException('Invoice not found');
+    return toInvoiceAmounts(row);
+  }
+}
+
+function toInvoiceAmounts<T extends Record<string, any>>(row: T) {
+  const totalPaise = Number(row.totalPaise);
+  const paidPaise = Number(row.paidPaise);
+  return { ...row, totalPaise, paidPaise, balancePaise: Math.max(totalPaise - paidPaise, 0) };
+}
