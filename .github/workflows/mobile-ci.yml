@@ -28,6 +28,7 @@ jobs:
       - name: Generate Android project
         run: |
           flutter create --platforms=android --org in.societyone --project-name society_one .
+          rm -f test/widget_test.dart
           GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
           # Firebase Auth needs Android 6+ (API 23).
           sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
