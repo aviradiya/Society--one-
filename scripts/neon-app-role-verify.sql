@@ -6,6 +6,7 @@ DO $$
 DECLARE
   demo_id uuid;
   no_context_count bigint;
+  no_context_invitation_count bigint;
   demo_count bigint;
   other_count bigint;
 BEGIN
@@ -20,6 +21,10 @@ BEGIN
   SELECT count(*) INTO no_context_count FROM units;
   IF no_context_count <> 0 THEN
     RAISE EXCEPTION 'RLS FAIL: expected 0 units without tenant context, found %', no_context_count;
+  END IF;
+  SELECT count(*) INTO no_context_invitation_count FROM society_invitations;
+  IF no_context_invitation_count <> 0 THEN
+    RAISE EXCEPTION 'RLS FAIL: expected 0 invitations without tenant context or token hash, found %', no_context_invitation_count;
   END IF;
 
   SELECT id INTO demo_id FROM societies
@@ -42,5 +47,5 @@ BEGIN
     RAISE EXCEPTION 'RLS FAIL: expected 0 units for unrelated tenant context, found %', other_count;
   END IF;
 
-  RAISE NOTICE 'PASS: no-context=0, demo-visible=%, unrelated-tenant=0', demo_count;
+  RAISE NOTICE 'PASS: no-context units=0, no-context invitations=0, demo-visible units=%, unrelated-tenant units=0', demo_count;
 END $$;
