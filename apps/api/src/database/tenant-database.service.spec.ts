@@ -46,7 +46,8 @@ describe('TenantDatabaseService transaction isolation', () => {
   });
 
   it('resolves invitation tenant before setting transaction-local context', async () => {
-    query.mockResolvedValueOnce({ rows: [{ society_id: societyId }] });
+    query.mockResolvedValueOnce({ rows: [] }); // BEGIN
+    query.mockResolvedValueOnce({ rows: [{ society_id: societyId }] }); // token lookup
     const work = jest.fn().mockResolvedValue('accepted');
     await expect(service.withInvitationToken('hashed-token', work)).resolves.toBe('accepted');
     expect(query.mock.calls).toEqual([
