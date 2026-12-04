@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, DecodedIdToken } from 'firebase-admin/auth';
@@ -10,6 +10,8 @@ interface AuthenticatedRequest extends Request {
 
 @Injectable()
 export class FirebaseAuthGuard implements CanActivate {
+  private readonly logger = new Logger(FirebaseAuthGuard.name);
+
   constructor(private readonly config: ConfigService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -24,9 +26,15 @@ export class FirebaseAuthGuard implements CanActivate {
       const projectId = this.config.get<string>('FIREBASE_PROJECT_ID');
       if (!projectId) throw new Error('FIREBASE_PROJECT_ID is not configured');
       const app = getApps().length ? getApp() : initializeApp({ projectId });
-      request.firebaseUser = await getAuth(app).verifyIdToken(token, true);
+      // Signature, expiry, audience and issuer are always checked (needs only the project ID).
+      // Checking for revoked sessions calls the Firebase Admin API and needs a service account,
+      // so it is only enabled when FIREBASE_CHECK_REVOKED=true and credentials are configured.
+      const checkRevoked = this.config.get<string>('FIREBASE_CHECK_REVOKED') === 'true';
+      request.firebaseUser = await getAuth(app).verifyIdToken(token, checkRevoked);
       return true;
-    } catch {
+    } catch (error: any) {
+      // Log the reason (never the token) so failures can be diagnosed from the host's logs.
+      this.logger.warn(`Firebase token rejected: ${error?.code ?? ''} ${error?.message ?? error}`.slice(0, 300));
       throw new UnauthorizedException('Invalid or expired Firebase ID token');
     }
   }
