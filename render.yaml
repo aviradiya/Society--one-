@@ -17,8 +17,11 @@ services:
         value: "20"
       - key: API_PREFIX
         value: api/v1
-      # Connection for the least-privilege society_app login (NOT neondb_owner).
+      # Least-privilege society_app login (NOT neondb_owner). Address only, no password.
       - key: DATABASE_URL
+        value: postgresql://society_app@ep-fancy-field-bisvz7qq-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+      # The society_app password (same as the APP_DB_PASSWORD GitHub secret).
+      - key: DB_PASSWORD
         sync: false
       # Firebase project ID (Project settings → General in the Firebase console).
       - key: FIREBASE_PROJECT_ID
