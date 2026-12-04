@@ -23,9 +23,9 @@ services:
       # The society_app password (same as the APP_DB_PASSWORD GitHub secret).
       - key: DB_PASSWORD
         sync: false
-      # Firebase project ID (Project settings → General in the Firebase console).
+      # Firebase project "Society -one" (public identifier, not a secret).
       - key: FIREBASE_PROJECT_ID
-        sync: false
+        value: society-one-28316
       # Comma-separated web origins allowed to call the API (the admin panel URL).
       - key: CORS_ORIGINS
         sync: false
