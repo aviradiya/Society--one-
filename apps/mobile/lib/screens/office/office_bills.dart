@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+
+import '../../api.dart';
+import '../../widgets.dart';
+import 'office_widgets.dart';
+
+const paymentMethods = <String, String>{'cash': 'Cash', 'upi': 'UPI', 'bank_transfer': 'Bank transfer', 'cheque': 'Cheque', 'other': 'Other'};
+
+/// Office: all flats' bills for a month — create bills, record cash/cheque, cancel.
+class OfficeBillsScreen extends StatefulWidget {
+  const OfficeBillsScreen({super.key, required this.membership});
+  final Membership membership;
+  @override
+  State<OfficeBillsScreen> createState() => _OfficeBillsScreenState();
+}
+
+class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
+  DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  List<dynamic>? invoices;
+  String? error;
+
+  bool get isAdmin => widget.membership.role == 'society_admin';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() { invoices = null; error = null; });
+    try {
+      final data = await Api.instance.get('/society/billing/invoices?period=${isoMonth(month)}&pageSize=100') as Map;
+      if (mounted) setState(() => invoices = data['items'] as List? ?? []);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  void shiftMonth(int delta) {
+    setState(() => month = DateTime(month.year, month.month + delta));
+    load();
+  }
+
+  Future<void> createBills() async {
+    var due = DateTime(month.year, month.month, 10);
+    final go = await showFormSheet<bool>(context, title: 'Create bills · ${monthLabel(month)}', builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('One bill for every active flat, using the charges in More → Monthly charges. A flat is never billed twice for the same month.'),
+        fieldGap,
+        OutlinedButton.icon(
+          icon: const Icon(Icons.event),
+          label: Text('Due date: ${isoDay(due)}'),
+          onPressed: () async {
+            final picked = await showDatePicker(context: ctx, initialDate: due, firstDate: DateTime(month.year, month.month), lastDate: DateTime(month.year + 1, 12, 31));
+            if (picked != null) setSheet(() => due = picked);
+          },
+        ),
+        fieldGap,
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create bills for all flats')),
+      ],
+    ));
+    if (go != true || !mounted) return;
+    Map? result;
+    final ok = await attempt(context, () async {
+      result = await Api.instance.post('/society/billing/invoices/generate', {'billingPeriod': isoMonth(month), 'dueDate': isoDay(due)}) as Map?;
+    });
+    if (!ok || !mounted) return;
+    final r = result ?? {};
+    final missing = (r['skippedMissingArea'] as List?)?.join(', ') ?? '';
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Bills created'),
+      content: Text([
+        '${r['created'] ?? 0} new bills · total ${rupees(r['totalPaise'])}',
+        if ((r['alreadyBilled'] as num? ?? 0) > 0) '${r['alreadyBilled']} flats were already billed.',
+        if (missing.isNotEmpty) 'Skipped (sq.ft. area missing): $missing',
+      ].join('\n\n')),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ));
+    load();
+  }
+
+  Future<void> recordPayment(Map<String, dynamic> inv) async {
+    final amount = TextEditingController(text: (((inv['balancePaise'] as num?) ?? 0) / 100).toStringAsFixed(0));
+    final reference = TextEditingController();
+    var method = 'cash';
+    final go = await showFormSheet<bool>(context, title: 'Payment from flat ${inv['unitNumber']}', builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Due ${rupees(inv['balancePaise'])}'),
+        fieldGap,
+        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box('Amount received', prefix: '₹ ')),
+        fieldGap,
+        Wrap(spacing: 8, children: [
+          for (final e in paymentMethods.entries)
+            ChoiceChip(label: Text(e.value), selected: method == e.key, onSelected: (_) => setSheet(() => method = e.key)),
+        ]),
+        fieldGap,
+        TextField(controller: reference, decoration: box(method == 'cheque' ? 'Cheque number' : 'UTR / reference', hint: method == 'cash' ? 'Optional' : null)),
+        fieldGap,
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save payment')),
+      ],
+    ));
+    if (go != true || !mounted) return;
+    final paise = toPaise(amount.text);
+    if (paise == null) {
+      showMessage(context, 'Enter a valid amount');
+      return;
+    }
+    if ((method == 'upi' || method == 'bank_transfer') && reference.text.trim().isEmpty) {
+      showMessage(context, 'UTR / reference is needed for UPI and bank transfer');
+      return;
+    }
+    await attempt(context, () => Api.instance.post('/society/billing/payments', {
+      'invoiceId': inv['invoiceId'], 'amountPaise': paise, 'method': method,
+      'utrReference': reference.text.trim().isEmpty ? null : reference.text.trim(),
+      'idempotencyKey': '${inv['invoiceId']}-${DateTime.now().millisecondsSinceEpoch}', 'verifyNow': true,
+    }), success: 'Payment saved. Bill updated.');
+    load();
+  }
+
+  Future<void> cancelBill(Map<String, dynamic> inv) async {
+    final reason = await askText(context, 'Cancel bill of flat ${inv['unitNumber']}?', hint: 'Reason, e.g. flat empty');
+    if (reason == null || reason.isEmpty || !mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/billing/invoices/${inv['invoiceId']}/void', {'reason': reason}), success: 'Bill cancelled.');
+    load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = invoices;
+    var total = 0, paid = 0, due = 0;
+    for (final raw in list ?? const []) {
+      final i = raw as Map;
+      if (i['status'] == 'void') continue;
+      total += ((i['totalPaise'] as num?) ?? 0).toInt();
+      paid += ((i['paidPaise'] as num?) ?? 0).toInt();
+      due += ((i['balancePaise'] as num?) ?? 0).toInt();
+    }
+    final children = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+        child: Row(children: [
+          IconButton(onPressed: () => shiftMonth(-1), icon: const Icon(Icons.chevron_left)),
+          Expanded(child: Text(monthLabel(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
+          IconButton(onPressed: () => shiftMonth(1), icon: const Icon(Icons.chevron_right)),
+        ]),
+      ),
+      if (list != null && list.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text('Billed ${rupees(total)} · Paid ${rupees(paid)} · Due ${rupees(due)}', textAlign: TextAlign.center),
+        ),
+      if (isAdmin)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('Create bills for ${monthLabel(month)}')),
+        ),
+    ];
+    if (error != null) {
+      children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
+    } else if (list == null) {
+      children.add(const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())));
+    } else if (list.isEmpty) {
+      children.add(const Padding(padding: EdgeInsets.all(32), child: Text('No bills for this month yet.', textAlign: TextAlign.center)));
+    } else {
+      for (final raw in list) {
+        final inv = Map<String, dynamic>.from(raw as Map);
+        final balance = (inv['balancePaise'] as num?) ?? 0;
+        final open = balance > 0 && inv['status'] != 'void';
+        children.add(Card(
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('Flat ${inv['unitNumber']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                StatusChip(inv['status'] as String? ?? 'issued'),
+              ]),
+              const SizedBox(height: 4),
+              Text('Total ${rupees(inv['totalPaise'])} · Paid ${rupees(inv['paidPaise'])} · Due ${rupees(balance)}'),
+              Text('Due date ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
+              if (isAdmin && open)
+                Row(children: [
+                  TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: const Text('Record payment')),
+                  if (((inv['paidPaise'] as num?) ?? 0) == 0) TextButton(onPressed: () => cancelBill(inv), child: const Text('Cancel bill')),
+                ]),
+            ]),
+          ),
+        ));
+      }
+    }
+    return RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.only(bottom: 88), children: children));
+  }
+}

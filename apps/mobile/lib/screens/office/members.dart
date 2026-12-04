@@ -1,0 +1,297 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../api.dart';
+import '../../widgets.dart';
+import 'office_widgets.dart';
+
+const roleLabels = <String, String>{
+  'resident': 'Resident', 'committee_member': 'Committee', 'guard': 'Guard', 'society_admin': 'Society Admin',
+};
+
+/// Society Admin: members, flats and invitations — everything to bring people into the app.
+class MembersScreen extends StatefulWidget {
+  const MembersScreen({super.key, required this.membership});
+  final Membership membership;
+  @override
+  State<MembersScreen> createState() => _MembersScreenState();
+}
+
+class _MembersScreenState extends State<MembersScreen> with SingleTickerProviderStateMixin {
+  late final TabController tabs = TabController(length: 3, vsync: this);
+  List<dynamic>? members;
+  List<dynamic>? units;
+  List<dynamic>? invitations;
+  String? error;
+  String search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    tabs.addListener(() { if (!tabs.indexIsChanging) setState(() {}); });
+    loadAll();
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadAll() async {
+    try {
+      final m = await Api.instance.get('/society/invitations/members?page=1&pageSize=100&search=${Uri.encodeQueryComponent(search)}') as Map;
+      final u = await Api.instance.get('/society/units?page=1&pageSize=100') as Map;
+      final i = await Api.instance.get('/society/invitations?page=1&pageSize=50') as Map;
+      if (!mounted) return;
+      setState(() {
+        members = m['items'] as List? ?? [];
+        units = u['items'] as List? ?? [];
+        invitations = i['items'] as List? ?? [];
+        error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  List<Map<String, dynamic>> get activeUnits => [
+        for (final u in units ?? const []) if ((u as Map)['status'] == 'active') Map<String, dynamic>.from(u),
+      ];
+
+  // ── Invitations ──
+
+  Future<void> invite() async {
+    final phone = TextEditingController(text: '+91');
+    var role = 'resident';
+    String? unitId;
+    final go = await showFormSheet<bool>(context, title: 'Add a member', builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: box('Mobile number', hint: '+919876543210')),
+        fieldGap,
+        Wrap(spacing: 8, children: [
+          for (final r in ['resident', 'committee_member', 'guard'])
+            ChoiceChip(label: Text(roleLabels[r]!), selected: role == r, onSelected: (_) => setSheet(() => role = r)),
+        ]),
+        fieldGap,
+        DropdownButtonFormField<String?>(
+          value: unitId,
+          decoration: box(role == 'resident' ? 'Flat' : 'Flat (optional)'),
+          items: [
+            const DropdownMenuItem<String?>(value: null, child: Text('No flat')),
+            for (final u in activeUnits) DropdownMenuItem<String?>(value: u['unitId'] as String, child: Text(u['unitNumber'] as String)),
+          ],
+          onChanged: (v) => setSheet(() => unitId = v),
+        ),
+        if (activeUnits.isEmpty)
+          const Padding(padding: EdgeInsets.only(top: 6), child: Text('Tip: add flats first in the Flats tab.')),
+        fieldGap,
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create invitation')),
+      ],
+    ));
+    if (go != true || !mounted) return;
+    final e164 = toE164(phone.text);
+    if (e164 == null) {
+      showMessage(context, 'Enter a valid mobile number, e.g. 9876543210');
+      return;
+    }
+    if (role == 'resident' && unitId == null) {
+      final ok = await confirm(context, 'No flat selected', body: 'This resident will not see any bills until you give them a flat. Continue?', yes: 'Continue');
+      if (!ok || !mounted) return;
+    }
+    Map? result;
+    final ok = await attempt(context, () async {
+      result = await Api.instance.post('/society/invitations', {'phoneE164': e164, 'roleCode': role, 'unitId': unitId}) as Map?;
+    });
+    if (!ok || !mounted) return;
+    final secret = result?['secret'] as String? ?? '';
+    loadAll();
+    await showInvitationCode(e164, roleLabels[role]!, secret, result?['expiresAt'] as String?);
+  }
+
+  Future<void> showInvitationCode(String phone, String role, String secret, String? expiresAt) async {
+    final text = 'Namaste 🙏 You are invited to our society on the Society One app as $role.\n\n'
+        '1. Install the Society One app\n'
+        '2. Log in with this mobile number: $phone\n'
+        '3. Paste this invitation code and tap Join:\n\n$secret\n\n'
+        'The code works once and expires on ${shortDate(expiresAt)}.';
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Invitation ready'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Send this code to $phone. It is shown only now.'),
+        const SizedBox(height: 12),
+        SelectableText(secret, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold)),
+      ])),
+      actions: [
+        TextButton(onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: secret));
+          if (ctx.mounted) showMessage(ctx, 'Code copied');
+        }, child: const Text('Copy code')),
+        FilledButton.icon(
+          icon: const Icon(Icons.share),
+          label: const Text('WhatsApp'),
+          onPressed: () async {
+            final digits = phone.replaceAll('+', '');
+            final uri = Uri.parse('https://wa.me/$digits?text=${Uri.encodeComponent(text)}');
+            final opened = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
+            if (!opened) {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (ctx.mounted) showMessage(ctx, 'WhatsApp not found. Message copied — paste it in any chat.');
+            }
+          },
+        ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+      ],
+    ));
+  }
+
+  Future<void> revoke(Map<String, dynamic> inv) async {
+    if (!await confirm(context, 'Cancel invitation for ${inv['phone']}?')) return;
+    if (!mounted) return;
+    await attempt(context, () => Api.instance.delete('/society/invitations/${inv['invitationId']}'), success: 'Invitation cancelled.');
+    loadAll();
+  }
+
+  // ── Flats ──
+
+  Future<void> addFlat() async {
+    final number = TextEditingController();
+    final floor = TextEditingController();
+    final area = TextEditingController();
+    final go = await showFormSheet<bool>(context, title: 'Add a flat', builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(controller: number, textCapitalization: TextCapitalization.characters, decoration: box('Flat number', hint: 'e.g. A-101')),
+        fieldGap,
+        TextField(controller: floor, keyboardType: TextInputType.number, decoration: box('Floor (optional)')),
+        fieldGap,
+        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box('Area in sq.ft. (needed for per-sq.ft. charges)')),
+        fieldGap,
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add flat')),
+      ],
+    ));
+    if (go != true || !mounted) return;
+    if (number.text.trim().isEmpty) {
+      showMessage(context, 'Enter the flat number');
+      return;
+    }
+    await attempt(context, () => Api.instance.post('/society/units', {
+      'unitNumber': number.text.trim(),
+      'floorNumber': int.tryParse(floor.text.trim()),
+      'areaSqft': num.tryParse(area.text.trim()),
+    }), success: 'Flat ${number.text.trim()} added.');
+    loadAll();
+  }
+
+  Future<void> toggleFlat(Map<String, dynamic> u) async {
+    final active = u['status'] == 'active';
+    if (active && !await confirm(context, 'Turn off flat ${u['unitNumber']}?', body: 'It will not get new bills.')) return;
+    if (!mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/units/${u['unitId']}/status', {'status': active ? 'inactive' : 'active'}));
+    loadAll();
+  }
+
+  // ── Members ──
+
+  Future<void> changeFlat(Map<String, dynamic> m) async {
+    final picked = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
+      title: Text('Flat for ${m['name'] ?? m['phone']}'),
+      children: [
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('No flat')),
+        for (final u in activeUnits)
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, u['unitId'] as String), child: Text(u['unitNumber'] as String)),
+      ],
+    ));
+    if (picked == null || !mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/units/members/${m['membershipId']}/flat', {'unitId': picked.isEmpty ? null : picked}),
+        success: 'Flat updated.');
+    loadAll();
+  }
+
+  Widget body() {
+    if (error != null) return ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center))]);
+    if (members == null) return const Center(child: CircularProgressIndicator());
+    switch (tabs.index) {
+      case 1:
+        final flats = units ?? const [];
+        return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
+          if (flats.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text('No flats yet. Tap + to add the first flat.', textAlign: TextAlign.center)),
+          for (final raw in flats)
+            Builder(builder: (context) {
+              final u = Map<String, dynamic>.from(raw as Map);
+              final active = u['status'] == 'active';
+              return ListTile(
+                leading: CircleAvatar(child: Text('${u['activeMembers'] ?? 0}')),
+                title: Text('${u['unitNumber']}', style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
+                subtitle: Text([
+                  if (u['floorNumber'] != null) 'Floor ${u['floorNumber']}',
+                  u['areaSqft'] != null ? '${u['areaSqft']} sq.ft.' : 'Area missing',
+                  '${u['activeMembers'] ?? 0} members',
+                ].join(' · ')),
+                trailing: Switch(value: active, onChanged: (_) => toggleFlat(u)),
+              );
+            }),
+        ]);
+      case 2:
+        final invites = invitations ?? const [];
+        return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
+          if (invites.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text('No invitations yet. Tap + to add a member.', textAlign: TextAlign.center)),
+          for (final raw in invites)
+            Builder(builder: (context) {
+              final i = Map<String, dynamic>.from(raw as Map);
+              final pending = i['status'] == 'pending';
+              return ListTile(
+                title: Text('${i['phone']}'),
+                subtitle: Text('${roleLabels[i['role']] ?? i['role']}${i['unit'] != null ? ' · Flat ${i['unit']}' : ''} · '
+                    '${pending ? 'valid till ${shortDate(i['expiresAt'] as String?)}' : i['status']}'),
+                trailing: pending ? TextButton(onPressed: () => revoke(i), child: const Text('Cancel')) : null,
+              );
+            }),
+        ]);
+      default:
+        final people = members ?? const [];
+        return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: TextField(
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search name, phone or flat', border: OutlineInputBorder(), isDense: true),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (v) { search = v.trim(); loadAll(); },
+            ),
+          ),
+          if (people.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text('No members found.', textAlign: TextAlign.center)),
+          for (final raw in people)
+            Builder(builder: (context) {
+              final m = Map<String, dynamic>.from(raw as Map);
+              return ListTile(
+                title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String),
+                subtitle: Text('${roleLabels[m['role']] ?? m['role']} · ${m['unit'] != null ? 'Flat ${m['unit']}' : 'No flat'} · ${m['phone']}'),
+                trailing: m['role'] == 'society_admin' ? null : IconButton(tooltip: 'Change flat', icon: const Icon(Icons.home_work_outlined), onPressed: () => changeFlat(m)),
+              );
+            }),
+        ]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: TabBar(controller: tabs, tabs: const [Tab(text: 'Members'), Tab(text: 'Flats'), Tab(text: 'Invitations')]),
+        ),
+      ),
+      body: RefreshIndicator(onRefresh: loadAll, child: body()),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'members-fab',
+        onPressed: tabs.index == 1 ? addFlat : invite,
+        icon: Icon(tabs.index == 1 ? Icons.add_home_outlined : Icons.person_add_alt_1),
+        label: Text(tabs.index == 1 ? 'Add flat' : 'Add member'),
+      ),
+    );
+  }
+}
