@@ -26,8 +26,20 @@ services:
       # Firebase project "Society -one" (public identifier, not a secret).
       - key: FIREBASE_PROJECT_ID
         value: society-one-28316
-      # Comma-separated web origins allowed to call the API (the admin panel URL).
+      # Web origins allowed to call the API: the admin panel below.
       - key: CORS_ORIGINS
-        sync: false
+        value: https://society-one-admin.onrender.com
       - key: PUSH_NOTIFICATIONS_ENABLED
         value: "false"
+
+  # Admin panel: static export of apps/admin (free static hosting, no server).
+  - type: web
+    name: society-one-admin
+    runtime: static
+    rootDir: apps/admin
+    buildCommand: npm install && npm run build
+    staticPublishPath: out
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
