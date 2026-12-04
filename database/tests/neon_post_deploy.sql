@@ -28,6 +28,8 @@ BEGIN
     RAISE EXCEPTION 'Expected exactly one synthetic Demo Society in Surat; found %', demo_count;
   END IF;
 
+  PERFORM set_config('app.current_society_id', (SELECT id::text FROM societies WHERE slug='demo-society'), true);
+
   SELECT count(*) INTO wing_count FROM blocks b
   JOIN societies s ON s.id=b.society_id
   WHERE s.slug='demo-society' AND b.name IN ('A Wing','B Wing');
