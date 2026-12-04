@@ -63,6 +63,27 @@ Before live use, complete:
 - Production health check and read/write smoke test.
 - Monitoring, alerting, and incident rollback plan.
 
+
+## Additional source-review findings
+
+### F. RLS coverage boundaries
+
+The 19-table policy list is limited to tables with a direct `society_id`. Global tables such as `companies`, `plans`, `societies`, `users`, `roles`, and `user_devices` are not covered by that tenant policy. This may be intentional for shared identity/catalog data, but each API query and endpoint using those tables still needs explicit authorization and data-minimization review. Do not assume every table in the database is protected by tenant RLS.
+
+The RLS policy reads `app.current_society_id` from a PostgreSQL session setting. This protects against accidentally unscoped queries when the application controls SQL execution, but it is not a boundary against arbitrary SQL execution under the runtime role: SQL injection or compromised application code able to issue SQL could set that custom setting. Parameterized queries, least privilege, safe query construction, and application security testing remain essential.
+
+### G. Schema consistency checks
+
+- `subscriptions` stores both `company_id` and `society_id`, but the initial schema does not declare a composite foreign key proving that the selected society belongs to that company. Add a reviewed constraint or enforce and test this invariant in application logic before subscription administration is enabled.
+- The global `users` table has unique Firebase UID and phone number constraints. This means one phone number cannot be associated with multiple user rows; confirm that this matches the intended household/account model.
+- `user_devices` is global by `user_id`, not society-scoped. Device registration and notification endpoints must authorize ownership of the Firebase user and must not accept another user's device token.
+
+These are source-level observations, not evidence of live data corruption.
+
+### H. CI status for this audit document
+
+The GitHub Actions run associated with the audit-document commit completed successfully for **Society One API CI** (run ID `47269853956`). This validates the configured API CI workflow for that commit; it does not run a live Neon connection, verify RLS against PostgreSQL, or prove backup/restore readiness.
+
 ## Decision
 
 **STOP — no live migration is approved by this audit.**
