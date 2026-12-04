@@ -34,12 +34,28 @@ END $$;
 BEGIN;
 GRANT CONNECT ON DATABASE neondb TO society_app;
 GRANT USAGE ON SCHEMA public TO society_app;
--- Read/insert/update everywhere; no TRUNCATE, no schema changes.
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO society_app;
+-- Global reference data is read-only. Do not grant broad access to every public table:
+-- companies, plans and subscriptions are not part of the runtime API's data path.
+GRANT SELECT ON societies, roles TO society_app;
+
+-- Global identity rows are required by Firebase onboarding and membership lookup.
+-- Keep writes limited to the user directory; do not grant writes to other global tables.
+GRANT SELECT, INSERT, UPDATE ON users TO society_app;
+
+-- Tenant-owned operational data. Every table below is protected by forced RLS
+-- in migrations 002 and/or 005. Explicit list prevents future tables receiving
+-- privileges automatically.
+GRANT SELECT, INSERT, UPDATE ON
+  blocks, units, memberships, charge_heads, invoices, invoice_items, payments,
+  ledger_entries, expenses, visitors, visitor_passes, complaints, complaint_comments,
+  notices, polls, poll_votes, file_metadata, audit_logs, society_invitations
+TO society_app;
+
 -- History tables are append-only for the app.
 REVOKE UPDATE ON audit_logs, ledger_entries FROM society_app;
--- The only table the app deletes from: a phone's push token on logout / when expired.
-GRANT DELETE ON user_devices TO society_app;
+
+-- Device tokens are global to a Firebase user; app code filters every operation by UID.
+GRANT SELECT, INSERT, UPDATE, DELETE ON user_devices TO society_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO society_app;
 COMMIT;
 
