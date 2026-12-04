@@ -30,9 +30,9 @@ BEGIN
 
   SELECT count(*) INTO wing_count FROM blocks b
   JOIN societies s ON s.id=b.society_id
-  WHERE s.slug='demo-society' AND b.name='A Wing';
-  IF wing_count <> 1 THEN
-    RAISE EXCEPTION 'Expected A Wing in Demo Society; found %', wing_count;
+  WHERE s.slug='demo-society' AND b.name IN ('A Wing','B Wing');
+  IF wing_count <> 2 THEN
+    RAISE EXCEPTION 'Expected A Wing and B Wing in Demo Society; found %', wing_count;
   END IF;
 
   SELECT count(*) INTO rls_count
@@ -50,4 +50,4 @@ BEGIN
   END IF;
 END $$;
 
-SELECT 'PASS: core tables, Demo Society seed, A Wing, and tenant RLS verified.' AS verification_result;
+SELECT 'PASS: core tables, Demo Society seed, A Wing/B Wing, and tenant RLS verified.' AS verification_result;
