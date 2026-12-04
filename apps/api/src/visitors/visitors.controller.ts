@@ -37,7 +37,8 @@ export class VisitorsController {
   async photo(@Req() req: TenantRequest, @Param('visitorId') visitorId: string, @Res() res: Response) {
     const { data, contentType } = await this.visitors.photo(tenantContext(req), visitorId);
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'private, max-age=300');
+    // Visitor photos are sensitive personal data; never retain them in browser or proxy caches.
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(data);
   }
