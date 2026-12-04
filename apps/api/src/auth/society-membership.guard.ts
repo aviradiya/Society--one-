@@ -22,6 +22,8 @@ export class SocietyMembershipGuard implements CanActivate {
       throw new BadRequestException('A valid X-Society-Id is required');
     }
 
+    await this.claimPendingAccount(uid, req.firebaseUser?.phone_number);
+
     const membership = await this.tenantDb.withSociety(societyId, async (client) => {
       const result = await client.query(
         `SELECT u.id AS "userId", r.code AS role, m.unit_id AS "unitId"
@@ -40,5 +42,22 @@ export class SocietyMembershipGuard implements CanActivate {
     req.societyId = societyId;
     req.membership = membership;
     return true;
+  }
+
+  /**
+   * An operator can pre-register someone (e.g. the first Society Admin) by phone before they
+   * have ever logged in: their users row carries a 'pending:' placeholder instead of a
+   * Firebase UID. The first time that phone number logs in, verified by Firebase OTP,
+   * the placeholder is replaced with the real UID. A phone already linked to another UID
+   * is never taken over.
+   */
+  private async claimPendingAccount(uid: string, phone?: string) {
+    if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) return;
+    await this.tenantDb.withoutTenant((client) => client.query(
+      `UPDATE users SET firebase_uid = $1
+       WHERE phone_e164 = $2 AND firebase_uid LIKE 'pending:%'
+         AND NOT EXISTS (SELECT 1 FROM users WHERE firebase_uid = $1)`,
+      [uid, phone],
+    ));
   }
 }

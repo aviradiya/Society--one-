@@ -47,4 +47,19 @@ describe('SocietyMembershipGuard', () => {
     expect(request.societyId).toBe(societyId);
     expect(request.membership).toEqual(membership);
   });
+
+  it('links a pre-registered phone to the Firebase user on first login', async () => {
+    const membership = { userId: 'user-1', role: 'society_admin', unitId: null };
+    const query = jest.fn().mockResolvedValue({ rowCount: 1, rows: [] });
+    const db = {
+      withSociety: jest.fn().mockResolvedValue(membership),
+      withoutTenant: jest.fn(async (work: any) => work({ query })),
+    } as unknown as TenantDatabaseService;
+    const guard = new SocietyMembershipGuard(db);
+    const { context, request } = makeContext('firebase-uid', societyId);
+    request.firebaseUser.phone_number = '+919999900001';
+    expect(await guard.canActivate(context)).toBe(true);
+    expect(query.mock.calls[0][0]).toContain("LIKE 'pending:%'");
+    expect(query.mock.calls[0][1]).toEqual(['firebase-uid', '+919999900001']);
+  });
 });
