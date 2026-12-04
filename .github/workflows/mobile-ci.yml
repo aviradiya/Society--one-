@@ -1,0 +1,62 @@
+name: Society One Mobile CI
+on:
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
+  pull_request:
+    paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Android project files are generated, not stored, so only our Dart code lives in git.
+      - name: Generate Android project
+        run: |
+          flutter create --platforms=android --org in.societyone --project-name society_one .
+          GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
+          # Firebase Auth needs Android 6+ (API 23).
+          sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
+          grep -n "minSdk" "$GRADLE"
+          # Release builds need internet permission explicitly.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+
+      - name: Build APK
+        env:
+          API_BASE_URL: ${{ vars.MOBILE_API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ vars.MOBILE_FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ vars.MOBILE_FIREBASE_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ vars.MOBILE_FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.MOBILE_FIREBASE_PROJECT_ID }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+            --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID" \
+            --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: society-one-android-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 30
