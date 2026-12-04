@@ -5,17 +5,23 @@ import { PanelProps, StatusPill, dateTime, todayIso } from "@/lib/shared";
 
 type Visitor = {
   visitorId: string; visitorName: string; phone: string | null; visitorType: string; purpose: string | null;
-  unitNumber: string | null; approvalStatus: string; entryAt: string; exitAt: string | null; enteredByName: string | null;
+  unitNumber: string | null; approvalStatus: string; entryAt: string; exitAt: string | null; enteredByName: string | null; hasPhoto?: boolean;
 };
 
 const TYPES: Record<string, string> = { guest: "મહેમાન", delivery: "ડિલિવરી", cab: "કેબ", service: "સર્વિસ / કારીગર", other: "અન્ય" };
 
-export default function VisitorsPanel({ api, busy, run, units }: PanelProps) {
+export default function VisitorsPanel({ api, fetchObjectUrl, busy, run, units }: PanelProps) {
   const [items, setItems] = useState<Visitor[]>([]);
   const [date, setDate] = useState(todayIso());
   const [insideOnly, setInsideOnly] = useState(false);
   const [form, setForm] = useState({ visitorName: "", phone: "+91", visitorType: "guest", purpose: "", unitId: "" });
   const [pass, setPass] = useState({ code: "", visitorName: "" });
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  const showPhoto = (id: string) => run(async () => {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    setPhotoUrl(await fetchObjectUrl(`/society/visitors/${id}/photo`));
+  });
 
   const reload = async () => {
     const q = insideOnly ? "inside=true" : `date=${date}`;
@@ -24,8 +30,7 @@ export default function VisitorsPanel({ api, busy, run, units }: PanelProps) {
   const load = () => run(reload);
 
   const record = (e: FormEvent) => { e.preventDefault(); run(async () => {
-    const phone = form.phone.trim();
-    await api("/society/visitors", { method: "POST", body: JSON.stringify({ ...form, phone: phone.length > 3 ? phone : null, purpose: form.purpose || null }) });
+    await api("/society/visitors", { method: "POST", body: JSON.stringify({ ...form, phone: form.phone.replace(/\s+/g, "") }) });
     setForm({ visitorName: "", phone: "+91", visitorType: "guest", purpose: "", unitId: form.unitId });
     await reload();
   }, "વિઝિટર નોંધાયો. ફ્લેટની મંજૂરી બાકી છે."); };
@@ -48,7 +53,7 @@ export default function VisitorsPanel({ api, busy, run, units }: PanelProps) {
       <form onSubmit={record}>
         <div className="inline">
           <div style={{ flex: 2 }}><label>નામ</label><input value={form.visitorName} onChange={e => setForm({ ...form, visitorName: e.target.value })} required maxLength={160} /></div>
-          <div style={{ flex: 2 }}><label>મોબાઇલ (વૈકલ્પિક)</label><input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+919876543210" /></div>
+          <div style={{ flex: 2 }}><label>મોબાઇલ</label><input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+919876543210" required pattern="\+[1-9][0-9 ]{9,16}" /></div>
         </div>
         <div className="inline">
           <div style={{ flex: 1 }}><label>પ્રકાર</label><select value={form.visitorType} onChange={e => setForm({ ...form, visitorType: e.target.value })}>
@@ -56,7 +61,7 @@ export default function VisitorsPanel({ api, busy, run, units }: PanelProps) {
           <div style={{ flex: 1 }}><label>કયા ફ્લેટમાં</label><select value={form.unitId} onChange={e => setForm({ ...form, unitId: e.target.value })} required>
             <option value="">ફ્લેટ પસંદ કરો</option>{units.filter(u => u.status === "active").map(u => <option key={u.unitId} value={u.unitId}>{u.unitNumber}</option>)}</select></div>
         </div>
-        <label>કારણ (વૈકલ્પિક)</label><input value={form.purpose} onChange={e => setForm({ ...form, purpose: e.target.value })} maxLength={240} />
+        <label>કામ</label><input value={form.purpose} onChange={e => setForm({ ...form, purpose: e.target.value })} maxLength={240} required placeholder="જેમ કે પ્લમ્બર, Amazon પાર્સલ, મળવા" />
         <button disabled={busy}>નોંધો અને મંજૂરી માગો</button>
       </form>
     </section>
@@ -87,9 +92,12 @@ export default function VisitorsPanel({ api, busy, run, units }: PanelProps) {
           <td className="actions">
             {v.approvalStatus === "pending" && <><button className="secondary" disabled={busy} onClick={() => decide(v.visitorId, "approved")}>મંજૂર</button>
               <button className="secondary" disabled={busy} onClick={() => decide(v.visitorId, "rejected")}>નામંજૂર</button></>}
+            {v.hasPhoto && <button className="secondary" disabled={busy} onClick={() => showPhoto(v.visitorId)}>ફોટો</button>}
             {!v.exitAt && <button className="secondary" disabled={busy} onClick={() => exit(v.visitorId)}>બહાર ગયા</button>}
           </td></tr>)}
         {!items.length && <tr><td colSpan={7} className="empty">વિઝિટર જોવા Load દબાવો.</td></tr>}</tbody></table></div>
+      {photoUrl && <div className="secret"><img src={photoUrl} alt="Visitor photo" style={{ maxWidth: "100%", maxHeight: 360, borderRadius: 10 }} />
+        <button className="secondary" onClick={() => { URL.revokeObjectURL(photoUrl); setPhotoUrl(null); }}>બંધ કરો</button></div>}
     </section>
   </>;
 }

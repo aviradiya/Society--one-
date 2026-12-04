@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Set at build time: flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1
@@ -53,19 +54,38 @@ class Api {
   Future<dynamic> post(String path, [Map<String, dynamic>? body]) => _send('POST', path, body);
   Future<dynamic> patch(String path, [Map<String, dynamic>? body]) => _send('PATCH', path, body);
 
-  Future<dynamic> _send(String method, String path, [Map<String, dynamic>? body]) async {
+  /// Login + society headers, also used to load private photos.
+  Future<Map<String, String>> authHeaders() async {
     if (apiBaseUrl.isEmpty) throw ApiException('App setup is incomplete (API address missing).');
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw ApiException('Please log in again.');
     final token = await user.getIdToken();
-    final request = http.Request(method, Uri.parse('$apiBaseUrl$path'));
-    request.headers['Authorization'] = 'Bearer $token';
+    return {'Authorization': 'Bearer $token', if (societyId != null) 'X-Society-Id': societyId!};
+  }
+
+  String url(String path) => '$apiBaseUrl$path';
+
+  /// Form fields plus one JPEG photo.
+  Future<dynamic> postWithPhoto(String path, Map<String, String> fields, List<int> photoBytes) async {
+    final request = http.MultipartRequest('POST', Uri.parse(url(path)));
+    request.headers.addAll(await authHeaders());
+    request.fields.addAll(fields);
+    request.files.add(http.MultipartFile.fromBytes('photo', photoBytes, filename: 'visitor.jpg', contentType: MediaType('image', 'jpeg')));
+    return _finish(request, const Duration(seconds: 60));
+  }
+
+  Future<dynamic> _send(String method, String path, [Map<String, dynamic>? body]) async {
+    final request = http.Request(method, Uri.parse(url(path)));
+    request.headers.addAll(await authHeaders());
     request.headers['Content-Type'] = 'application/json';
-    if (societyId != null) request.headers['X-Society-Id'] = societyId!;
     if (body != null) request.body = jsonEncode(body);
+    return _finish(request, const Duration(seconds: 20));
+  }
+
+  Future<dynamic> _finish(http.BaseRequest request, Duration timeout) async {
     http.Response response;
     try {
-      response = await http.Response.fromStream(await request.send().timeout(const Duration(seconds: 20)));
+      response = await http.Response.fromStream(await request.send().timeout(timeout));
     } catch (_) {
       throw ApiException('Internet connection problem. Please try again.');
     }

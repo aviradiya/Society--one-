@@ -7,6 +7,8 @@ export type Unit = {
 
 export type PanelProps = {
   api: ApiFn;
+  /** Loads a private file (e.g. a visitor photo) and returns a temporary object URL. */
+  fetchObjectUrl: (path: string) => Promise<string>;
   busy: boolean;
   run: (work: () => Promise<void>, success?: string) => Promise<void>;
   units: Unit[];

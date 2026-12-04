@@ -29,12 +29,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'વિષય')),
           TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'વિગત')),
           DropdownButtonFormField<String>(
-            value: category, decoration: const InputDecoration(labelText: 'પ્રકાર'),
+            initialValue: category, decoration: const InputDecoration(labelText: 'પ્રકાર'),
             items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
             onChanged: (v) => setSheet(() => category = v ?? category),
           ),
           DropdownButtonFormField<String>(
-            value: priority, decoration: const InputDecoration(labelText: 'કેટલું તાત્કાલિક'),
+            initialValue: priority, decoration: const InputDecoration(labelText: 'કેટલું તાત્કાલિક'),
             items: const [
               DropdownMenuItem(value: 'low', child: Text('ઓછું')),
               DropdownMenuItem(value: 'normal', child: Text('સામાન્ય')),

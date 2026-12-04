@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
+import '../visitor_widgets.dart';
 import '../widgets.dart';
 
 /// Resident: approve/reject visitors at the gate and create guest passes.
@@ -54,8 +55,12 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             color: pending ? Colors.amber.shade50 : null,
             child: ListTile(
+              leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String) : const CircleAvatar(child: Icon(Icons.person)),
               title: Text(v['visitorName'] as String),
-              subtitle: Text([v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+              subtitle: Text([visitorTypeLabels[v['visitorType']], v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+              onTap: () async {
+                if (await showVisitorApproval(context, v['visitorId'] as String)) refresh();
+              },
               trailing: pending
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(tooltip: 'નામંજૂર', icon: const Icon(Icons.close, color: Colors.red), onPressed: () => decide(v['visitorId'] as String, 'rejected')),

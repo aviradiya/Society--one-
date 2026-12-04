@@ -110,6 +110,16 @@ export default function HomePage() {
     return data;
   }
 
+  async function fetchObjectUrl(path: string) {
+    const current = getFirebaseAuth().currentUser;
+    const bearer = current ? await current.getIdToken() : token;
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
+      headers: { Authorization: `Bearer ${bearer}`, "X-Society-Id": societyId },
+    });
+    if (!response.ok) throw new Error("ફોટો મળ્યો નહીં");
+    return URL.createObjectURL(await response.blob());
+  }
+
   async function fetchUnits() {
     const data = await api("/society/units?page=1&pageSize=100") as { items: Unit[] };
     setUnits(data.items);
@@ -167,7 +177,7 @@ export default function HomePage() {
     setMessage("You have been logged out.");
   }
 
-  const panelProps = { api, busy, run, units };
+  const panelProps = { api, fetchObjectUrl, busy, run, units };
 
   return <main className="shell">
     <header><div><p className="eyebrow">SOCIETY ONE</p><h1>Society Admin Panel</h1><p className="sub">સોસાયટીનું સંપૂર્ણ સંચાલન</p></div>{token && <button className="secondary" onClick={logout}>Logout</button>}</header>
