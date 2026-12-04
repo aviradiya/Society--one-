@@ -244,7 +244,7 @@ export class VisitorsService {
            AND created_at > now() - interval '15 minutes'`,
         [ctx.societyId, ctx.membership.userId],
       );
-      if (recent.rows[0].attempts >= 5) {
+      if (Number(recent.rows[0]?.attempts ?? 0) >= 5) {
         throw new HttpException('Too many invalid pass codes. Try again after 15 minutes.', HttpStatus.TOO_MANY_REQUESTS);
       }
       const pass = await client.query(
