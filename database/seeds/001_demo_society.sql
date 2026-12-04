@@ -25,13 +25,17 @@ WHERE s.slug='demo-society' AND p.code='demo'
 AND NOT EXISTS (SELECT 1 FROM subscriptions x WHERE x.society_id=s.id AND x.plan_id=p.id);
 
 INSERT INTO blocks(society_id,name,sort_order)
-SELECT id,'A Wing',1 FROM societies WHERE slug='demo-society'
+SELECT id,v.name,v.sort_order
+FROM societies
+CROSS JOIN (VALUES ('A Wing',1),('B Wing',2)) AS v(name,sort_order)
+WHERE slug='demo-society'
 ON CONFLICT (society_id,name) DO NOTHING;
 
 INSERT INTO units(society_id,block_id,unit_number,floor_number,area_sqft)
 SELECT s.id,b.id,v.unit_number,v.floor_number,v.area_sqft
-FROM societies s JOIN blocks b ON b.society_id=s.id AND b.name='A Wing'
-CROSS JOIN (VALUES ('A-101',1,850.00),('A-102',1,920.00),('A-201',2,850.00)) AS v(unit_number,floor_number,area_sqft)
+FROM societies s
+CROSS JOIN (VALUES ('A Wing','A-101',1,850.00),('A Wing','A-102',1,920.00),('A Wing','A-201',2,850.00),('B Wing','B-101',1,850.00),('B Wing','B-102',1,920.00)) AS v(block_name,unit_number,floor_number,area_sqft)
+JOIN blocks b ON b.society_id=s.id AND b.name=v.block_name
 WHERE s.slug='demo-society'
 ON CONFLICT (society_id,unit_number) DO NOTHING;
 
