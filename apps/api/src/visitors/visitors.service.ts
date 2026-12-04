@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, TooManyRequestsException } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PhotoStorageService, UploadedPhoto, validatePhoto } from './photo-storage.service';
 import { createHash, randomInt, randomUUID } from 'crypto';
@@ -234,13 +234,29 @@ export class VisitorsService {
     const phone = optionalText(body.phone, 'Phone', 20);
     if (phone && !PHONE_RE.test(phone)) throw new BadRequestException('Phone must be in +91XXXXXXXXXX format');
     const entered = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      // Serialize attempts per authenticated member across API instances using PostgreSQL.
+      const attemptKey = `${ctx.societyId}:${ctx.membership.userId}`;
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [attemptKey]);
+      const recent = await client.query(
+        `SELECT count(*)::int AS attempts FROM audit_logs
+         WHERE society_id = $1 AND actor_user_id = $2
+           AND action = 'visitor_pass.redeem_failed'
+           AND created_at > now() - interval '15 minutes'`,
+        [ctx.societyId, ctx.membership.userId],
+      );
+      if (recent.rows[0].attempts >= 5) {
+        throw new TooManyRequestsException('Too many invalid pass codes. Try again after 15 minutes.');
+      }
       const pass = await client.query(
         `SELECT id, unit_id AS "unitId" FROM visitor_passes
          WHERE society_id = $1 AND pass_code_hash = $2 AND redeemed_at IS NULL AND expires_at > now()
          FOR UPDATE`,
         [ctx.societyId, hashPassCode(ctx.societyId, code)],
       );
-      if (!pass.rowCount) throw new NotFoundException('Pass is invalid, expired or already used');
+      if (!pass.rowCount) {
+        await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.redeem_failed', 'visitor_pass', null);
+        return null;
+      }
       const { id: passId, unitId } = pass.rows[0] as { id: string; unitId: string };
       await client.query(
         `UPDATE visitor_passes SET redeemed_at = now(), redeemed_by = $3 WHERE society_id = $1 AND id = $2`,
@@ -255,6 +271,7 @@ export class VisitorsService {
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.redeemed', 'visitor_pass', passId, { visitorId: visitor.rows[0].visitorId });
       return visitor.rows[0];
     });
+    if (!entered) throw new NotFoundException('Pass is invalid, expired or already used');
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId: entered.unitId }, {
       title: `${visitorName} has arrived`, body: 'Entered using your guest pass', data: { type: 'visitor', id: entered.visitorId },
     });
