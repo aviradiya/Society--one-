@@ -32,7 +32,7 @@ export default function HomePage() {
   const [phone, setPhone] = useState("+91");
   const [otp, setOtp] = useState("");
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
-  const [societyId, setSocietyId] = useState("");
+  const [societyId, setSocietyId] = useState(process.env.NEXT_PUBLIC_DEFAULT_SOCIETY_ID ?? "");
   const [societyLoaded, setSocietyLoaded] = useState(false);
   const [tab, setTab] = useState<TabId>("members");
   const [token, setToken] = useState("");
