@@ -61,6 +61,6 @@ jobs:
             echo "- Society ID: \`$sid\`"
             echo "- Admin phone: ****${phone: -4}"
             echo
-            echo "The admin installs the app, logs in with that number, and enters this Society ID under 'Already a member?'."
+            echo "The admin installs the app and logs in with that number; the society opens by itself. (Older app versions: enter this Society ID under 'Already a member?'.)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "SOCIETY_ID=$sid"

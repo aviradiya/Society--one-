@@ -4,8 +4,9 @@ import '../api.dart';
 import '../widgets.dart';
 import '../theme.dart';
 
-/// First-time setup: redeem the invitation code from the society office,
-/// or (for existing members on a new phone) enter the Society ID.
+/// After login with no society chosen: open the person's society automatically
+/// (new phone, reinstall, newly added Society Admin). Otherwise redeem the
+/// invitation code from the society office, or enter the Society ID.
 class JoinScreen extends StatefulWidget {
   const JoinScreen({super.key, required this.onJoined, required this.onLogout});
   final VoidCallback onJoined;
@@ -15,9 +16,43 @@ class JoinScreen extends StatefulWidget {
 }
 
 class _JoinScreenState extends State<JoinScreen> {
+  // Open automatically only once per app start, so a society that then refuses access
+  // (e.g. paused) shows the choices instead of trying again and again.
+  static bool _autoOpened = false;
+
   final code = TextEditingController();
   final societyId = TextEditingController();
   bool busy = false;
+  bool finding = true;
+  List<Map<String, dynamic>> mine = [];
+
+  @override
+  void initState() {
+    super.initState();
+    findMySocieties();
+  }
+
+  /// Societies this phone number already belongs to. One → open it straight away.
+  Future<void> findMySocieties() async {
+    try {
+      final result = await Api.instance.get('/me/societies') as Map;
+      final items = (result['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (items.length == 1 && !_autoOpened) {
+        _autoOpened = true;
+        await open(items.first['societyId'] as String);
+        return;
+      }
+      if (mounted) setState(() => mine = items);
+    } catch (_) {
+      // Older server or no connection: the manual options below still work.
+    }
+    if (mounted) setState(() => finding = false);
+  }
+
+  Future<void> open(String id) async {
+    await Api.instance.saveSociety(id);
+    widget.onJoined();
+  }
 
   Future<void> redeem() async {
     setState(() => busy = true);
@@ -35,14 +70,19 @@ class _JoinScreenState extends State<JoinScreen> {
       showMessage(context, 'Enter a valid Society ID');
       return;
     }
-    await Api.instance.saveSociety(id);
-    widget.onJoined();
+    await open(id);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: ListView(padding: EdgeInsets.zero, children: [
+      body: finding
+          ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Finding your society…'),
+            ]))
+          : ListView(padding: EdgeInsets.zero, children: [
         BrandHeader(
           title: 'Join your society',
           subtitle: 'Use the code your society office sent you',
@@ -52,6 +92,30 @@ class _JoinScreenState extends State<JoinScreen> {
             label: const Text('Logout', style: TextStyle(color: Colors.white)),
           ),
         ),
+        if (mine.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Text('Your societies', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text('This phone number is a member of these. Tap one to open it.', style: TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 8),
+                  for (final s in mine)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.apartment, color: brandBlue),
+                      title: Text(s['societyName'] as String? ?? 'Society'),
+                      subtitle: s['city'] == null ? null : Text(s['city'] as String),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => open(s['societyId'] as String),
+                    ),
+                ]),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
           child: Card(
