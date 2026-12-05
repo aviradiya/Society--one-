@@ -6,6 +6,25 @@ import 'office/office_widgets.dart' show WhatsAppShareButton;
 
 const _categories = ['Maintenance', 'Plumbing', 'Electrical', 'Lift', 'Security', 'Cleaning', 'Parking', 'Other'];
 
+/// Same labels as the server's NEIGHBOUR_REASONS.
+const neighbourReasons = <String, (String, IconData)>{
+  'noise': ('Noise / jumping', Icons.volume_up_outlined),
+  'water': ('Water spilling or dripping', Icons.water_drop_outlined),
+  'volume': ('Loud TV / music', Icons.tv_outlined),
+  'parking': ('Wrong parking', Icons.local_parking),
+  'garbage': ('Garbage', Icons.delete_outline),
+  'pets': ('Pets', Icons.pets),
+  'smoking': ('Smoking', Icons.smoke_free),
+  'other': ('Other', Icons.more_horiz),
+};
+
+String reviewLabel(String? s) => switch (s) {
+      'pending_review' => 'Waiting for president',
+      'approved' => 'Accepted',
+      'rejected' || 'flagged' => 'Not accepted',
+      _ => '',
+    };
+
 class ComplaintsScreen extends StatefulWidget {
   const ComplaintsScreen({super.key, required this.membership});
   final Membership membership;
@@ -92,6 +111,98 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     }
   }
 
+  Future<void> chooseType() async {
+    final type = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      ListTile(leading: const Icon(Icons.build_outlined), title: const Text('Society problem'), subtitle: const Text('Lift, water supply, cleaning, security…'), onTap: () => Navigator.pop(ctx, 'normal')),
+      ListTile(leading: const Icon(Icons.home_outlined), title: const Text('About a neighbour'),
+          subtitle: const Text('Noise, water, loud TV, parking… Your name stays hidden'), onTap: () => Navigator.pop(ctx, 'neighbour')),
+    ])));
+    if (type == 'normal') await create();
+    if (type == 'neighbour') await createNeighbour();
+  }
+
+  Future<void> createNeighbour() async {
+    Map settings = const {};
+    List flats = const [];
+    try {
+      settings = await Api.instance.get('/society/complaints/settings') as Map;
+      flats = ((await Api.instance.get('/society/units/directory')) as Map)['items'] as List? ?? const [];
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+      return;
+    }
+    if (!mounted) return;
+    if (settings['allowAnonymous'] == false) {
+      showMessage(context, 'Your society has turned off anonymous complaints. Please use "Society problem" with your name.');
+      return;
+    }
+    final myUnit = widget.membership.json['unitId'];
+    final options = [for (final f in flats) if ((f as Map)['unitId'] != myUnit) Map<String, dynamic>.from(f)];
+    String reason = 'noise';
+    String? unitId;
+    var confirmed = false;
+    final details = TextEditingController();
+    final saved = await showModalBottomSheet<bool>(
+      context: context, isScrollControlled: true, showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Complaint about a neighbour', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          const Row(children: [
+            Icon(Icons.visibility_off_outlined, size: 16, color: Colors.black54), SizedBox(width: 6),
+            Expanded(child: Text('Your name and flat stay hidden. The president checks it first.', style: TextStyle(color: Colors.black54))),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final e in neighbourReasons.entries)
+              ChoiceChip(avatar: Icon(e.value.$2, size: 18), label: Text(e.value.$1), selected: reason == e.key, onSelected: (_) => setSheet(() => reason = e.key)),
+          ]),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: unitId,
+            decoration: const InputDecoration(labelText: 'Which flat?'),
+            items: [for (final f in options) DropdownMenuItem(value: f['unitId'] as String, child: Text(f['unitNumber'] as String))],
+            onChanged: (v) => setSheet(() => unitId = v),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: details, maxLines: 3, decoration: const InputDecoration(labelText: 'What happens? (optional)', hintText: 'e.g. Every night after 11 pm')),
+          if (reason == 'water')
+            const Padding(padding: EdgeInsets.only(top: 8), child: Text(
+              'Tip: if water is leaking INTO your flat, file it as a "Society problem" with your name — someone may need to visit.',
+              style: TextStyle(fontSize: 12, color: Colors.black54))),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: confirmed,
+            onChanged: (v) => setSheet(() => confirmed = v ?? false),
+            title: const Text('I confirm this complaint is true', style: TextStyle(fontSize: 14)),
+          ),
+          const Text('Up to 3 anonymous complaints in 30 days, and one per flat per week. False complaints can pause this option.',
+              style: TextStyle(fontSize: 12, color: Colors.black54)),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: unitId == null || !confirmed ? null : () async {
+              final label = neighbourReasons[reason]!.$1;
+              final flat = options.firstWhere((f) => f['unitId'] == unitId)['unitNumber'];
+              final text = details.text.trim();
+              final ok = await attempt(ctx, () => Api.instance.post('/society/complaints', {
+                'title': '$label — Flat $flat', 'description': text.isEmpty ? label : text, 'category': label,
+                'priority': 'normal', 'aboutUnitId': unitId,
+              }));
+              if (ok && ctx.mounted) Navigator.pop(ctx, true);
+            },
+            child: const Padding(padding: EdgeInsets.all(12), child: Text('Send to president')),
+          ),
+        ])),
+      )),
+    );
+    if (saved == true && mounted) {
+      showMessage(context, 'Sent. The president will check it — your name stays hidden.');
+      listKey.currentState?.refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(children: [
@@ -106,11 +217,15 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
             title: Text(c['title'] as String),
             subtitle: Text([
               c['category'],
-              if (widget.membership.isOffice) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
+              if (c['targetUnitNumber'] != null) 'About flat ${c['targetUnitNumber']}',
+              if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
               shortDate(c['createdAt'] as String?),
               '${c['commentCount'] ?? 0} replies',
             ].join(' · ')),
-            trailing: StatusChip(c['status'] as String),
+            trailing: c['reviewStatus'] != null && c['reviewStatus'] != 'approved'
+                ? Chip(label: Text(reviewLabel(c['reviewStatus'] as String?), style: const TextStyle(fontSize: 12)),
+                    backgroundColor: c['reviewStatus'] == 'pending_review' ? Colors.orange.shade50 : Colors.grey.shade200, visualDensity: VisualDensity.compact)
+                : StatusChip(c['status'] as String),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
               refresh();
@@ -118,7 +233,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ),
         ),
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(onPressed: create, icon: const Icon(Icons.add), label: const Text('New complaint'))),
+      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'complaint-fab', onPressed: chooseType, icon: const Icon(Icons.add), label: const Text('New complaint'))),
     ]);
   }
 }
@@ -154,6 +269,19 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
     if (ok) { reply.clear(); load(); }
   }
 
+  Future<void> review(String decision) async {
+    String? note;
+    if (decision != 'approve') {
+      note = await askText(context, decision == 'flag' ? 'Why is it false or abusive?' : 'Why not accepted?',
+          hint: 'The complainant will see this (optional)');
+      if (note == null) return;
+    }
+    if (!mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/review', {'decision': decision, 'note': note}),
+        success: decision == 'approve' ? 'Accepted. The flat has been informed politely.' : 'Done.');
+    load();
+  }
+
   Future<void> setStatus(String status) async {
     await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'Updated');
     load();
@@ -185,6 +313,43 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                 else if (widget.membership.isOffice && !mine)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(
                       'From: ${d['createdByName'] ?? '—'}${d['unitNumber'] != null ? ' · Flat ${d['unitNumber']}' : ''}')),
+                if (d['targetUnitNumber'] != null)
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Text('About flat ${d['targetUnitNumber']}',
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
+                if (mine && d['reviewStatus'] != null)
+                  Card(
+                    margin: const EdgeInsets.only(top: 12),
+                    color: d['reviewStatus'] == 'pending_review' ? Colors.orange.shade50 : d['reviewStatus'] == 'approved' ? Colors.green.shade50 : Colors.grey.shade100,
+                    child: Padding(padding: const EdgeInsets.all(12), child: Text(switch (d['reviewStatus']) {
+                      'pending_review' => '⏳ Waiting for the president to check it. Your name is hidden.',
+                      'approved' => d['targetUnitNumber'] != null ? '✅ Accepted. The flat has been asked politely by the society office.' : '✅ Accepted by the society office.',
+                      _ => '❌ Not accepted${d['reviewNote'] != null ? ': ${d['reviewNote']}' : ''}',
+                    })),
+                  ),
+                if (!mine && d['reviewStatus'] == 'pending_review' && widget.membership.role == 'society_admin')
+                  Card(
+                    margin: const EdgeInsets.only(top: 12),
+                    color: Colors.orange.shade50,
+                    child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const Text('Anonymous complaint — your decision', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      if (d['aboutFlat'] is Map) ...[
+                        Text('Flat ${d['targetUnitNumber']}: ${(((d['aboutFlat'] as Map)['residents'] as List?) ?? const []).join(', ').isEmpty ? 'no members yet' : ((d['aboutFlat'] as Map)['residents'] as List).join(', ')}'),
+                        Text('${(d['aboutFlat'] as Map)['peopleComplained30d']} different people complained about this flat in 30 days.'),
+                        const SizedBox(height: 6),
+                      ],
+                      const Text('Who complained is hidden from you too.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(onPressed: () => review('approve'), icon: const Icon(Icons.check),
+                          label: Text(d['targetUnitNumber'] != null ? 'Accept and inform the flat' : 'Accept')),
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        Expanded(child: OutlinedButton(onPressed: () => review('reject'), child: const Text('Not accepted'))),
+                        const SizedBox(width: 8),
+                        Expanded(child: OutlinedButton(onPressed: () => review('flag'), child: const Text('False / abusive'))),
+                      ]),
+                    ])),
+                  ),
                 if (mine && status == 'resolved')
                   Padding(padding: const EdgeInsets.only(top: 12), child: Row(children: [
                     Expanded(child: FilledButton(onPressed: () => setStatus('closed'), child: const Text('Resolved, close it'))),

@@ -11,6 +11,7 @@ class NoticesScreen extends StatelessWidget {
     return LoadingList(
       load: () async => ((await Api.instance.get('/society/notices?pageSize=50')) as Map)['items'] as List,
       empty: 'No notices right now.',
+      header: const FlatNoticesHeader(),
       itemBuilder: (context, n, refresh) {
         final priority = n['priority'] as String? ?? 'normal';
         final color = priority == 'emergency' ? Colors.red : priority == 'important' ? Colors.orange : Colors.blueGrey;
@@ -28,6 +29,47 @@ class NoticesScreen extends StatelessWidget {
             ]),
           ),
         );
+      },
+    );
+  }
+}
+
+/// Messages from the society office to this flat (e.g. after a neighbour complaint).
+/// They never say who complained.
+class FlatNoticesHeader extends StatelessWidget {
+  const FlatNoticesHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<dynamic>(
+      future: Api.instance.get('/society/complaints/flat-notices').catchError((_) => <String, dynamic>{'items': []}),
+      builder: (context, snap) {
+        final items = ((snap.data as Map?)?['items'] as List?) ?? const [];
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(children: [
+          for (final raw in items)
+            Builder(builder: (context) {
+              final n = raw as Map;
+              return Card(
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                color: Colors.amber.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.mark_email_unread_outlined, color: Colors.brown),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Message for your flat · ${n['category']}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text('${n['message']}'),
+                    const SizedBox(height: 6),
+                    Text('Society office · ${shortDateTime(n['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+                  ]),
+                ),
+              );
+            }),
+        ]);
       },
     );
   }
