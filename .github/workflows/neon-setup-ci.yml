@@ -34,12 +34,14 @@ jobs:
           bash -n scripts/setup-neon-demo-society.sh
       - name: Validate reviewed migration set
         run: |
-          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 4
+          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 5
           test -f database/migrations/001_initial_schema.sql
           test -f database/migrations/002_tenant_rls.sql
           test -f database/migrations/003_society_invitations.sql
           test -f database/migrations/004_society_upi.sql
           grep -q 'ADD COLUMN IF NOT EXISTS upi_id' database/migrations/004_society_upi.sql
+          test -f database/migrations/005_anonymous_complaints.sql
+          grep -q 'ADD COLUMN IF NOT EXISTS is_anonymous' database/migrations/005_anonymous_complaints.sql
       - name: Validate guarded fresh-database behavior
         run: |
           grep -q 'sslmode=require' scripts/neon-preflight.sh

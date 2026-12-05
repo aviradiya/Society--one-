@@ -1,0 +1,71 @@
+name: Neon Apply Migration (existing database)
+
+# Applies ONE reviewed, additive migration to the live Neon database.
+# Only migrations listed below can be chosen; each must be safe to run more than once.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: "Migration to apply"
+        required: true
+        type: choice
+        options:
+          - 005_anonymous_complaints.sql
+      confirm:
+        description: "I understand this changes the live database"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-production-migration
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: ${{ inputs.confirm == true }}
+    runs-on: ubuntu-latest
+    environment: neon-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Check the migration file is additive
+        env:
+          FILE: database/migrations/${{ inputs.migration }}
+        run: |
+          test -f "$FILE"
+          if grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b' "$FILE"; then
+            echo "::error::$FILE contains a destructive statement. Refusing to run it here."
+            exit 1
+          fi
+          cat "$FILE"
+
+      - name: Apply migration
+        env:
+          RAW_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          FILE: database/migrations/${{ inputs.migration }}
+        run: |
+          set -euo pipefail
+          [ -n "$RAW_DATABASE_URL" ] || { echo "::error::NEON_DATABASE_URL secret is missing"; exit 1; }
+          url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
+          if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
+          psql "$url" -X -q -v ON_ERROR_STOP=1 -f "$FILE"
+          echo "Applied $FILE"
+
+      - name: Verify
+        env:
+          RAW_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
+          if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
+          psql "$url" -X -At -v ON_ERROR_STOP=1 -c \
+            "SELECT 'is_anonymous column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='complaints' AND column_name='is_anonymous')"

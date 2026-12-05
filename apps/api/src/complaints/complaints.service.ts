@@ -14,7 +14,27 @@ export type ComplaintStatus = typeof COMPLAINT_STATUSES[number];
 const COMPLAINT_COLUMNS = `c.id AS "complaintId", c.title, c.description, c.category, c.status, c.priority,
   c.unit_id AS "unitId", un.unit_number AS "unitNumber", c.created_by AS "createdBy", cu.display_name AS "createdByName",
   c.assigned_to AS "assignedTo", au.display_name AS "assignedToName", c.due_at AS "dueAt",
-  c.resolved_at AS "resolvedAt", c.created_at AS "createdAt", c.updated_at AS "updatedAt"`;
+  c.resolved_at AS "resolvedAt", c.created_at AS "createdAt", c.updated_at AS "updatedAt",
+  c.is_anonymous AS "isAnonymous"`;
+
+export const ANONYMOUS_LABEL = 'Anonymous member';
+
+type ComplaintRow = Record<string, unknown> & { createdBy?: unknown; isAnonymous?: unknown };
+
+/**
+ * Anonymous complaints: only the person who raised it sees who raised it.
+ * Everyone else (including the society office) gets no name, user id or flat.
+ */
+export function maskComplaint<T extends ComplaintRow>(row: T, viewerId: string): T {
+  if (row.isAnonymous !== true || row.createdBy === viewerId) return { ...row, mine: row.createdBy === viewerId };
+  return { ...row, createdBy: null, createdByName: ANONYMOUS_LABEL, unitId: null, unitNumber: null, mine: false };
+}
+
+/** Comments written by the anonymous complainant show as "Anonymous member" to everyone else. */
+export function maskComment<T extends Record<string, unknown>>(comment: T, complaint: ComplaintRow, viewerId: string): T {
+  const hide = complaint.isAnonymous === true && complaint.createdBy !== viewerId && comment.authorId === complaint.createdBy;
+  return hide ? { ...comment, authorId: null, authorName: ANONYMOUS_LABEL } : comment;
+}
 
 const COMPLAINT_FROM = `FROM complaints c
   LEFT JOIN units un ON un.id = c.unit_id AND un.society_id = c.society_id
@@ -57,7 +77,7 @@ export class ComplaintsService {
          LIMIT $6 OFFSET $7`,
         [ctx.societyId, status, everyone, ctx.membership.userId, ctx.membership.unitId, pageSize, offset],
       );
-      return { items: result.rows, page, pageSize };
+      return { items: result.rows.map((r) => maskComplaint(r, ctx.membership.userId)), page, pageSize };
     });
   }
 
@@ -68,17 +88,20 @@ export class ComplaintsService {
     const priority = oneOf(body.priority, COMPLAINT_PRIORITIES, 'priority', 'normal');
     // Residents always file against their own flat; management may file for any flat (or none, for common areas).
     const requestedUnit = optionalUuid(body.unitId, 'unitId');
-    const unitId = isManagement(ctx) ? requestedUnit : ctx.membership.unitId;
+    if (body.isAnonymous !== undefined && typeof body.isAnonymous !== 'boolean') throw new BadRequestException('isAnonymous must be true or false');
+    const isAnonymous = body.isAnonymous === true;
+    // An anonymous complaint is not linked to a flat at all, so flat-mates and the office cannot trace it.
+    const unitId = isAnonymous ? null : isManagement(ctx) ? requestedUnit : ctx.membership.unitId;
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       if (unitId) await this.assertActiveUnit(client, ctx.societyId, unitId);
       const result = await client.query(
-        `INSERT INTO complaints (society_id, unit_id, title, description, category, priority, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
-         RETURNING id AS "complaintId", status, priority, created_at AS "createdAt"`,
-        [ctx.societyId, unitId, title, description, category, priority, ctx.membership.userId],
+        `INSERT INTO complaints (society_id, unit_id, title, description, category, priority, created_by, is_anonymous)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         RETURNING id AS "complaintId", status, priority, created_at AS "createdAt", is_anonymous AS "isAnonymous"`,
+        [ctx.societyId, unitId, title, description, category, priority, ctx.membership.userId, isAnonymous],
       );
       const row = result.rows[0];
-      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'complaint.created', 'complaint', row.complaintId, { priority });
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'complaint.created', 'complaint', row.complaintId, { priority, anonymous: isAnonymous });
       return row;
     });
   }
@@ -94,7 +117,8 @@ export class ComplaintsService {
          ORDER BY cc.created_at ASC LIMIT 500`,
         [ctx.societyId, complaintId],
       );
-      return { ...complaint, comments: comments.rows };
+      const viewer = ctx.membership.userId;
+      return { ...maskComplaint(complaint, viewer), comments: comments.rows.map((c) => maskComment(c, complaint, viewer)) };
     });
   }
 
@@ -186,6 +210,6 @@ export class ComplaintsService {
     const visible = isManagement(ctx) || row.createdBy === ctx.membership.userId
       || (ctx.membership.unitId !== null && row.unitId === ctx.membership.unitId);
     if (!visible) throw new NotFoundException('Complaint not found');
-    return row as { complaintId: string; status: string; createdBy: string; unitId: string | null } & Record<string, unknown>;
+    return row as { complaintId: string; status: string; createdBy: string; unitId: string | null; isAnonymous?: boolean } & Record<string, unknown>;
   }
 }
