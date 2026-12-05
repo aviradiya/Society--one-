@@ -1,11 +1,14 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
 import {
-  TenantContext, isManagement, oneOf, optionalUuid, pagination, requiredText, assertUuid,
+  TenantContext, isManagement, oneOf, optionalUuid, pagination, requiredText, assertUuid, requireRole,
 } from '../common/tenant-request';
+
+/** At most this many anonymous complaints per person in 30 days (stops spam and harassment). */
+export const ANONYMOUS_MONTHLY_LIMIT = 3;
 
 export const COMPLAINT_STATUSES = ['open', 'assigned', 'in_progress', 'resolved', 'closed', 'reopened'] as const;
 export const COMPLAINT_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
@@ -94,6 +97,7 @@ export class ComplaintsService {
     const unitId = isAnonymous ? null : isManagement(ctx) ? requestedUnit : ctx.membership.unitId;
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       if (unitId) await this.assertActiveUnit(client, ctx.societyId, unitId);
+      if (isAnonymous) await this.assertAnonymousAllowed(client, ctx);
       const result = await client.query(
         `INSERT INTO complaints (society_id, unit_id, title, description, category, priority, created_by, is_anonymous)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -191,6 +195,45 @@ export class ComplaintsService {
       });
     }
     return updated;
+  }
+
+  // ---------- Anonymous complaint settings ----------
+
+  async getSettings(ctx: TenantContext) {
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const r = await client.query('SELECT allow_anonymous_complaints AS "allowAnonymous" FROM societies WHERE id = $1', [ctx.societyId]);
+      return { allowAnonymous: r.rows[0]?.allowAnonymous !== false, anonymousMonthlyLimit: ANONYMOUS_MONTHLY_LIMIT };
+    });
+  }
+
+  async setSettings(ctx: TenantContext, body: Record<string, unknown>) {
+    requireRole(ctx, ['society_admin'], 'Only a Society Admin can change complaint settings');
+    if (typeof body.allowAnonymous !== 'boolean') throw new BadRequestException('allowAnonymous must be true or false');
+    const allow = body.allowAnonymous;
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      await client.query('UPDATE societies SET allow_anonymous_complaints = $2 WHERE id = $1', [ctx.societyId, allow]);
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'society.anonymous_complaints', 'society', ctx.societyId, { allow });
+      return { allowAnonymous: allow, anonymousMonthlyLimit: ANONYMOUS_MONTHLY_LIMIT };
+    });
+  }
+
+  /** Society must allow anonymous complaints, and the person must be under the monthly limit. */
+  private async assertAnonymousAllowed(client: PoolClient, ctx: TenantContext) {
+    const setting = await client.query('SELECT allow_anonymous_complaints AS "allow" FROM societies WHERE id = $1', [ctx.societyId]);
+    if (setting.rows[0]?.allow === false) {
+      throw new ForbiddenException('Your society has turned off anonymous complaints. Please file it with your name.');
+    }
+    const recent = await client.query(
+      `SELECT count(*)::int AS n FROM complaints
+       WHERE society_id = $1 AND created_by = $2 AND is_anonymous AND created_at > now() - interval '30 days'`,
+      [ctx.societyId, ctx.membership.userId],
+    );
+    if ((recent.rows[0]?.n ?? 0) >= ANONYMOUS_MONTHLY_LIMIT) {
+      throw new HttpException(
+        `You can file at most ${ANONYMOUS_MONTHLY_LIMIT} anonymous complaints in 30 days. Please file this one with your name.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 
   private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string) {

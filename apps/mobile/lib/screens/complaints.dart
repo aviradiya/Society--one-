@@ -22,6 +22,15 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     String category = 'Maintenance';
     String priority = 'normal';
     bool anonymous = false;
+    // Whether this society allows anonymous complaints (Society Admin setting).
+    var allowAnonymous = true;
+    var limit = 3;
+    try {
+      final st = await Api.instance.get('/society/complaints/settings') as Map;
+      allowAnonymous = st['allowAnonymous'] != false;
+      limit = (st['anonymousMonthlyLimit'] as num?)?.toInt() ?? 3;
+    } catch (_) {/* older server: keep defaults */}
+    if (!mounted) return;
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
@@ -46,17 +55,23 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
             onChanged: (v) => setSheet(() => priority = v ?? priority),
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.visibility_off_outlined),
-            title: const Text('Hide my name'),
-            subtitle: const Text('Nobody — not even the committee — will see your name, number or flat.'),
-            value: anonymous,
-            onChanged: (v) => setSheet(() => anonymous = v),
-          ),
-          if (anonymous)
-            const Text('Tip: for a problem inside your flat (e.g. a leak), keep your name so they know where to come.',
-                style: TextStyle(fontSize: 12, color: Colors.black54)),
+          if (allowAnonymous) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.visibility_off_outlined),
+              title: const Text('Hide my name'),
+              subtitle: const Text('Nobody in the society — not even the committee — will see your name, number or flat.'),
+              value: anonymous,
+              onChanged: (v) => setSheet(() => anonymous = v),
+            ),
+            if (anonymous)
+              Text(
+                'Please use this honestly. Up to $limit anonymous complaints in 30 days. '
+                'Your identity is kept by the app provider and is shared only if the law requires it. '
+                'For a problem inside your flat (e.g. a leak), keep your name so they know where to come.',
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+          ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () async {

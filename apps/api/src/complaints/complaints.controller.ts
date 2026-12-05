@@ -19,6 +19,17 @@ export class ComplaintsController {
     return this.complaints.create(tenantContext(req), body ?? {});
   }
 
+  /** Must stay above ':complaintId' so "settings" is not read as an id. */
+  @Get('settings')
+  settings(@Req() req: TenantRequest) {
+    return this.complaints.getSettings(tenantContext(req));
+  }
+
+  @Patch('settings')
+  setSettings(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
+    return this.complaints.setSettings(tenantContext(req), body ?? {});
+  }
+
   @Get(':complaintId')
   get(@Req() req: TenantRequest, @Param('complaintId') complaintId: string) {
     return this.complaints.get(tenantContext(req), complaintId);
