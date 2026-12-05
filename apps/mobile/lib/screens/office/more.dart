@@ -100,11 +100,20 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
       return;
     }
     final end = until;
-    await attempt(context, () => Api.instance.post('/society/notices', {
+    final ok = await attempt(context, () => Api.instance.post('/society/notices', {
       'title': title.text.trim(), 'body': body.text.trim(), 'priority': priority, 'publish': true,
       'expiresAt': end == null ? null : DateTime(end.year, end.month, end.day, 23, 59, 59).toUtc().toIso8601String(),
     }), success: 'Notice published.');
     listKey.currentState?.refresh();
+    if (!ok || !mounted) return;
+    final message = noticeMessage({'title': title.text.trim(), 'body': body.text.trim(), 'priority': priority});
+    final share = await confirm(context, 'Also post it in the society WhatsApp group?', yes: 'Open WhatsApp');
+    if (share && mounted) await shareToWhatsApp(context, message);
+  }
+
+  String noticeMessage(Map<String, dynamic> n) {
+    final icon = n['priority'] == 'emergency' ? '🚨' : n['priority'] == 'important' ? '📌' : '📢';
+    return '$icon *${n['title']}*\n\n${n['body']}\n\n— Society office (also in the Society One app)';
   }
 
   Future<void> withdraw(Map<String, dynamic> n) async {
@@ -141,7 +150,8 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
                 Text(n['body'] as String? ?? ''),
                 const SizedBox(height: 4),
                 Text('${n['priority']} · ${shortDateTime((n['publishedAt'] ?? n['createdAt']) as String?)}', style: Theme.of(context).textTheme.bodySmall),
-                Row(children: [
+                Wrap(spacing: 4, children: [
+                  if (s == 'Live') WhatsAppShareButton(compact: true, label: 'WhatsApp group', text: () => noticeMessage(n)),
                   if (s == 'Draft') TextButton(onPressed: () => publish(n), child: const Text('Publish')),
                   if (s != 'Ended') TextButton(onPressed: () => withdraw(n), child: const Text('Remove')),
                 ]),

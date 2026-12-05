@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widgets.dart';
+import 'office/office_widgets.dart' show WhatsAppShareButton;
 
 const _categories = ['Maintenance', 'Plumbing', 'Electrical', 'Lift', 'Security', 'Cleaning', 'Parking', 'Other'];
 
@@ -177,6 +178,11 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                   ])),
                 if (mine && status == 'closed')
                   TextButton(onPressed: () => setStatus('reopened'), child: const Text('Reopen')),
+                if (widget.membership.isOffice && (status == 'resolved' || status == 'closed'))
+                  Padding(padding: const EdgeInsets.only(top: 8), child: WhatsAppShareButton(
+                    compact: true, label: 'Tell the WhatsApp group it is fixed',
+                    text: () => '✅ *Fixed:* ${d['title']}\n\nThank you for your patience. — Society office',
+                  )),
                 if (widget.membership.isOffice && !mine)
                   Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 4, children: [
                     for (final s in const {'in_progress': 'Work started', 'resolved': 'Resolved', 'closed': 'Close'}.entries)
