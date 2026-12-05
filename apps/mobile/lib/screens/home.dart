@@ -14,6 +14,7 @@ import 'office/more.dart';
 import 'office/office_bills.dart';
 import 'office/office_home.dart';
 import '../visitor_widgets.dart';
+import '../theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.membership, required this.onLogout});
@@ -95,8 +96,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final current = index < tabs.length ? index : 0;
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: Container(decoration: const BoxDecoration(gradient: brandGradient)),
+        titleSpacing: 12,
+        leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.societyName, style: const TextStyle(fontSize: 18)),
+          Text(m.societyName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           Text(m.isGuard ? 'Guard' : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? 'Society office' : 'Member')),
               style: const TextStyle(fontSize: 13)),
         ]),

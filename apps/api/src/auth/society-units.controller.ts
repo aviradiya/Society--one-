@@ -36,6 +36,13 @@ export class SocietyUnitsController {
     return this.units.create(req.societyId!, body as { unitNumber: string; blockId?: string | null; floorNumber?: number | null; areaSqft?: number | null });
   }
 
+  /** Many flats at once: { units: [{ unitNumber, floorNumber?, areaSqft? }] }, up to 500. */
+  @Post('bulk')
+  async createMany(@Req() req: SocietyUnitRequest, @Body() body: { units?: unknown }) {
+    this.assertAdmin(req);
+    return this.units.createMany(req.societyId!, body?.units);
+  }
+
   @Patch(':unitId/status')
   async setStatus(@Req() req: SocietyUnitRequest, @Param('unitId') unitId: string, @Body() body: { status?: string }) {
     this.assertAdmin(req);

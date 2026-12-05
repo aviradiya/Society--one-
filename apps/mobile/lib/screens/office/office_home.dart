@@ -69,16 +69,18 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     } else if (error != null) {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
-      children.add(SectionTitle('This month · ${monthLabel(DateTime.now())}'));
+      children.add(OfficeBanner(title: '${greeting()} 👋', subtitle: '${widget.membership.societyName} · ${monthLabel(DateTime.now())}'));
+      children.add(const SectionTitle('This month'));
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;
         children.add(StatGrid(children: [
-          StatBox(label: 'Billed', value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} bills'),
-          StatBox(label: 'Collected', value: rupees(s['collectedPaise']), color: Colors.green.shade50),
-          StatBox(label: 'Expenses', value: rupees(s['expensePaise'])),
-          StatBox(label: net < 0 ? 'Deficit' : 'Surplus', value: rupees(net.abs()), color: net < 0 ? Colors.red.shade50 : null),
-          StatBox(label: 'Total dues', value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} flats', color: Colors.orange.shade50),
-          StatBox(label: 'To verify', value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} payments'),
+          StatBox(label: 'Billed', value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} bills', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
+          StatBox(label: 'Collected', value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
+          StatBox(label: 'Expenses', value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
+          StatBox(label: net < 0 ? 'Deficit' : 'Surplus', value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
+              accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
+          StatBox(label: 'Total dues', value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} flats', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
+          StatBox(label: 'To verify', value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} payments', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
         ]));
       }
       children.add(SectionTitle('UPI payments to check', trailing: Text('${payments.length}')));

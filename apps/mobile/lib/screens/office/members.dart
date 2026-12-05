@@ -42,12 +42,18 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   Future<void> loadAll() async {
     try {
       final m = await Api.instance.get('/society/invitations/members?page=1&pageSize=100&search=${Uri.encodeQueryComponent(search)}') as Map;
-      final u = await Api.instance.get('/society/units?page=1&pageSize=100') as Map;
+      final allUnits = <dynamic>[];
+      for (var page = 1; page <= 50; page++) {
+        final u = await Api.instance.get('/society/units?page=$page&pageSize=100') as Map;
+        final items = u['items'] as List? ?? [];
+        allUnits.addAll(items);
+        if (items.length < 100) break;
+      }
       final i = await Api.instance.get('/society/invitations?page=1&pageSize=50') as Map;
       if (!mounted) return;
       setState(() {
         members = m['items'] as List? ?? [];
-        units = u['items'] as List? ?? [];
+        units = allUnits;
         invitations = i['items'] as List? ?? [];
         error = null;
       });
@@ -185,6 +191,94 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     loadAll();
   }
 
+  /// Many flats at once: by wing + floors, or by pasting a list.
+  Future<void> addManyFlats() async {
+    final wing = TextEditingController(text: 'A');
+    final fromFloor = TextEditingController(text: '1');
+    final toFloor = TextEditingController(text: '4');
+    final perFloor = TextEditingController(text: '4');
+    final area = TextEditingController();
+    final pasted = TextEditingController();
+    var byFloors = true;
+    List<String> preview() {
+      if (!byFloors) return parseFlatList(pasted.text);
+      final from = int.tryParse(fromFloor.text) ?? 1;
+      var to = int.tryParse(toFloor.text) ?? 0;
+      if (to > from + 200) to = from + 200;
+      var per = int.tryParse(perFloor.text) ?? 0;
+      if (per > 50) per = 50;
+      if (from < 0 || per < 1) return const [];
+      return generateFlatNumbers(wing: wing.text, fromFloor: from, toFloor: to, perFloor: per);
+    }
+    final go = await showFormSheet<bool>(context, title: 'Add many flats', builder: (ctx, setSheet) {
+      final flats = preview();
+      final shown = flats.length > 12 ? '${flats.take(6).join(', ')} … ${flats.skip(flats.length - 3).join(', ')}' : flats.join(', ');
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, icon: Icon(Icons.apartment), label: Text('By floors')),
+            ButtonSegment(value: false, icon: Icon(Icons.list_alt), label: Text('Paste list')),
+          ],
+          selected: {byFloors},
+          onSelectionChanged: (v) => setSheet(() => byFloors = v.first),
+        ),
+        fieldGap,
+        if (byFloors) ...[
+          TextField(controller: wing, textCapitalization: TextCapitalization.characters, onChanged: (_) => setSheet(() {}),
+              decoration: box('Wing / Tower (optional)', hint: 'A')),
+          fieldGap,
+          Row(children: [
+            Expanded(child: TextField(controller: fromFloor, keyboardType: TextInputType.number, onChanged: (_) => setSheet(() {}), decoration: box('From floor', hint: '0 = ground'))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: toFloor, keyboardType: TextInputType.number, onChanged: (_) => setSheet(() {}), decoration: box('To floor'))),
+          ]),
+          fieldGap,
+          TextField(controller: perFloor, keyboardType: TextInputType.number, onChanged: (_) => setSheet(() {}), decoration: box('Flats on each floor')),
+        ] else
+          TextField(controller: pasted, minLines: 4, maxLines: 8, onChanged: (_) => setSheet(() {}),
+              decoration: box('Flat numbers', hint: 'One per line or separated by commas\nA-101, A-102, Shop 1')),
+        fieldGap,
+        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: box('Area sq.ft. for all (optional)', hint: 'Edit single flats later if different')),
+        fieldGap,
+        Card(
+          color: Theme.of(ctx).colorScheme.primaryContainer,
+          margin: EdgeInsets.zero,
+          child: Padding(padding: const EdgeInsets.all(12), child: Text(flats.isEmpty ? 'No flats yet' : '${flats.length} flats: $shown')),
+        ),
+        fieldGap,
+        FilledButton(onPressed: flats.isEmpty || flats.length > 500 ? null : () => Navigator.pop(ctx, true),
+            child: Text(flats.length > 500 ? 'Max 500 at a time' : 'Add ${flats.length} flats')),
+      ]);
+    });
+    if (go != true || !mounted) return;
+    final flats = preview();
+    final areaValue = num.tryParse(area.text.trim());
+    Map? result;
+    final ok = await attempt(context, () async {
+      result = await Api.instance.post('/society/units/bulk', {
+        'units': [for (final f in flats) {'unitNumber': f, 'floorNumber': byFloors ? floorOf(f) : null, 'areaSqft': areaValue}],
+      }) as Map?;
+    });
+    if (!ok || !mounted) return;
+    final skipped = (result?['skippedExisting'] as List?) ?? const [];
+    showMessage(context, '${result?['created'] ?? 0} flats added${skipped.isEmpty ? '' : ' · ${skipped.length} already existed'}');
+    loadAll();
+  }
+
+  Future<void> chooseFlatAdd() async {
+    final many = await showModalBottomSheet<bool>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      ListTile(leading: const Icon(Icons.add_home_outlined), title: const Text('One flat'), onTap: () => Navigator.pop(ctx, false)),
+      ListTile(leading: const Icon(Icons.apartment), title: const Text('Many flats at once'), subtitle: const Text('Whole wing by floors, or paste a list'), onTap: () => Navigator.pop(ctx, true)),
+    ])));
+    if (many == null) return;
+    if (many) {
+      await addManyFlats();
+    } else {
+      await addFlat();
+    }
+  }
+
   Future<void> toggleFlat(Map<String, dynamic> u) async {
     final active = u['status'] == 'active';
     if (active && !await confirm(context, 'Turn off flat ${u['unitNumber']}?', body: 'It will not get new bills.')) return;
@@ -217,7 +311,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       case 1:
         final flats = units ?? const [];
         return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
-          if (flats.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text('No flats yet. Tap + to add the first flat.', textAlign: TextAlign.center)),
+          if (flats.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text('No flats yet. Tap “Add flats” — you can add a whole wing at once.', textAlign: TextAlign.center)),
           for (final raw in flats)
             Builder(builder: (context) {
               final u = Map<String, dynamic>.from(raw as Map);
@@ -288,9 +382,9 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       body: RefreshIndicator(onRefresh: loadAll, child: body()),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'members-fab',
-        onPressed: tabs.index == 1 ? addFlat : invite,
+        onPressed: tabs.index == 1 ? chooseFlatAdd : invite,
         icon: Icon(tabs.index == 1 ? Icons.add_home_outlined : Icons.person_add_alt_1),
-        label: Text(tabs.index == 1 ? 'Add flat' : 'Add member'),
+        label: Text(tabs.index == 1 ? 'Add flats' : 'Add member'),
       ),
     );
   }
