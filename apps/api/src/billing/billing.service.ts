@@ -441,8 +441,7 @@ export class BillingService {
     requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can reject payments');
     assertUuid(paymentId, 'paymentId');
     const reason = requiredText(body.reason, 'Reason', 300);
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
-    const rejected = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const rejected =await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const result = await client.query(
         `UPDATE payments p SET status = 'failed'
          FROM invoices i
