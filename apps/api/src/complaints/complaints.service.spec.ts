@@ -90,7 +90,7 @@ describe('canChangeStatus', () => {
       ]);
       const result = await new ComplaintsService(db).get(ctx('society_admin', null), ROW_ID);
       expect(result.createdBy).toBeNull();
-      expect(result.createdByName).toBe(ANONYMOUS_LABEL);
+      expect((result as Record<string, unknown>).createdByName).toBe(ANONYMOUS_LABEL);
       expect(JSON.stringify(result)).not.toContain('Ramesh');
       expect(JSON.stringify(result)).not.toContain(OTHER_USER_ID);
       expect(result.comments[1].authorName).toBe('Secretary');
