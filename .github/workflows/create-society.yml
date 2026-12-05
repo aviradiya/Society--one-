@@ -1,0 +1,66 @@
+name: Add New Society (customer)
+
+# Adds a new customer society and makes the given phone its Society Admin.
+# That person installs the app, logs in with this phone number, and the society opens.
+on:
+  workflow_dispatch:
+    inputs:
+      society_name:
+        description: "Society name, e.g. Shanti Residency"
+        required: true
+      city:
+        description: "City"
+        required: true
+        default: "Surat"
+      state:
+        description: "State"
+        required: true
+        default: "Gujarat"
+      admin_phone:
+        description: "Society Admin (president/secretary) mobile, e.g. +919876543210"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-production-admin
+  cancel-in-progress: false
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    environment: neon-production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create society and its first admin
+        env:
+          RAW_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          NAME: ${{ inputs.society_name }}
+          CITY: ${{ inputs.city }}
+          STATE: ${{ inputs.state }}
+          PHONE: ${{ inputs.admin_phone }}
+        run: |
+          set -euo pipefail
+          url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
+          if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
+          [[ ${#NAME} -ge 3 && ${#NAME} -le 150 ]] || { echo "::error::Society name must be 3-150 characters"; exit 1; }
+          phone="$(printf '%s' "$PHONE" | tr -d ' -')"
+          [[ "$phone" =~ ^[6-9][0-9]{9}$ ]] && phone="+91$phone"
+          [[ "$phone" =~ ^\+[1-9][0-9]{7,14}$ ]] || { echo "::error::Phone must look like +919876543210"; exit 1; }
+          sid="$(psql "$url" -X -q -At -v name="$NAME" -v city="$CITY" -v state="$STATE" -f scripts/create-society.sql | tail -1)"
+          [[ "$sid" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::Society was not created"; exit 1; }
+          psql "$url" -X -v phone="$phone" -v society_id="$sid" -f scripts/bootstrap-society-admin.sql
+          {
+            echo "### New society created"
+            echo "- Name: $NAME ($CITY)"
+            echo "- Society ID: \`$sid\`"
+            echo "- Admin phone: ****${phone: -4}"
+            echo
+            echo "The admin installs the app, logs in with that number, and enters this Society ID under 'Already a member?'."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "SOCIETY_ID=$sid"
