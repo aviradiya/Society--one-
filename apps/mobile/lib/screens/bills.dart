@@ -9,8 +9,10 @@ import '../widgets.dart';
 /// 2. After paying, the resident enters the 12-digit UTR from the UPI app.
 /// 3. The office checks the bank statement and marks it verified; the bill then shows Paid.
 class BillsScreen extends StatefulWidget {
-  const BillsScreen({super.key, required this.membership});
+  const BillsScreen({super.key, required this.membership, this.mine = false});
   final Membership membership;
+  /// Only my own flat's bills (used for office members who also live in a flat).
+  final bool mine;
   @override
   State<BillsScreen> createState() => _BillsScreenState();
 }
@@ -61,7 +63,7 @@ class _BillsScreenState extends State<BillsScreen> {
   Widget build(BuildContext context) {
     return LoadingList(
       key: listKey,
-      load: () async => ((await Api.instance.get('/society/billing/invoices?pageSize=24')) as Map)['items'] as List,
+      load: () async => ((await Api.instance.get('/society/billing/invoices?pageSize=24${widget.mine ? '&mine=true' : ''}')) as Map)['items'] as List,
       empty: 'No bills yet.',
       itemBuilder: (context, inv, refresh) {
         final balance = (inv['balancePaise'] as num?) ?? 0;

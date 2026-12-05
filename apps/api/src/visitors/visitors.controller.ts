@@ -16,9 +16,9 @@ export class VisitorsController {
   list(
     @Req() req: TenantRequest,
     @Query('status') status?: string, @Query('date') date?: string, @Query('inside') inside?: string,
-    @Query('page') page?: string, @Query('pageSize') pageSize?: string,
+    @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('mine') mine?: string,
   ) {
-    return this.visitors.list(tenantContext(req), { status, date, inside, page, pageSize });
+    return this.visitors.list(tenantContext(req), { status, date, inside, mine, page, pageSize });
   }
 
   /** Accepts JSON, or multipart form data with a `photo` file taken at the gate. */

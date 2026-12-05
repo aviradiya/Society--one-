@@ -238,11 +238,12 @@ export class BillingService {
     return generated;
   }
 
-  async listInvoices(ctx: TenantContext, query: { period?: string; status?: string; page?: string; pageSize?: string }) {
+  async listInvoices(ctx: TenantContext, query: { period?: string; status?: string; mine?: string; page?: string; pageSize?: string }) {
     const { page, pageSize, offset } = pagination(query.page, query.pageSize, 50);
     const period = query.period ? parsePeriod(query.period).periodDate : null;
     const status = query.status ? oneOf(query.status, ['issued', 'part_paid', 'paid', 'overdue', 'void'] as const, 'status') : null;
-    const everyone = isManagement(ctx);
+    // mine=true: only my own flat's bills, even for the society office.
+    const everyone = isManagement(ctx) && query.mine !== 'true';
     if (!everyone && !ctx.membership.unitId) return { items: [], page, pageSize };
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const result = await client.query(

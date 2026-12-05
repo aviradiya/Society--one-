@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
+import '../bills.dart';
 import '../gate.dart';
+import '../visitors.dart';
 import 'office_widgets.dart';
 
 /// Office "More" tab: notices, accounts, charges, UPI ID, visitor log, gate entry.
@@ -34,6 +36,12 @@ class OfficeMoreScreen extends StatelessWidget {
           ),
         );
     return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+      if (membership.unitNumber != null) ...[
+        SectionTitle('My flat · ${membership.unitNumber}'),
+        tile(Icons.receipt_long_outlined, 'My bills', 'Pay your own maintenance', BillsScreen(membership: membership, mine: true)),
+        tile(Icons.door_front_door_outlined, 'My visitors', 'Allow or deny visitors at your door', const VisitorsScreen(mine: true)),
+        const SectionTitle('Society'),
+      ],
       tile(Icons.campaign_outlined, 'Notices', 'Post news for all members', const NoticesManageScreen()),
       tile(Icons.account_balance_wallet_outlined, 'Accounts & expenses', 'Money in, money out, dues', const AccountsScreen()),
       tile(Icons.people_alt_outlined, 'Visitor log', 'Who came to the society', const VisitorLogScreen()),

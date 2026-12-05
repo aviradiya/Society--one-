@@ -26,7 +26,11 @@ export class SocietyMembershipGuard implements CanActivate {
 
     const membership = await this.tenantDb.withSociety(societyId, async (client) => {
       const result = await client.query(
-        `SELECT u.id AS "userId", r.code AS role, m.unit_id AS "unitId"
+        `SELECT u.id AS "userId", r.code AS role,
+                -- A Society Admin who also has a resident membership keeps their flat.
+                COALESCE(m.unit_id, (SELECT m2.unit_id FROM memberships m2
+                                     WHERE m2.user_id = u.id AND m2.society_id = $2 AND m2.status = 'active' AND m2.unit_id IS NOT NULL
+                                     ORDER BY m2.is_primary DESC, m2.joined_at ASC NULLS LAST LIMIT 1)) AS "unitId"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN roles r ON r.id = m.role_id
