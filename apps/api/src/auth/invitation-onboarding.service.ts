@@ -67,8 +67,8 @@ export class InvitationOnboardingService {
       if (!role) throw new UnauthorizedException('Invitation role is invalid');
 
       await client.query(
-        `INSERT INTO memberships(society_id, user_id, unit_id, role_id, status, joined_at)
-         VALUES ($1, $2, $3, $4, 'active', now())
+        `INSERT INTO memberships(society_id, user_id, unit_id, role_id, member_type, status, joined_at)
+         VALUES ($1, $2, $3, $4, 'other', 'active', now())
          ON CONFLICT (society_id, user_id, role_id) DO UPDATE
            SET unit_id = EXCLUDED.unit_id, status = 'active', joined_at = COALESCE(memberships.joined_at, now())`,
         [societyId, userId, invitation.unit_id, invitation.role_id],

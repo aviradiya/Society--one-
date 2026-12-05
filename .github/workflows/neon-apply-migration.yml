@@ -10,6 +10,7 @@ on:
         required: true
         type: choice
         options:
+          - 007_member_type_default.sql
           - 006_anonymous_complaint_settings.sql
           - 005_anonymous_complaints.sql
       confirm:
@@ -69,4 +70,4 @@ jobs:
           url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
           if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
           psql "$url" -X -At -v ON_ERROR_STOP=1 -c \
-            "SELECT 'is_anonymous column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='complaints' AND column_name='is_anonymous') || ', allow_anonymous_complaints column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='societies' AND column_name='allow_anonymous_complaints')"
+            "SELECT 'is_anonymous column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='complaints' AND column_name='is_anonymous') || ', allow_anonymous_complaints column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='societies' AND column_name='allow_anonymous_complaints') || ', member_type default: ' || (SELECT column_default FROM information_schema.columns WHERE table_name='memberships' AND column_name='member_type')"
