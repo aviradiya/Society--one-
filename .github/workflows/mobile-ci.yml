@@ -53,6 +53,62 @@ jobs:
           sed -i 's/android:label="society_one"/android:label="Society One"/' "$MANIFEST"
           grep -n 'android:label' "$MANIFEST"
 
+      # Permanent app signature. Secret ANDROID_SIGNING_KEY = "<password>:<base64 of the .jks keystore>".
+      # With it, every build has the same signature, so phones update the app without uninstalling.
+      # Without it (e.g. pull requests from forks) the build falls back to the temporary debug signature.
+      - name: Use permanent signing key
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING" ]; then
+            echo "::warning::ANDROID_SIGNING_KEY is not set; this APK uses a temporary signature."
+            exit 0
+          fi
+          SIGNING=$(printf '%s' "$SIGNING" | tr -d ' \r\n\t')
+          PW="${SIGNING%%:*}"
+          echo "::add-mask::$PW"
+          printf '%s' "${SIGNING#*:}" | base64 -d > android/app/societyone.jks
+          keytool -list -keystore android/app/societyone.jks -storepass "$PW" -alias societyone > /dev/null \
+            || { echo "::error::ANDROID_SIGNING_KEY is not valid. Copy the whole text again."; exit 1; }
+          echo "SO_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
+          GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
+          if [[ "$GRADLE" == *.kts ]]; then
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              signingConfigs {
+                  create("societyone") {
+                      storeFile = file("societyone.jks")
+                      storePassword = System.getenv("SO_KEY_PASSWORD")
+                      keyAlias = "societyone"
+                      keyPassword = System.getenv("SO_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") { signingConfig = signingConfigs.getByName("societyone") }
+              }
+          }
+          EOF
+          else
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              signingConfigs {
+                  societyone {
+                      storeFile file("societyone.jks")
+                      storePassword System.getenv("SO_KEY_PASSWORD")
+                      keyAlias "societyone"
+                      keyPassword System.getenv("SO_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.societyone }
+              }
+          }
+          EOF
+          fi
+          echo "Permanent signing key in use."
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
@@ -85,4 +141,4 @@ jobs:
           gh release create android-latest society-one.apk society-one-old-phones.apk \
             --prerelease --target "$GITHUB_SHA" \
             --title "Society One Android (latest build)" \
-            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Uninstall the old app before installing a new build."
+            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Builds with the permanent signature update over the previous one; only the first install after the switch needs the old app uninstalled."
