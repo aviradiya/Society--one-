@@ -5,7 +5,7 @@ import { PanelProps, StatusPill, STATUS_LABELS, dateTime } from "@/lib/shared";
 
 type Complaint = {
   complaintId: string; title: string; description: string; category: string; status: string; priority: string;
-  unitNumber: string | null; createdByName: string | null; createdAt: string; commentCount?: number;
+  unitNumber: string | null; createdByName: string | null; isAnonymous?: boolean; createdAt: string; commentCount?: number;
   comments?: { commentId: string; body: string; authorName: string | null; createdAt: string }[];
 };
 
@@ -53,7 +53,7 @@ export default function ComplaintsPanel({ api, busy, run, units }: PanelProps) {
       </div>
       <div className="table-wrap"><table><thead><tr><th>Subject</th><th>Flat</th><th>Priority</th><th>Status</th><th>Raised</th></tr></thead>
         <tbody>{items.map(c => <tr key={c.complaintId} className="clickable" onClick={() => open(c.complaintId)}>
-          <td>{c.title}<div className="hint">{c.category} · {c.commentCount ?? 0} replies</div></td><td>{c.unitNumber ?? "Common area"}</td>
+          <td>{c.title}<div className="hint">{c.category} · {c.commentCount ?? 0} replies</div></td><td>{c.isAnonymous ? "Anonymous" : c.unitNumber ?? "Common area"}</td>
           <td>{PRIORITY_LABELS[c.priority] ?? c.priority}</td><td><StatusPill value={c.status} /></td><td>{dateTime(c.createdAt)}</td></tr>)}
         {!items.length && <tr><td colSpan={5} className="empty">Press Load to see complaints.</td></tr>}</tbody></table></div>
     </section>
@@ -61,7 +61,7 @@ export default function ComplaintsPanel({ api, busy, run, units }: PanelProps) {
     {selected && <section className="panel">
       <div className="section-title"><h2>{selected.title}</h2><button className="secondary" onClick={() => setSelected(null)}>Close</button></div>
       <p>{selected.description}</p>
-      <p className="hint">{selected.unitNumber ?? "Common area"} · {selected.createdByName ?? "—"} · {dateTime(selected.createdAt)} · <StatusPill value={selected.status} /></p>
+      <p className="hint">{selected.isAnonymous ? "Anonymous member" : `${selected.unitNumber ?? "Common area"} · ${selected.createdByName ?? "—"}`} · {dateTime(selected.createdAt)} · <StatusPill value={selected.status} /></p>
       <label>Change status</label>
       <select value="" onChange={e => changeStatus(e.target.value)} disabled={busy}>
         <option value="">Choose…</option>

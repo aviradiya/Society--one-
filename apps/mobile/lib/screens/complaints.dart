@@ -20,11 +20,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final description = TextEditingController();
     String category = 'Maintenance';
     String priority = 'normal';
+    bool anonymous = false;
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('New complaint', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'Subject')),
           TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Details')),
@@ -43,17 +44,30 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
             ],
             onChanged: (v) => setSheet(() => priority = v ?? priority),
           ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.visibility_off_outlined),
+            title: const Text('Hide my name'),
+            subtitle: const Text('Nobody — not even the committee — will see your name, number or flat.'),
+            value: anonymous,
+            onChanged: (v) => setSheet(() => anonymous = v),
+          ),
+          if (anonymous)
+            const Text('Tip: for a problem inside your flat (e.g. a leak), keep your name so they know where to come.',
+                style: TextStyle(fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () async {
               final ok = await attempt(ctx, () => Api.instance.post('/society/complaints', {
                 'title': title.text.trim(), 'description': description.text.trim(), 'category': category, 'priority': priority,
+                'isAnonymous': anonymous,
               }));
               if (ok && ctx.mounted) Navigator.pop(ctx, true);
             },
             child: const Padding(padding: EdgeInsets.all(12), child: Text('Submit complaint')),
           ),
-        ]),
+        ])),
       )),
     );
     if (saved == true && mounted) {
@@ -72,8 +86,14 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         itemBuilder: (context, c, refresh) => Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: ListTile(
+            leading: c['isAnonymous'] == true ? const Icon(Icons.visibility_off_outlined) : null,
             title: Text(c['title'] as String),
-            subtitle: Text('${c['category']} · ${shortDate(c['createdAt'] as String?)} · ${c['commentCount'] ?? 0} replies'),
+            subtitle: Text([
+              c['category'],
+              if (widget.membership.isOffice) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
+              shortDate(c['createdAt'] as String?),
+              '${c['commentCount'] ?? 0} replies',
+            ].join(' · ')),
             trailing: StatusChip(c['status'] as String),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
@@ -127,7 +147,8 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
   Widget build(BuildContext context) {
     final d = data;
     final status = d?['status'] as String?;
-    final mine = d?['createdBy'] == widget.membership.json['userId'];
+    final mine = d?['mine'] == true || d?['createdBy'] == widget.membership.json['userId'];
+    final anonymous = d?['isAnonymous'] == true;
     return Scaffold(
       appBar: AppBar(title: const Text('Complaint')),
       body: d == null
@@ -139,6 +160,15 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                 Text(d['description'] as String),
                 const SizedBox(height: 8),
                 Text('${d['category']} · ${shortDateTime(d['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+                if (anonymous)
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+                    const Icon(Icons.visibility_off_outlined, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(mine ? 'Your name is hidden from everyone else.' : 'From: Anonymous member')),
+                  ]))
+                else if (widget.membership.isOffice && !mine)
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Text(
+                      'From: ${d['createdByName'] ?? '—'}${d['unitNumber'] != null ? ' · Flat ${d['unitNumber']}' : ''}')),
                 if (mine && status == 'resolved')
                   Padding(padding: const EdgeInsets.only(top: 12), child: Row(children: [
                     Expanded(child: FilledButton(onPressed: () => setStatus('closed'), child: const Text('Resolved, close it'))),
