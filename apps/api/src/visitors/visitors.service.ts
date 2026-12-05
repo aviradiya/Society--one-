@@ -34,11 +34,13 @@ export class VisitorsService {
   ) {}
 
   /** Gate staff and the office see every visitor; a resident sees only visitors for their own flat. */
-  async list(ctx: TenantContext, query: { status?: string; date?: string; inside?: string; page?: string; pageSize?: string }) {
+  async list(ctx: TenantContext, query: { status?: string; date?: string; inside?: string; mine?: string; page?: string; pageSize?: string }) {
     const { page, pageSize, offset } = pagination(query.page, query.pageSize, 50);
     const status = query.status ? oneOf(query.status, APPROVAL_STATUSES, 'status') : null;
     const date = optionalIsoDate(query.date, 'date');
-    const gateView = GATE_ROLES.includes(ctx.membership.role as typeof GATE_ROLES[number]);
+    // mine=true: only my own flat, even for office/gate roles (e.g. a Society Admin who lives in a flat).
+    const mine = query.mine === 'true';
+    const gateView = GATE_ROLES.includes(ctx.membership.role as typeof GATE_ROLES[number]) && !mine;
     if (!gateView && !ctx.membership.unitId) return { items: [], page, pageSize };
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const result = await client.query(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -28,6 +29,8 @@ class Membership {
   bool get isGuard => role == 'guard';
   bool get isOffice => role == 'society_admin' || role == 'committee_member';
 }
+
+class _ServerWaking implements Exception {}
 
 class Api {
   Api._();
@@ -76,20 +79,33 @@ class Api {
   }
 
   Future<dynamic> _send(String method, String path, [Map<String, dynamic>? body]) async {
-    final request = http.Request(method, Uri.parse(url(path)));
-    request.headers.addAll(await authHeaders());
-    request.headers['Content-Type'] = 'application/json';
-    if (body != null) request.body = jsonEncode(body);
-    return _finish(request, const Duration(seconds: 20));
+    Future<http.Request> build() async {
+      final request = http.Request(method, Uri.parse(url(path)));
+      request.headers.addAll(await authHeaders());
+      request.headers['Content-Type'] = 'application/json';
+      if (body != null) request.body = jsonEncode(body);
+      return request;
+    }
+    try {
+      return await _finish(await build(), const Duration(seconds: 20), wakeUpRetry: method == 'GET');
+    } on _ServerWaking {
+      // The server may be waking up after being idle (can take about a minute). Reading is safe to repeat once.
+      return _finish(await build(), const Duration(seconds: 75));
+    }
   }
 
-  Future<dynamic> _finish(http.BaseRequest request, Duration timeout) async {
+  Future<dynamic> _finish(http.BaseRequest request, Duration timeout, {bool wakeUpRetry = false}) async {
     http.Response response;
     try {
       response = await http.Response.fromStream(await request.send().timeout(timeout));
+    } on TimeoutException {
+      if (wakeUpRetry) throw _ServerWaking();
+      throw ApiException('The server is starting up. Please wait a minute and try again.');
     } catch (_) {
       throw ApiException('Internet connection problem. Please try again.');
     }
+    // A sleeping server's wake-up page answers 502/503 for a short time.
+    if (wakeUpRetry && (response.statusCode == 502 || response.statusCode == 503)) throw _ServerWaking();
     dynamic data;
     try {
       data = response.body.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));

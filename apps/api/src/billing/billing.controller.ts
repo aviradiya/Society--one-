@@ -48,9 +48,9 @@ export class BillingController {
   @Get('invoices')
   invoices(
     @Req() req: TenantRequest, @Query('period') period?: string, @Query('status') status?: string,
-    @Query('page') page?: string, @Query('pageSize') pageSize?: string,
+    @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('mine') mine?: string,
   ) {
-    return this.billing.listInvoices(tenantContext(req), { period, status, page, pageSize });
+    return this.billing.listInvoices(tenantContext(req), { period, status, mine, page, pageSize });
   }
 
   @Get('invoices/:invoiceId')

@@ -26,19 +26,25 @@ export class SocietyMembershipGuard implements CanActivate {
 
     const membership = await this.tenantDb.withSociety(societyId, async (client) => {
       const result = await client.query(
-        `SELECT u.id AS "userId", r.code AS role, m.unit_id AS "unitId"
+        `SELECT u.id AS "userId", r.code AS role,
+                -- A Society Admin who also has a resident membership keeps their flat.
+                COALESCE(m.unit_id, (SELECT m2.unit_id FROM memberships m2
+                                     WHERE m2.user_id = u.id AND m2.society_id = $2 AND m2.status = 'active' AND m2.unit_id IS NOT NULL
+                                     ORDER BY m2.is_primary DESC, m2.joined_at ASC NULLS LAST LIMIT 1)) AS "unitId"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN roles r ON r.id = m.role_id
+         JOIN societies s ON s.id = m.society_id
          WHERE u.firebase_uid = $1 AND u.status = 'active'
            AND m.society_id = $2 AND m.status = 'active'
+           AND s.status IN ('pilot', 'active')
          ORDER BY CASE WHEN r.code = 'society_admin' THEN 0 ELSE 1 END, m.is_primary DESC, m.joined_at ASC NULLS LAST
          LIMIT 1`,
         [uid, societyId],
       );
       return result.rows[0] as { userId: string; role: string; unitId: string | null } | undefined;
     });
-    if (!membership) throw new ForbiddenException('No active membership in this society');
+    if (!membership) throw new ForbiddenException('No active membership in this society, or the society account is paused. Please contact the society office.');
     req.societyId = societyId;
     req.membership = membership;
     return true;

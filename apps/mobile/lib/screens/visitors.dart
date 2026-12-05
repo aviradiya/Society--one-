@@ -7,7 +7,9 @@ import '../widgets.dart';
 
 /// Resident: approve/reject visitors at the gate and create guest passes.
 class VisitorsScreen extends StatefulWidget {
-  const VisitorsScreen({super.key});
+  const VisitorsScreen({super.key, this.mine = false});
+  /// Only my own flat's visitors (used for office members who also live in a flat).
+  final bool mine;
   @override
   State<VisitorsScreen> createState() => _VisitorsScreenState();
 }
@@ -47,7 +49,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
     return Stack(children: [
       LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/society/visitors?pageSize=50')) as Map)['items'] as List,
+        load: () async => ((await Api.instance.get('/society/visitors?pageSize=50${widget.mine ? '&mine=true' : ''}')) as Map)['items'] as List,
         empty: 'No visitors yet.',
         itemBuilder: (context, v, refresh) {
           final pending = v['approvalStatus'] == 'pending';

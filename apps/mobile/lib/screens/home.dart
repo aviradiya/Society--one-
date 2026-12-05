@@ -63,7 +63,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (type == 'visitor' && id is String) {
-      setState(() => index = 1);
+      // Residents: Visitors is tab 1. Office members keep their tab (tab 1 is Bills for them).
+      if (!widget.membership.isOffice) setState(() => index = 1);
       showVisitorApproval(context, id);
     } else if (foreground && m.notification != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.notification!.title ?? '')));

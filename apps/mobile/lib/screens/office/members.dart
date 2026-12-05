@@ -368,7 +368,8 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
               return ListTile(
                 title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String),
                 subtitle: Text('${roleLabels[m['role']] ?? m['role']} · ${m['unit'] != null ? 'Flat ${m['unit']}' : 'No flat'} · ${m['phone']}'),
-                trailing: m['role'] == 'society_admin' ? null : IconButton(tooltip: 'Change flat', icon: const Icon(Icons.home_work_outlined), onPressed: () => changeFlat(m)),
+                // Admins can set a flat too (e.g. the president's own flat, so they get their bills and visitors).
+                trailing: IconButton(tooltip: 'Change flat', icon: const Icon(Icons.home_work_outlined), onPressed: () => changeFlat(m)),
               );
             }),
         ]);
