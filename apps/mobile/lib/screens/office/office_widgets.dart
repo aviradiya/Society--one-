@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Shared helpers for the Society Office (admin / committee) screens.
 
@@ -208,4 +210,38 @@ int? floorOf(String flat) {
   final m = RegExp(r'(G|\d+)(\d{2})$').firstMatch(flat);
   if (m == null) return null;
   return m.group(1) == 'G' ? 0 : int.tryParse(m.group(1)!);
+}
+
+/// Opens WhatsApp with [text] ready to send; the user picks the society group (or any chat).
+/// If WhatsApp is not installed, the text is copied so it can be pasted anywhere.
+Future<void> shareToWhatsApp(BuildContext context, String text) async {
+  final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
+  final opened = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!opened) {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp not found. Message copied — paste it in your society group.')));
+    }
+  }
+}
+
+/// Green "Share to WhatsApp group" button.
+class WhatsAppShareButton extends StatelessWidget {
+  const WhatsAppShareButton({super.key, required this.text, this.label = 'Share in WhatsApp group', this.compact = false});
+  final String Function() text;
+  final String label;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextButton.styleFrom(foregroundColor: const Color(0xFF128C4A));
+    return compact
+        ? TextButton.icon(style: style, onPressed: () => shareToWhatsApp(context, text()), icon: const Icon(Icons.share, size: 18), label: Text(label))
+        : OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C4A), side: const BorderSide(color: Color(0xFF25D366))),
+            onPressed: () => shareToWhatsApp(context, text()),
+            icon: const Icon(Icons.share),
+            label: Text(label),
+          );
+  }
 }

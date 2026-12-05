@@ -76,10 +76,28 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         if ((r['alreadyBilled'] as num? ?? 0) > 0) '${r['alreadyBilled']} flats were already billed.',
         if (missing.isNotEmpty) 'Skipped (sq.ft. area missing): $missing',
       ].join('\n\n')),
-      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        FilledButton.icon(
+          icon: const Icon(Icons.share),
+          label: const Text('Tell the WhatsApp group'),
+          onPressed: () { Navigator.pop(ctx); shareToWhatsApp(context, billsReadyMessage(due)); },
+        ),
+      ],
     ));
     load();
   }
+
+  String billsReadyMessage(DateTime due) =>
+      '🧾 *Maintenance bills for ${monthLabel(month)}* are ready in the Society One app.\n\n'
+      'Please pay by *${isoDay(due)}* with the "Pay by UPI" button in the app, then enter the UTR.\n'
+      'Paid already? Ignore this message. 🙏';
+
+  /// Group reminder never lists flats or amounts — dues stay private.
+  String reminderMessage(int pendingFlats) =>
+      '🔔 *Reminder: ${monthLabel(month)} maintenance*\n\n'
+      '$pendingFlats flats have not paid yet. Please open the Society One app → Bills → Pay by UPI.\n'
+      'If you have already paid, please enter your UTR in the app so the office can confirm. 🙏';
 
   Future<void> recordPayment(Map<String, dynamic> inv) async {
     final amount = TextEditingController(text: (((inv['balancePaise'] as num?) ?? 0) / 100).toStringAsFixed(0));
@@ -156,6 +174,19 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('Create bills for ${monthLabel(month)}')),
+        ),
+      if (list != null && list.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: Row(children: [
+            Expanded(child: WhatsAppShareButton(label: 'Bills ready', text: () {
+              final first = list.cast<Map>().map((i) => DateTime.tryParse('${i['dueDate']}')).whereType<DateTime>().toList();
+              return billsReadyMessage(first.isEmpty ? DateTime(month.year, month.month, 10) : first.first);
+            })),
+            const SizedBox(width: 8),
+            Expanded(child: WhatsAppShareButton(label: 'Reminder', text: () => reminderMessage(
+                list.cast<Map>().where((i) => i['status'] != 'void' && ((i['balancePaise'] as num?) ?? 0) > 0).length))),
+          ]),
         ),
     ];
     if (error != null) {
