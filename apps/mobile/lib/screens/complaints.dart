@@ -214,18 +214,21 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: ListTile(
             leading: c['isAnonymous'] == true ? const Icon(Icons.visibility_off_outlined) : null,
-            title: Text(c['title'] as String),
+            title: Text(c['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text([
+              if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') reviewLabel(c['reviewStatus'] as String?),
               c['category'],
               if (c['targetUnitNumber'] != null) 'About flat ${c['targetUnitNumber']}',
               if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
               shortDate(c['createdAt'] as String?),
               '${c['commentCount'] ?? 0} replies',
             ].join(' · ')),
-            trailing: c['reviewStatus'] != null && c['reviewStatus'] != 'approved'
-                ? Chip(label: Text(reviewLabel(c['reviewStatus'] as String?), style: const TextStyle(fontSize: 12)),
-                    backgroundColor: c['reviewStatus'] == 'pending_review' ? Colors.orange.shade50 : Colors.grey.shade200, visualDensity: VisualDensity.compact)
-                : StatusChip(c['status'] as String),
+            // Keep the right side small: a wide label here squeezes the title to one letter per line.
+            trailing: c['reviewStatus'] == 'pending_review'
+                ? const Icon(Icons.hourglass_top, color: Colors.orange)
+                : c['reviewStatus'] == 'rejected' || c['reviewStatus'] == 'flagged'
+                    ? const Icon(Icons.block, color: Colors.grey)
+                    : StatusChip(c['status'] as String),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
               refresh();
