@@ -1,6 +1,37 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 
+export interface BulkUnitInput { unitNumber?: unknown; floorNumber?: unknown; areaSqft?: unknown }
+export interface CleanUnit { unitNumber: string; floorNumber: number | null; areaSqft: number | null }
+
+export const MAX_BULK_UNITS = 500;
+
+/**
+ * Validates a bulk flat list: trims numbers, drops blanks and repeats (case-insensitive),
+ * and rejects bad floor/area values with the offending flat number in the message.
+ */
+export function cleanBulkUnits(input: unknown): CleanUnit[] {
+  if (!Array.isArray(input) || input.length === 0) throw new BadRequestException('Send at least one flat');
+  if (input.length > MAX_BULK_UNITS) throw new BadRequestException(`At most ${MAX_BULK_UNITS} flats at a time`);
+  const seen = new Set<string>();
+  const out: CleanUnit[] = [];
+  for (const raw of input as BulkUnitInput[]) {
+    const unitNumber = typeof raw?.unitNumber === 'string' ? raw.unitNumber.trim() : '';
+    if (!unitNumber) continue;
+    if (unitNumber.length > 40) throw new BadRequestException(`Flat number too long: ${unitNumber.slice(0, 20)}…`);
+    const key = unitNumber.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const floor = raw.floorNumber === undefined || raw.floorNumber === null || raw.floorNumber === '' ? null : Number(raw.floorNumber);
+    if (floor !== null && (!Number.isInteger(floor) || floor < -5 || floor > 200)) throw new BadRequestException(`Floor is not valid for ${unitNumber}`);
+    const area = raw.areaSqft === undefined || raw.areaSqft === null || raw.areaSqft === '' ? null : Number(raw.areaSqft);
+    if (area !== null && (!Number.isFinite(area) || area <= 0 || area > 100000)) throw new BadRequestException(`Area is not valid for ${unitNumber}`);
+    out.push({ unitNumber, floorNumber: floor, areaSqft: area });
+  }
+  if (!out.length) throw new BadRequestException('No flat numbers found');
+  return out;
+}
+
 @Injectable()
 export class SocietyUnitsService {
   constructor(private readonly tenantDb: TenantDatabaseService) {}
@@ -54,6 +85,26 @@ export class SocietyUnitsService {
       if (error?.code === '23505') throw new ConflictException('This flat number already exists');
       throw error;
     }
+  }
+
+  /** Adds many flats in one go. Flats that already exist are skipped, not changed. */
+  async createMany(societyId: string, input: unknown) {
+    const units = cleanBulkUnits(input);
+    return this.tenantDb.withSociety(societyId, async (client) => {
+      const result = await client.query(
+        `INSERT INTO units (society_id, unit_number, floor_number, area_sqft)
+         SELECT $1, x.unit_number, x.floor_number, x.area_sqft
+         FROM unnest($2::text[], $3::int[], $4::numeric[]) AS x(unit_number, floor_number, area_sqft)
+         ON CONFLICT (society_id, unit_number) DO NOTHING
+         RETURNING unit_number AS "unitNumber"`,
+        [societyId, units.map((u) => u.unitNumber), units.map((u) => u.floorNumber), units.map((u) => u.areaSqft)],
+      );
+      const created = new Set(result.rows.map((r: { unitNumber: string }) => r.unitNumber));
+      return {
+        created: created.size,
+        skippedExisting: units.filter((u) => !created.has(u.unitNumber)).map((u) => u.unitNumber),
+      };
+    });
   }
 
   async setStatus(societyId: string, unitId: string, status: 'active' | 'inactive') {

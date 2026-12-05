@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets.dart';
+import '../theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -58,33 +59,50 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(24), children: [
-          const SizedBox(height: 48),
-          Text('Society One', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const Text('Your society, on your phone'),
-          const SizedBox(height: 40),
-          TextField(
-            controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
-            decoration: const InputDecoration(labelText: 'Mobile number', border: OutlineInputBorder()),
-          ),
-          if (verificationId != null) ...[
-            const SizedBox(height: 16),
-            TextField(
-              controller: otp, keyboardType: TextInputType.number, maxLength: 6,
-              decoration: const InputDecoration(labelText: 'OTP from SMS', border: OutlineInputBorder()),
+      body: ListView(padding: EdgeInsets.zero, children: [
+        const BrandHeader(title: 'Society One', subtitle: 'Your society, on your phone'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(verificationId == null ? 'Login with mobile number' : 'Enter the OTP', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text(verificationId == null ? 'We will send a 6-digit code by SMS.' : 'Sent to ${phone.text}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.black54)),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
+                  decoration: const InputDecoration(labelText: 'Mobile number', prefixIcon: Icon(Icons.phone_iphone)),
+                ),
+                if (verificationId != null) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: otp, keyboardType: TextInputType.number, maxLength: 6, autofocus: true,
+                    style: const TextStyle(fontSize: 22, letterSpacing: 8, fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(labelText: 'OTP from SMS', prefixIcon: Icon(Icons.sms_outlined), counterText: ''),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: busy ? null : (verificationId == null ? sendOtp : verify),
+                  child: Text(busy ? 'Please wait…' : verificationId == null ? 'Send OTP' : 'Login'),
+                ),
+                if (verificationId != null)
+                  TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: const Text('Change number')),
+              ]),
             ),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: busy ? null : (verificationId == null ? sendOtp : verify),
-            child: Padding(padding: const EdgeInsets.all(12), child: Text(busy ? 'Please wait…' : verificationId == null ? 'Send OTP' : 'Login')),
           ),
-          if (verificationId != null)
-            TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: const Text('Change number')),
-        ]),
-      ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 32),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.lock_outline, size: 16, color: Colors.black45),
+            SizedBox(width: 6),
+            Flexible(child: Text('Bills · Visitors · Complaints · Notices', style: TextStyle(color: Colors.black45))),
+          ]),
+        ),
+      ]),
     );
   }
 }

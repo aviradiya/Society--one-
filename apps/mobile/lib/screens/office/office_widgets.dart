@@ -62,13 +62,15 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Small number box used on the office dashboard.
+/// Small number box used on the office dashboard: coloured icon, label and amount.
 class StatBox extends StatelessWidget {
-  const StatBox({super.key, required this.label, required this.value, this.note, this.color});
+  const StatBox({super.key, required this.label, required this.value, this.note, this.color, this.icon = Icons.insights, this.accent = const Color(0xFF244E9A)});
   final String label;
   final String value;
   final String? note;
   final Color? color;
+  final IconData icon;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -76,16 +78,56 @@ class StatBox extends StatelessWidget {
       color: color,
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          if (note != null) Text(note!, style: Theme.of(context).textTheme.bodySmall),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: accent, size: 20),
+          ),
+          const SizedBox(height: 10),
+          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+              child: Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold))),
+          if (note != null) Text(note!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black45)),
         ]),
       ),
     );
   }
+}
+
+/// Gradient banner at the top of office screens.
+class OfficeBanner extends StatelessWidget {
+  const OfficeBanner({super.key, required this.title, required this.subtitle, this.icon = Icons.dashboard_rounded});
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF16336B), Color(0xFF244E9A), Color(0xFF3A6FD0)]),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.85))),
+        ])),
+        Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 40),
+      ]),
+    );
+  }
+}
+
+String greeting() {
+  final h = DateTime.now().hour;
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
 /// Two-column grid of [StatBox]es that works on small phones.
@@ -135,3 +177,35 @@ const fieldGap = SizedBox(height: 12);
 
 InputDecoration box(String label, {String? hint, String? prefix}) =>
     InputDecoration(labelText: label, hintText: hint, prefixText: prefix, border: const OutlineInputBorder());
+
+/// Flat numbers for a building: wing "A", floors 1–3, 2 per floor → A-101, A-102, A-201 …
+/// Floor 0 is the ground floor: A-G01, A-G02.
+List<String> generateFlatNumbers({required String wing, required int fromFloor, required int toFloor, required int perFloor}) {
+  final prefix = wing.trim().isEmpty ? '' : '${wing.trim().toUpperCase()}-';
+  final out = <String>[];
+  for (var f = fromFloor; f <= toFloor; f++) {
+    for (var n = 1; n <= perFloor; n++) {
+      out.add(f == 0 ? '${prefix}G${two(n)}' : '$prefix$f${two(n)}');
+    }
+  }
+  return out;
+}
+
+/// "A-101, A-102\nShop 1" → ["A-101", "A-102", "Shop 1"] (commas or new lines, blanks removed, no repeats).
+List<String> parseFlatList(String text) {
+  final seen = <String>{};
+  final out = <String>[];
+  for (final part in text.split(RegExp(r'[,\n;]'))) {
+    final v = part.trim();
+    if (v.isEmpty || !seen.add(v.toUpperCase())) continue;
+    out.add(v);
+  }
+  return out;
+}
+
+/// Floor number from a generated flat number ("A-1204" → 12, "A-G01" → 0); null when unknown.
+int? floorOf(String flat) {
+  final m = RegExp(r'(G|\d+)(\d{2})$').firstMatch(flat);
+  if (m == null) return null;
+  return m.group(1) == 'G' ? 0 : int.tryParse(m.group(1)!);
+}

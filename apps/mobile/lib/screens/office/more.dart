@@ -18,20 +18,28 @@ class OfficeMoreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget tile(IconData icon, String title, String subtitle, Widget screen) => ListTile(
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => open(context, title, screen),
+    Widget tile(IconData icon, String title, String subtitle, Widget screen) => Card(
+          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+            ),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => open(context, title, screen),
+          ),
         );
-    return ListView(children: [
+    return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
       tile(Icons.campaign_outlined, 'Notices', 'Post news for all members', const NoticesManageScreen()),
       tile(Icons.account_balance_wallet_outlined, 'Accounts & expenses', 'Money in, money out, dues', const AccountsScreen()),
       tile(Icons.people_alt_outlined, 'Visitor log', 'Who came to the society', const VisitorLogScreen()),
       tile(Icons.shield_outlined, 'Gate entry', 'Record a visitor yourself', const GateScreen()),
       if (isAdmin) ...[
-        const Divider(),
+        const SectionTitle('Settings'),
         tile(Icons.request_quote_outlined, 'Monthly charges', 'Maintenance and other charges', const ChargesScreen()),
         tile(Icons.qr_code_2, 'Society UPI ID', 'Where residents pay', const UpiSettingsScreen()),
       ],

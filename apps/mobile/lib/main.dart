@@ -7,6 +7,7 @@ import 'push.dart';
 import 'screens/home.dart';
 import 'screens/join.dart';
 import 'screens/login.dart';
+import 'theme.dart';
 
 /// Firebase settings are passed at build time with --dart-define so no keys live in the code.
 const _firebaseOptions = FirebaseOptions(
@@ -41,7 +42,7 @@ class SocietyOneApp extends StatelessWidget {
     return MaterialApp(
       title: 'Society One',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF244E9A), useMaterial3: true),
+      theme: buildAppTheme(),
       home: setupError != null
           ? Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center))))
           : const AuthGate(),
