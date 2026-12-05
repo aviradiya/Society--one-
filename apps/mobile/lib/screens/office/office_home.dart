@@ -15,6 +15,7 @@ class OfficeHomeScreen extends StatefulWidget {
 class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
   Map<String, dynamic>? summary;
   List<dynamic> payments = [];
+  int toReview = 0;
   String? error;
   bool loading = true;
 
@@ -32,10 +33,18 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     try {
       final s = await Api.instance.get('/society/reports/summary?from=$from&to=${isoDay(now)}') as Map;
       final p = await Api.instance.get('/society/billing/payments?status=claimed&pageSize=100') as Map;
+      var pending = 0;
+      if (isAdmin) {
+        try {
+          final r = await Api.instance.get('/society/complaints?review=pending&pageSize=100') as Map;
+          pending = (r['items'] as List? ?? const []).where((c) => (c as Map)['mine'] != true).length;
+        } catch (_) {/* older server */}
+      }
       if (!mounted) return;
       setState(() {
         summary = Map<String, dynamic>.from(s);
         payments = p['items'] as List? ?? [];
+        toReview = pending;
         error = null;
         loading = false;
       });
@@ -70,6 +79,17 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
       children.add(OfficeBanner(title: '${greeting()} 👋', subtitle: '${widget.membership.societyName} · ${monthLabel(DateTime.now())}'));
+      if (toReview > 0) {
+        children.add(Card(
+          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          color: Colors.orange.shade50,
+          child: ListTile(
+            leading: const Icon(Icons.visibility_off_outlined, color: Colors.deepOrange),
+            title: Text('$toReview anonymous complaint${toReview > 1 ? 's' : ''} waiting for you'),
+            subtitle: const Text('Open the Complaints tab to accept or reject'),
+          ),
+        ));
+      }
       children.add(const SectionTitle('This month'));
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;

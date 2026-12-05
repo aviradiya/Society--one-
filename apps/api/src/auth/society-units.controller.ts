@@ -20,6 +20,13 @@ export class SocietyUnitsController {
     if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can manage flats');
   }
 
+  /** Any member: flat numbers only (no names or phone numbers). */
+  @Get('directory')
+  async directory(@Req() req: SocietyUnitRequest) {
+    if (!req.membership) throw new ForbiddenException('Membership required');
+    return this.units.directory(req.societyId!);
+  }
+
   @Get()
   async list(@Req() req: SocietyUnitRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('search') search?: string) {
     // Gate staff need the flat list to record visitors; residents do not.

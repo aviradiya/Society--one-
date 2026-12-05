@@ -42,6 +42,7 @@ class OfficeMoreScreen extends StatelessWidget {
         const SectionTitle('Settings'),
         tile(Icons.request_quote_outlined, 'Monthly charges', 'Maintenance and other charges', const ChargesScreen()),
         tile(Icons.qr_code_2, 'Society UPI ID', 'Where residents pay', const UpiSettingsScreen()),
+        tile(Icons.visibility_off_outlined, 'Anonymous complaints', 'Allow residents to hide their name', const ComplaintSettingsScreen()),
       ],
     ]);
   }
@@ -430,6 +431,56 @@ class _UpiSettingsScreenState extends State<UpiSettingsScreen> {
       TextField(controller: payee, decoration: box('Account holder name', hint: 'Green Park Co-op Housing Society')),
       fieldGap,
       FilledButton(onPressed: save, child: const Text('Save')),
+    ]);
+  }
+}
+
+// ───────────────────────── Complaint settings ─────────────────────────
+
+class ComplaintSettingsScreen extends StatefulWidget {
+  const ComplaintSettingsScreen({super.key});
+  @override
+  State<ComplaintSettingsScreen> createState() => _ComplaintSettingsScreenState();
+}
+
+class _ComplaintSettingsScreenState extends State<ComplaintSettingsScreen> {
+  bool? allow;
+  int limit = 3;
+
+  @override
+  void initState() {
+    super.initState();
+    Api.instance.get('/society/complaints/settings').then((s) {
+      final m = s as Map;
+      if (mounted) setState(() { allow = m['allowAnonymous'] != false; limit = (m['anonymousMonthlyLimit'] as num?)?.toInt() ?? 3; });
+    }).catchError((Object e) {
+      if (mounted) { setState(() => allow = true); showMessage(context, e.toString()); }
+    });
+  }
+
+  Future<void> change(bool value) async {
+    final ok = await attempt(context, () => Api.instance.patch('/society/complaints/settings', {'allowAnonymous': value}),
+        success: value ? 'Anonymous complaints turned on' : 'Anonymous complaints turned off');
+    if (ok && mounted) setState(() => allow = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = allow;
+    if (a == null) return const Center(child: CircularProgressIndicator());
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: SwitchListTile(
+        title: const Text('Allow anonymous complaints'),
+        subtitle: const Text('Residents can hide their name, number and flat from everyone in the society.'),
+        value: a,
+        onChanged: change,
+      )),
+      const SizedBox(height: 12),
+      Text('Safeguards', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 6),
+      Text('• One person can file at most $limit anonymous complaints in 30 days.\n'
+          '• Only the committee sees complaints, never other residents.\n'
+          '• Turn this off if it is being misused; complaints already filed stay anonymous.'),
     ]);
   }
 }

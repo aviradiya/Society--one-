@@ -36,6 +36,20 @@ export function cleanBulkUnits(input: unknown): CleanUnit[] {
 export class SocietyUnitsService {
   constructor(private readonly tenantDb: TenantDatabaseService) {}
 
+  /** Flat numbers only (no names), for any member — e.g. choosing the flat in a neighbour complaint. */
+  async directory(societyId: string) {
+    return this.tenantDb.withSociety(societyId, async (client) => {
+      const result = await client.query(
+        `SELECT u.id AS "unitId", u.unit_number AS "unitNumber" FROM units u
+         LEFT JOIN blocks b ON b.id = u.block_id AND b.society_id = u.society_id
+         WHERE u.society_id = $1 AND u.status = 'active'
+         ORDER BY b.sort_order NULLS FIRST, b.name NULLS FIRST, u.unit_number LIMIT 2000`,
+        [societyId],
+      );
+      return { items: result.rows };
+    });
+  }
+
   async list(societyId: string, page = 1, pageSize = 50, search?: string) {
     const safePage = Number.isInteger(page) && page > 0 ? Math.min(page, 100000) : 1;
     const safeSize = Number.isInteger(pageSize) && pageSize > 0 ? Math.min(pageSize, 100) : 50;
