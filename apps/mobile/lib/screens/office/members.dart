@@ -41,7 +41,13 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
 
   Future<void> loadAll() async {
     try {
-      final m = await Api.instance.get('/society/invitations/members?page=1&pageSize=100&search=${Uri.encodeQueryComponent(search)}') as Map;
+      final allMembers = <dynamic>[];
+      for (var page = 1; page <= 50; page++) {
+        final m = await Api.instance.get('/society/invitations/members?page=$page&pageSize=100&search=${Uri.encodeQueryComponent(search)}') as Map;
+        final items = m['items'] as List? ?? [];
+        allMembers.addAll(items);
+        if (items.length < 100) break;
+      }
       final allUnits = <dynamic>[];
       for (var page = 1; page <= 50; page++) {
         final u = await Api.instance.get('/society/units?page=$page&pageSize=100') as Map;
@@ -52,7 +58,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       final i = await Api.instance.get('/society/invitations?page=1&pageSize=50') as Map;
       if (!mounted) return;
       setState(() {
-        members = m['items'] as List? ?? [];
+        members = allMembers;
         units = allUnits;
         invitations = i['items'] as List? ?? [];
         error = null;
