@@ -41,19 +41,28 @@ jobs:
           # Let the app open UPI apps (GPay, PhonePe, Paytm, BHIM) on Android 11+.
           grep -q 'android:scheme="upi"' "$MANIFEST" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="upi"/>\n        </intent>\n    </queries>\n</manifest>#' "$MANIFEST"
           grep -n "upi\|INTERNET" "$MANIFEST"
+          # Show "Society One" (not "society_one") under the icon and in the installer.
+          sed -i 's/android:label="society_one"/android:label="Society One"/' "$MANIFEST"
+          grep -n 'android:label' "$MANIFEST"
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 
       # config/prod.json holds only public client values (live API URL + Firebase Android app IDs).
+      # Release build, one APK per phone type: ~20-25 MB instead of the ~150 MB debug build.
+      # arm64-v8a = almost every phone sold since 2017; armeabi-v7a = older 32-bit phones.
       - name: Build APK
-        run: flutter build apk --debug --dart-define-from-file=config/prod.json
+        run: |
+          flutter build apk --release --split-per-abi --dart-define-from-file=config/prod.json
+          ls -la build/app/outputs/flutter-apk/
 
       - uses: actions/upload-artifact@v4
         with:
           name: society-one-android-apk
-          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          path: |
+            apps/mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            apps/mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 30
 
       # Every main build replaces the "android-latest" release, giving one stable direct-download link for phones.
@@ -62,9 +71,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-debug.apk society-one.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk society-one.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk society-one-old-phones.apk
           gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest society-one.apk \
+          gh release create android-latest society-one.apk society-one-old-phones.apk \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Society One Android (latest test build)" \
-            --notes "Test build from commit $GITHUB_SHA. Uninstall the old app before installing a new build."
+            --title "Society One Android (latest build)" \
+            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Uninstall the old app before installing a new build."
