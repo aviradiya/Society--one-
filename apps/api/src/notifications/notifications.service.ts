@@ -13,6 +13,7 @@ export interface PushMessage {
 
 export type Audience =
   | { kind: 'unit'; unitId: string }
+  | { kind: 'units'; unitIds: string[] }
   | { kind: 'users'; userIds: string[] }
   | { kind: 'society' }
   | { kind: 'roles'; roles: string[] };
@@ -100,6 +101,7 @@ export class NotificationsService {
            AND ($3::uuid[] IS NULL OR m.user_id = ANY($3::uuid[]))
            AND ($4::text[] IS NULL OR r.code = ANY($4::text[]))
            AND ($5::uuid IS NULL OR m.user_id <> $5::uuid)
+           AND ($6::uuid[] IS NULL OR m.unit_id = ANY($6::uuid[]))
          LIMIT 20000`,
         [
           societyId,
@@ -107,6 +109,7 @@ export class NotificationsService {
           audience.kind === 'users' ? audience.userIds : null,
           audience.kind === 'roles' ? audience.roles : null,
           excludeUserId ?? null,
+          audience.kind === 'units' ? audience.unitIds : null,
         ],
       );
       return result.rows.map((r) => r.token as string);

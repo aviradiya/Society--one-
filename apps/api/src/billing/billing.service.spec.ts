@@ -87,6 +87,20 @@ describe('BillingService', () => {
     })).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('does not accept a second claim while the first is waiting for verification', async () => {
+    const { db, calls } = fakeDb([[/FROM invoices i/, { rows: [invoiceRow({ claimedPaise: '150000' })] }]]);
+    await expect(new BillingService(db).recordPayment(ctx('resident'), {
+      invoiceId: ROW_ID, amountPaise: 150000, method: 'upi', utrReference: '412345678902', idempotencyKey: 'k4',
+    })).rejects.toBeInstanceOf(ConflictException);
+    expect(calls.some((c) => c.sql.includes('INSERT INTO payments'))).toBe(false);
+  });
+
+  it('shows what is still payable after a claim', async () => {
+    const { db } = fakeDb([[/FROM invoices i/, { rows: [invoiceRow({ claimedPaise: '50000' })] }]]);
+    const invoice = await new BillingService(db).getInvoice(ctx('resident'), ROW_ID);
+    expect(invoice).toMatchObject({ balancePaise: 150000, claimedPaise: 50000, payablePaise: 100000 });
+  });
+
   it('returns the earlier payment when the same idempotency key is reused', async () => {
     const { db, calls } = fakeDb([[/idempotency_key = \$2/, { rows: [{ paymentId: ROW_ID, status: 'claimed', amountPaise: '500' }] }]]);
     const result = await new BillingService(db).recordPayment(ctx('resident'), {

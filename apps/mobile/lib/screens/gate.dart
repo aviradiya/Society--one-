@@ -72,9 +72,9 @@ class _GateScreenState extends State<GateScreen> {
         }
 
         Future<void> send() async {
-          final number = phone.text.replaceAll(' ', '');
+          final number = normalizePhone(phone.text);
           if (name.text.trim().isEmpty) return showMessage(ctx, 'Enter the name');
-          if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, 'Enter a 10-digit mobile number with +91');
+          if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, 'Enter a 10-digit mobile number');
           if (purpose.text.trim().isEmpty) return showMessage(ctx, 'Enter the purpose');
           if (unitId == null) return showMessage(ctx, 'Choose the flat / house number');
           if (photo == null) return showMessage(ctx, 'Take a photo');
@@ -155,7 +155,8 @@ class _GateScreenState extends State<GateScreen> {
       LoadingList(
         key: listKey,
         load: () async => ((await Api.instance.get('/society/visitors?inside=true&pageSize=100')) as Map)['items'] as List,
-        empty: 'Nobody waiting at the gate or inside.',
+        // The server shows the last 24 hours only, so forgotten exits don't pile up.
+        empty: 'Nobody waiting at the gate or inside (last 24 hours).',
         header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),

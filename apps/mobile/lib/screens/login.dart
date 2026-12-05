@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../widgets.dart';
 import '../theme.dart';
 
@@ -17,17 +18,23 @@ class _LoginScreenState extends State<LoginScreen> {
   bool busy = false;
 
   Future<void> sendOtp() async {
-    final number = phone.text.trim();
+    final number = normalizePhone(phone.text.trim());
     if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) {
-      showMessage(context, 'Enter your mobile number with +91');
+      showMessage(context, 'Enter your 10-digit mobile number');
       return;
     }
+    phone.text = number;
     setState(() => busy = true);
-    await FirebaseAuth.instance.verifyPhoneNumber(
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
       phoneNumber: number,
       verificationCompleted: (credential) async {
         // Android can read the SMS automatically.
-        await FirebaseAuth.instance.signInWithCredential(credential);
+        try {
+          await FirebaseAuth.instance.signInWithCredential(credential);
+        } catch (_) {
+          if (mounted) setState(() => busy = false);
+        }
       },
       verificationFailed: (e) {
         if (!mounted) return;
@@ -40,7 +47,13 @@ class _LoginScreenState extends State<LoginScreen> {
         showMessage(context, 'OTP sent');
       },
       codeAutoRetrievalTimeout: (_) {},
-    );
+      );
+    } catch (_) {
+      // e.g. no internet: never leave the button stuck on "Please wait…".
+      if (!mounted) return;
+      setState(() => busy = false);
+      showMessage(context, 'Could not send OTP. Check your internet and try again.');
+    }
   }
 
   Future<void> verify() async {
