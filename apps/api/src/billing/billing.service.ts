@@ -60,6 +60,9 @@ export function parsePeriod(value: unknown) {
 const EFFECTIVE_STATUS = `CASE WHEN i.status IN ('issued','part_paid') AND i.due_date < CURRENT_DATE THEN 'overdue' ELSE i.status END`;
 const PAID_SUBQUERY = `COALESCE((SELECT sum(p.amount_paise) FROM payments p
   WHERE p.society_id = i.society_id AND p.invoice_id = i.id AND p.status = 'verified'), 0)`;
+/** Reported by the flat (UTR entered) but not yet checked by the office. */
+const CLAIMED_SUBQUERY = `COALESCE((SELECT sum(p.amount_paise) FROM payments p
+  WHERE p.society_id = i.society_id AND p.invoice_id = i.id AND p.status IN ('pending','claimed')), 0)`;
 
 @Injectable()
 export class BillingService {
@@ -157,6 +160,7 @@ export class BillingService {
       const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId);
       if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
       if (invoice.balancePaise <= 0) throw new ConflictException('This bill is already fully paid');
+      if (invoice.payablePaise <= 0) throw new ConflictException('Your payment for this bill is already submitted. The office will verify it soon.');
       const society = await client.query(
         `SELECT upi_id AS "upiId", COALESCE(upi_payee_name, name) AS "payeeName" FROM societies WHERE id = $1`,
         [ctx.societyId],
@@ -165,8 +169,8 @@ export class BillingService {
       if (!upiId) throw new ConflictException('The society has not added its UPI ID yet. Please contact the office.');
       const note = `Maint ${invoice.invoiceNumber}`;
       return {
-        upiUri: buildUpiUri({ upiId, payeeName, amountPaise: invoice.balancePaise, note }),
-        upiId, payeeName, amountPaise: invoice.balancePaise, invoiceNumber: invoice.invoiceNumber, note,
+        upiUri: buildUpiUri({ upiId, payeeName, amountPaise: invoice.payablePaise, note }),
+        upiId, payeeName, amountPaise: invoice.payablePaise, invoiceNumber: invoice.invoiceNumber, note,
       };
     });
   }
@@ -195,6 +199,7 @@ export class BillingService {
         [ctx.societyId],
       );
       const summary = { created: 0, alreadyBilled: 0, skippedMissingArea: [] as string[], skippedZero: [] as string[], totalPaise: 0 };
+      const billedUnitIds: string[] = [];
       for (const unit of units.rows as BillableUnit[]) {
         const { items, missingArea } = calculateInvoiceItems(unit, heads.rows as ChargeHead[]);
         if (missingArea) { summary.skippedMissingArea.push(unit.unitNumber); continue; }
@@ -224,18 +229,20 @@ export class BillingService {
         );
         summary.created += 1;
         summary.totalPaise += total;
+        billedUnitIds.push(unit.id);
       }
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'invoices.generated', 'invoice', null, {
         billingPeriod: periodDate, created: summary.created, alreadyBilled: summary.alreadyBilled,
       });
-      return summary;
+      return { summary, billedUnitIds };
     });
-    if (generated.created > 0) {
-      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['resident', 'committee_member'] }, {
+    if (generated.billedUnitIds.length > 0) {
+      // Only the flats that actually got a bill (this includes a Society Admin who lives in one of them).
+      void this.notifications?.notify(ctx.societyId, { kind: 'units', unitIds: generated.billedUnitIds }, {
         title: 'New maintenance bill', body: `Your bill for ${body.billingPeriod} is ready. Due date: ${dueDate}`, data: { type: 'invoice' },
-      }, ctx.membership.userId);
+      });
     }
-    return generated;
+    return generated.summary;
   }
 
   async listInvoices(ctx: TenantContext, query: { period?: string; status?: string; mine?: string; page?: string; pageSize?: string }) {
@@ -250,7 +257,7 @@ export class BillingService {
         `SELECT * FROM (
            SELECT i.id AS "invoiceId", i.invoice_number AS "invoiceNumber", i.billing_period AS "billingPeriod",
                   i.issue_date AS "issueDate", i.due_date AS "dueDate", i.total_paise::bigint AS "totalPaise",
-                  ${PAID_SUBQUERY}::bigint AS "paidPaise", ${EFFECTIVE_STATUS} AS status,
+                  ${PAID_SUBQUERY}::bigint AS "paidPaise", ${CLAIMED_SUBQUERY}::bigint AS "claimedPaise", ${EFFECTIVE_STATUS} AS status,
                   i.unit_id AS "unitId", u.unit_number AS "unitNumber"
            FROM invoices i JOIN units u ON u.id = i.unit_id AND u.society_id = i.society_id
            WHERE i.society_id = $1 AND ($2::boolean OR i.unit_id = $3::uuid) AND ($4::date IS NULL OR i.billing_period = $4::date)
@@ -341,12 +348,13 @@ export class BillingService {
     const idempotencyKey = requiredText(body.idempotencyKey, 'idempotencyKey', 160);
     const verifyNow = body.verifyNow === true;
     if (verifyNow && ctx.membership.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can verify payments');
-    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    type Outcome = { result: Record<string, unknown>; claimed?: { unitNumber: string; invoiceNumber: string } };
+    const outcome = await this.tenantDb.withSociety<Outcome>(ctx.societyId, async (client) => {
       const existing = await client.query(
         `SELECT id AS "paymentId", status, amount_paise::bigint AS "amountPaise" FROM payments WHERE society_id = $1 AND idempotency_key = $2`,
         [ctx.societyId, idempotencyKey],
       );
-      if (existing.rowCount) return { ...existing.rows[0], amountPaise: Number(existing.rows[0].amountPaise), duplicate: true };
+      if (existing.rowCount) return { result: { ...existing.rows[0], amountPaise: Number(existing.rows[0].amountPaise), duplicate: true } };
 
       const invoice = await this.loadVisibleInvoice(client, ctx, invoiceId, true);
       if (invoice.status === 'void') throw new ConflictException('This bill was cancelled');
@@ -358,9 +366,15 @@ export class BillingService {
         );
         if (reused.rowCount) throw new ConflictException('This UTR / reference number has already been submitted');
       }
-      const balance = invoice.totalPaise - invoice.paidPaise;
-      if (balance <= 0) throw new ConflictException('This bill is already fully paid');
-      if (amount > balance) throw new BadRequestException(`Amount is more than the balance due (₹${(balance / 100).toFixed(2)})`);
+      if (invoice.balancePaise <= 0) throw new ConflictException('This bill is already fully paid');
+      // Payments already reported and waiting for the office count too, so the same bill is not paid twice.
+      const balance = invoice.payablePaise;
+      if (balance <= 0) throw new ConflictException('A payment for this bill is already waiting for the office to verify it');
+      if (amount > balance) {
+        throw new BadRequestException(invoice.claimedPaise > 0
+          ? `Amount is more than what is left to pay (₹${(balance / 100).toFixed(2)}); ₹${(invoice.claimedPaise / 100).toFixed(2)} is already waiting for verification`
+          : `Amount is more than the balance due (₹${(balance / 100).toFixed(2)})`);
+      }
 
       const result = await client.query(
         `INSERT INTO payments (society_id, invoice_id, amount_paise, method, status, utr_reference, idempotency_key)
@@ -370,9 +384,18 @@ export class BillingService {
       );
       const payment = { ...result.rows[0], amountPaise: Number(result.rows[0].amountPaise) };
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.claimed', 'payment', payment.paymentId, { invoiceId, amount, method });
-      if (verifyNow) return this.applyVerification(client, ctx.societyId, ctx.membership.userId, payment.paymentId);
-      return payment;
+      if (verifyNow) return { result: await this.applyVerification(client, ctx.societyId, ctx.membership.userId, payment.paymentId) };
+      return { result: payment, claimed: { unitNumber: invoice.unitNumber as string, invoiceNumber: invoice.invoiceNumber as string } };
     });
+    if (outcome.claimed) {
+      // Tell the office a payment is waiting to be checked against the bank statement.
+      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['society_admin'] }, {
+        title: 'Payment to verify',
+        body: `${outcome.claimed.unitNumber}: ₹${(amount / 100).toFixed(2)} by ${method.toUpperCase()}${utr ? ` (UTR ${utr})` : ''}. Check the bank and verify.`,
+        data: { type: 'payment' },
+      }, ctx.membership.userId);
+    }
+    return outcome.result;
   }
 
   async listPayments(ctx: TenantContext, query: { status?: string; page?: string; pageSize?: string }) {
@@ -419,15 +442,26 @@ export class BillingService {
     assertUuid(paymentId, 'paymentId');
     const reason = requiredText(body.reason, 'Reason', 300);
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+    const rejected = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const result = await client.query(
-        `UPDATE payments SET status = 'failed' WHERE society_id = $1 AND id = $2 AND status IN ('pending','claimed')
-         RETURNING id AS "paymentId", status`,
+        `UPDATE payments p SET status = 'failed'
+         FROM invoices i
+         WHERE p.society_id = $1 AND p.id = $2 AND p.status IN ('pending','claimed')
+           AND i.society_id = p.society_id AND i.id = p.invoice_id
+         RETURNING p.id AS "paymentId", p.status, p.amount_paise::bigint AS "amountPaise", i.unit_id AS "unitId"`,
         [ctx.societyId, paymentId],
       );
       if (!result.rowCount) throw new NotFoundException('Payment not found or already processed');
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'payment.rejected', 'payment', paymentId, { reason });
-      return result.rows[0];
+      return result.rows[0] as { paymentId: string; status: string; amountPaise: string; unitId: string };
     });
+    // The flat must know, otherwise they believe the bill is paid.
+    void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId: rejected.unitId }, {
+      title: 'Payment not accepted ❌',
+      body: `Your payment of ₹${(Number(rejected.amountPaise) / 100).toFixed(2)} could not be verified. Reason: ${reason}`,
+      data: { type: 'invoice' },
+    });
+    return { paymentId: rejected.paymentId, status: rejected.status };
   }
 
   /**
@@ -482,7 +516,7 @@ export class BillingService {
     const result = await client.query(
       `SELECT i.id AS "invoiceId", i.invoice_number AS "invoiceNumber", i.billing_period AS "billingPeriod",
               i.issue_date AS "issueDate", i.due_date AS "dueDate", i.total_paise::bigint AS "totalPaise",
-              ${PAID_SUBQUERY}::bigint AS "paidPaise", ${EFFECTIVE_STATUS} AS status,
+              ${PAID_SUBQUERY}::bigint AS "paidPaise", ${CLAIMED_SUBQUERY}::bigint AS "claimedPaise", ${EFFECTIVE_STATUS} AS status,
               i.unit_id AS "unitId", u.unit_number AS "unitNumber"
        FROM invoices i JOIN units u ON u.id = i.unit_id AND u.society_id = i.society_id
        WHERE i.society_id = $1 AND i.id = $2 ${lock ? 'FOR UPDATE OF i' : ''}`,
@@ -498,5 +532,8 @@ export class BillingService {
 function toInvoiceAmounts<T extends Record<string, any>>(row: T) {
   const totalPaise = Number(row.totalPaise);
   const paidPaise = Number(row.paidPaise);
-  return { ...row, totalPaise, paidPaise, balancePaise: Math.max(totalPaise - paidPaise, 0) };
+  const claimedPaise = Number(row.claimedPaise ?? 0);
+  const balancePaise = Math.max(totalPaise - paidPaise, 0);
+  // What can still be paid: the balance minus payments already reported and waiting for the office.
+  return { ...row, totalPaise, paidPaise, claimedPaise, balancePaise, payablePaise: Math.max(balancePaise - claimedPaise, 0) };
 }

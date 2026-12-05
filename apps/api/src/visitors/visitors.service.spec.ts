@@ -84,3 +84,14 @@ describe('VisitorsService', () => {
     expect(result.approvalStatus).toBe('approved');
   });
 });
+
+describe('normalizeIndianPhone', () => {
+  const { normalizeIndianPhone } = jest.requireActual('./visitors.service');
+  it('accepts the ways a guard types an Indian mobile number', () => {
+    expect(normalizeIndianPhone('9876543210')).toBe('+919876543210');
+    expect(normalizeIndianPhone('98765 43210')).toBe('+919876543210');
+    expect(normalizeIndianPhone('919876543210')).toBe('+919876543210');
+    expect(normalizeIndianPhone('+91 98765-43210')).toBe('+919876543210');
+    expect(normalizeIndianPhone('98765')).toBe('98765');
+  });
+});

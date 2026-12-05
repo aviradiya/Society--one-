@@ -20,7 +20,7 @@ describe('NotificationsService', () => {
     service.useSender(sender);
     const sent = await service.notify(SOCIETY_ID, { kind: 'unit', unitId: UNIT_ID }, { title: 't', body: 'b' }, USER_ID);
     expect(sent).toBe(1);
-    expect(calls[0].params).toEqual([SOCIETY_ID, UNIT_ID, null, null, USER_ID]);
+    expect(calls[0].params).toEqual([SOCIETY_ID, UNIT_ID, null, null, USER_ID, null]);
     const del = calls.find((c) => c.sql.startsWith('DELETE FROM user_devices'))!;
     expect(del.params).toEqual([['dead']]);
   });

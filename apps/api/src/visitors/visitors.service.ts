@@ -14,6 +14,16 @@ export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'not_requir
 const GATE_ROLES = ['guard', 'society_admin', 'committee_member'] as const;
 const PHONE_RE = /^\+[1-9]\d{7,14}$/;
 const MAX_PASS_HOURS = 72;
+/** The gate's "waiting or inside" list hides entries older than this, so forgotten exits don't pile up. */
+const GATE_LIST_HOURS = 24;
+
+/** Accepts what a guard types: 9876543210, 98765 43210, 919876543210 or +91 98765-43210. */
+export function normalizeIndianPhone(value: string) {
+  const digits = value.replace(/[\s-]/g, '');
+  if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`;
+  if (/^91[6-9]\d{9}$/.test(digits)) return `+${digits}`;
+  return digits;
+}
 
 /** Pass codes are 6 digits for easy typing at the gate; only a society-salted hash is stored. */
 export function hashPassCode(societyId: string, code: string) {
@@ -52,7 +62,7 @@ export class VisitorsService {
            AND ($2::boolean OR v.unit_id = $3::uuid)
            AND ($4::text IS NULL OR v.approval_status = $4)
            AND ($5::date IS NULL OR (v.entry_at AT TIME ZONE 'Asia/Kolkata')::date = $5::date)
-           AND (NOT $6::boolean OR v.exit_at IS NULL)
+           AND (NOT $6::boolean OR (v.exit_at IS NULL AND v.entry_at > now() - make_interval(hours => ${GATE_LIST_HOURS})))
          ORDER BY v.entry_at DESC
          LIMIT $7 OFFSET $8`,
         [ctx.societyId, gateView, ctx.membership.unitId, status, date, query.inside === 'true', pageSize, offset],
@@ -68,7 +78,7 @@ export class VisitorsService {
   async recordEntry(ctx: TenantContext, body: Record<string, unknown>, photo?: UploadedPhoto) {
     requireRole(ctx, GATE_ROLES, 'Only gate staff can record visitors');
     const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
-    const phone = requiredText(body.phone, 'Mobile number', 20).replace(/\s+/g, '');
+    const phone = normalizeIndianPhone(requiredText(body.phone, 'Mobile number', 20));
     if (!PHONE_RE.test(phone)) throw new BadRequestException('Mobile number must be in +91XXXXXXXXXX format');
     const visitorType = oneOf(body.visitorType, VISITOR_TYPES, 'visitorType', 'guest');
     const purpose = requiredText(body.purpose, 'Work / purpose', 240);
@@ -233,7 +243,8 @@ export class VisitorsService {
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     if (!/^\d{6}$/.test(code)) throw new BadRequestException('Pass code must be 6 digits');
     const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
-    const phone = optionalText(body.phone, 'Phone', 20);
+    const rawPhone = optionalText(body.phone, 'Phone', 20);
+    const phone = rawPhone ? normalizeIndianPhone(rawPhone) : rawPhone;
     if (phone && !PHONE_RE.test(phone)) throw new BadRequestException('Phone must be in +91XXXXXXXXXX format');
     const entered = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const pass = await client.query(

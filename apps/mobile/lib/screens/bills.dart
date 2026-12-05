@@ -52,7 +52,7 @@ class _BillsScreenState extends State<BillsScreen> {
     }
     await attempt(context, () async {
       await Api.instance.post('/society/billing/payments', {
-        'invoiceId': invoice['invoiceId'], 'amountPaise': invoice['balancePaise'], 'method': 'upi',
+        'invoiceId': invoice['invoiceId'], 'amountPaise': invoice['payablePaise'] ?? invoice['balancePaise'], 'method': 'upi',
         'utrReference': utr, 'idempotencyKey': '${invoice['invoiceId']}-$utr',
       });
     }, success: 'Thank you. The office will verify your payment and mark the bill paid.');
@@ -67,7 +67,10 @@ class _BillsScreenState extends State<BillsScreen> {
       empty: 'No bills yet.',
       itemBuilder: (context, inv, refresh) {
         final balance = (inv['balancePaise'] as num?) ?? 0;
-        final open = balance > 0 && inv['status'] != 'void';
+        // Already reported (UTR entered) and waiting for the office: don't invite paying again.
+        final waiting = (inv['claimedPaise'] as num?) ?? 0;
+        final payable = (inv['payablePaise'] as num?) ?? balance;
+        final open = payable > 0 && inv['status'] != 'void';
         final period = (inv['billingPeriod'] as String? ?? '').split('T').first;
         return Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -81,10 +84,14 @@ class _BillsScreenState extends State<BillsScreen> {
               const SizedBox(height: 6),
               Text('Total ${rupees(inv['totalPaise'])} · Paid ${rupees(inv['paidPaise'])} · Due ${rupees(balance)}'),
               Text('Due date: ${shortDate(inv['dueDate'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+              if (waiting > 0 && inv['status'] != 'void') ...[
+                const SizedBox(height: 6),
+                Text('⏳ ${rupees(waiting)} paid, waiting for the office to verify', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+              ],
               if (open) ...[
                 const SizedBox(height: 10),
                 Row(children: [
-                  Expanded(child: FilledButton.icon(onPressed: () => payByUpi(inv), icon: const Icon(Icons.currency_rupee), label: Text('Pay ${rupees(balance)} via UPI'))),
+                  Expanded(child: FilledButton.icon(onPressed: () => payByUpi(inv), icon: const Icon(Icons.currency_rupee), label: Text('Pay ${rupees(payable)} via UPI'))),
                 ]),
                 TextButton(onPressed: () => reportPaid(inv), child: const Text('Already paid? Enter UTR')),
               ],

@@ -122,6 +122,14 @@ class Api {
   Future<Membership> me() async => Membership(Map<String, dynamic>.from(await get('/society/me') as Map));
 }
 
+/// Accepts how people type an Indian mobile number: 9876543210, 98765 43210, 919876543210, +91 98765-43210.
+String normalizePhone(String value) {
+  final digits = value.replaceAll(RegExp(r'[\s-]'), '');
+  if (RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) return '+91$digits';
+  if (RegExp(r'^91[6-9]\d{9}$').hasMatch(digits)) return '+$digits';
+  return digits;
+}
+
 String rupees(dynamic paise) {
   final value = (paise is num ? paise : num.tryParse('$paise') ?? 0) / 100;
   return '₹${value % 1 == 0 ? value.toStringAsFixed(0) : value.toStringAsFixed(2)}';
