@@ -35,6 +35,14 @@ jobs:
           # Firebase Auth needs Android 6+ (API 23).
           sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
           grep -n "minSdk" "$GRADLE"
+          # Release builds run Android lint on plugins; its image_picker check crashes on JDK 17 (List.removeLast).
+          # Lint is not needed to produce the APK, so skip it for release builds.
+          if [[ "$GRADLE" == *.kts ]]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> "$GRADLE"
+          else
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> "$GRADLE"
+          fi
+          tail -n 6 "$GRADLE"
           # Release builds need internet permission explicitly.
           MANIFEST=android/app/src/main/AndroidManifest.xml
           grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
