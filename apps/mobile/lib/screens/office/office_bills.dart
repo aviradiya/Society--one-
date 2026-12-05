@@ -30,8 +30,15 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   Future<void> load() async {
     setState(() { invoices = null; error = null; });
     try {
-      final data = await Api.instance.get('/society/billing/invoices?period=${isoMonth(month)}&pageSize=100') as Map;
-      if (mounted) setState(() => invoices = data['items'] as List? ?? []);
+      // The server returns at most 100 per page; big societies need every page.
+      final all = <dynamic>[];
+      for (var page = 1; page <= 50; page++) {
+        final data = await Api.instance.get('/society/billing/invoices?period=${isoMonth(month)}&page=$page&pageSize=100') as Map;
+        final items = data['items'] as List? ?? [];
+        all.addAll(items);
+        if (items.length < 100) break;
+      }
+      if (mounted) setState(() => invoices = all);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
@@ -213,7 +220,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               Text('Total ${rupees(inv['totalPaise'])} · Paid ${rupees(inv['paidPaise'])} · Due ${rupees(balance)}'),
               Text('Due date ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (isAdmin && open)
-                Row(children: [
+                Wrap(spacing: 4, children: [
                   TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: const Text('Record payment')),
                   if (((inv['paidPaise'] as num?) ?? 0) == 0) TextButton(onPressed: () => cancelBill(inv), child: const Text('Cancel bill')),
                 ]),

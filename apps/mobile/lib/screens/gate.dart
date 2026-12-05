@@ -43,8 +43,10 @@ class _GateScreenState extends State<GateScreen> {
 
   Future<void> _loadUnits() async {
     try {
-      final data = await Api.instance.get('/society/units?pageSize=100') as Map;
-      setState(() => units = [for (final u in data['items'] as List) Map<String, dynamic>.from(u as Map)].where((u) => u['status'] == 'active').toList());
+      // Directory = every active flat (the paged list stops at 100, so big societies lost flats here).
+      final data = await Api.instance.get('/society/units/directory') as Map;
+      if (!mounted) return;
+      setState(() => units = [for (final u in data['items'] as List) Map<String, dynamic>.from(u as Map)]);
     } catch (e) {
       if (mounted) showMessage(context, 'Could not load flats: $e');
     }
