@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widgets.dart';
-import 'office/office_widgets.dart' show WhatsAppShareButton;
+import 'office/office_widgets.dart' show WhatsAppShareButton, confirm, shareToWhatsApp;
 
 const _categories = ['Maintenance', 'Plumbing', 'Electrical', 'Lift', 'Security', 'Cleaning', 'Parking', 'Other'];
 
@@ -292,8 +292,28 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
     load();
   }
 
+  /// Only named, common complaints go to the group: never anonymous ones or ones about a flat.
+  bool get shareable => data != null && data!['isAnonymous'] != true && data!['targetUnitNumber'] == null;
+
+  /// What the office posts in the society WhatsApp group for this complaint's status.
+  String groupMessage(String status) {
+    final title = data?['title'] ?? '';
+    return switch (status) {
+      'in_progress' => '🔧 *Work started:* $title\n\nWe will tell you once it is fixed. — Society office',
+      'resolved' || 'closed' => '✅ *Fixed:* $title\n\nThank you for your patience. — Society office',
+      _ => '📝 *Complaint noted:* $title\n\nThe office is looking into it. — Society office',
+    };
+  }
+
   Future<void> setStatus(String status) async {
-    await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'Updated');
+    final ok = await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'Updated');
+    // Office: offer to tell the group right away when work starts or the problem is fixed.
+    if (ok && mounted && widget.membership.isOffice && shareable && (status == 'in_progress' || status == 'resolved')) {
+      final message = groupMessage(status);
+      if (await confirm(context, 'Tell the society WhatsApp group?', body: message, yes: 'Open WhatsApp') && mounted) {
+        await shareToWhatsApp(context, message);
+      }
+    }
     load();
   }
 
@@ -368,10 +388,10 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                   ])),
                 if (mine && status == 'closed')
                   TextButton(onPressed: () => setStatus('reopened'), child: const Text('Reopen')),
-                if (widget.membership.isOffice && (status == 'resolved' || status == 'closed'))
+                if (widget.membership.isOffice && shareable)
                   Padding(padding: const EdgeInsets.only(top: 8), child: WhatsAppShareButton(
-                    compact: true, label: 'Tell the WhatsApp group it is fixed',
-                    text: () => '✅ *Fixed:* ${d['title']}\n\nThank you for your patience. — Society office',
+                    compact: true, label: 'Tell the WhatsApp group',
+                    text: () => groupMessage(status ?? 'open'),
                   )),
                 if (widget.membership.isOffice && !mine)
                   Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 4, children: [
