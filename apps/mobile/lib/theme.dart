@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 const brandBlue = Color(0xFF244E9A);
 const brandDeep = Color(0xFF16336B);
 const brandTeal = Color(0xFF1E9C8A);
-const pageBackground = Color(0xFFF3F6FB);
+/// Dual-tone partner colour: dark orange, used for accents and highlights.
+const brandOrange = Color(0xFFD9641E);
+const brandOrangeSoft = Color(0xFFFBEEE3);
+const pageBackground = Color(0xFFF2F5FB);
 
 const brandGradient = LinearGradient(
   colors: [brandDeep, brandBlue, Color(0xFF3A6FD0)],
@@ -13,7 +16,7 @@ const brandGradient = LinearGradient(
 );
 
 ThemeData buildAppTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brandBlue, primary: brandBlue, secondary: brandTeal, surface: Colors.white);
+  final scheme = ColorScheme.fromSeed(seedColor: brandBlue, primary: brandBlue, secondary: brandOrange, surface: Colors.white);
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
   return ThemeData(
     useMaterial3: true,
@@ -22,8 +25,11 @@ ThemeData buildAppTheme() {
     appBarTheme: const AppBarTheme(backgroundColor: brandBlue, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
     cardTheme: CardThemeData(
       color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE3E8F2))),
+      surfaceTintColor: Colors.white,
+      elevation: 2,
+      shadowColor: const Color(0x22244E9A),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFEAEEF6))),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(minimumSize: const Size(0, 50), shape: rounded, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../theme.dart';
 import '../../widgets.dart' show sheetBottom;
 
 /// Shared helpers for the Society Office (admin / committee) screens.
@@ -123,7 +124,11 @@ class OfficeBanner extends StatelessWidget {
           const SizedBox(height: 4),
           Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.85))),
         ])),
-        Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 40),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle),
+          child: Icon(icon, color: Colors.white, size: 26),
+        ),
       ]),
     );
   }
