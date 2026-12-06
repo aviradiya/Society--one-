@@ -175,6 +175,12 @@ export class ComplaintsService {
       void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['society_admin'] }, {
         title: 'Anonymous complaint to review', body: 'Open Complaints to approve or reject it.', data: { type: 'complaint', id: row.complaintId },
       }, ctx.membership.userId);
+    } else {
+      // A normal complaint goes straight to the society office.
+      const prefix = priority === 'urgent' ? '🚨 ' : '';
+      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['society_admin', 'committee_member'] }, {
+        title: `${prefix}New complaint`, body: title, data: { type: 'complaint', id: row.complaintId },
+      }, ctx.membership.userId);
     }
     return row;
   }
@@ -279,6 +285,12 @@ export class ComplaintsService {
       });
       return result.rows[0];
     });
+    if (next === 'reopened' && !isManagement(ctx)) {
+      // The resident is not satisfied: the office must look again.
+      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['society_admin', 'committee_member'] }, {
+        title: 'Complaint reopened', body: title, data: { type: 'complaint', id: complaintId },
+      }, ctx.membership.userId);
+    }
     if (createdBy && createdBy !== ctx.membership.userId) {
       const labels: Record<string, string> = { assigned: 'Assigned', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
       void this.notifications?.notify(ctx.societyId, { kind: 'users', userIds: [createdBy] }, {

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { TenantDatabaseService } from '../database/tenant-database.service';
+import { writeAudit } from '../common/audit';
 
 export interface BulkUnitInput { unitNumber?: unknown; floorNumber?: unknown; areaSqft?: unknown }
 export interface CleanUnit { unitNumber: string; floorNumber: number | null; areaSqft: number | null }
@@ -136,6 +137,41 @@ export class SocietyUnitsService {
         [societyId, unitId, status],
       );
       if (!result.rowCount) throw new NotFoundException('Flat not found');
+      return result.rows[0];
+    });
+  }
+
+  /**
+   * Removes someone who left (tenant moved out, guard quit) — or brings them back. They lose access
+   * at once: every request checks for an active membership. The row stays for history.
+   */
+  async setMemberStatus(societyId: string, actorUserId: string, membershipId: string, status: 'active' | 'inactive') {
+    return this.tenantDb.withSociety(societyId, async (client) => {
+      const found = await client.query(
+        `SELECT m.id, m.user_id AS "userId", m.status, r.code AS role
+         FROM memberships m JOIN roles r ON r.id = m.role_id
+         WHERE m.society_id = $1 AND m.id = $2 FOR UPDATE OF m`,
+        [societyId, membershipId],
+      );
+      const member = found.rows[0];
+      if (!member) throw new NotFoundException('Member not found in this society');
+      if (status === 'inactive') {
+        if (member.userId === actorUserId) throw new BadRequestException('You cannot remove yourself');
+        if (member.role === 'society_admin') {
+          const admins = await client.query(
+            `SELECT count(*)::int AS n FROM memberships m JOIN roles r ON r.id = m.role_id
+             WHERE m.society_id = $1 AND m.status = 'active' AND r.code = 'society_admin'`,
+            [societyId],
+          );
+          if (admins.rows[0].n <= 1) throw new ConflictException('The society must keep at least one Society Admin');
+        }
+      }
+      const result = await client.query(
+        `UPDATE memberships SET status = $3 WHERE society_id = $1 AND id = $2
+         RETURNING id AS "membershipId", status`,
+        [societyId, membershipId, status],
+      );
+      await writeAudit(client, societyId, actorUserId, status === 'inactive' ? 'member.removed' : 'member.restored', 'membership', membershipId, { role: member.role });
       return result.rows[0];
     });
   }

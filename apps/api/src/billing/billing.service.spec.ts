@@ -87,6 +87,20 @@ describe('BillingService', () => {
     })).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('bills a month again after its bill was cancelled, with a new bill number', async () => {
+    const { db, calls } = fakeDb([
+      [/FROM charge_heads/, { rows: [{ id: 'h1', name: 'Maintenance', calculationMethod: 'fixed', defaultAmountPaise: 150000 }] }],
+      [/FROM units/, { rows: [{ id: UNIT_ID, unitNumber: 'A-101', areaSqft: null }] }],
+      [/count\(\*\) FILTER/, { rows: [{ total: 1, live: 0 }] }],
+      [/INSERT INTO invoices/, { rows: [{ id: ROW_ID }] }],
+    ]);
+    const result = await new BillingService(db).generateInvoices(ctx('society_admin', null), { billingPeriod: '2026-12', dueDate: '2026-12-10' });
+    expect(result).toMatchObject({ created: 1, alreadyBilled: 0 });
+    const insert = calls.find((c) => c.sql.includes('INSERT INTO invoices'))!;
+    expect(insert.params[2]).toBe('202612-A-101-R2');
+    expect(insert.sql).toContain("WHERE status <> 'void'");
+  });
+
   it('does not accept a second claim while the first is waiting for verification', async () => {
     const { db, calls } = fakeDb([[/FROM invoices i/, { rows: [invoiceRow({ claimedPaise: '150000' })] }]]);
     await expect(new BillingService(db).recordPayment(ctx('resident'), {
@@ -149,6 +163,26 @@ describe('ExpensesService', () => {
     await expect(new ExpensesService(db).create(ctx('society_admin', null), {
       category: 'Electricity', description: 'Common light bill', amountPaise: 500000, expenseDate: '2999-01-01',
     })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('cancels a wrong expense and keeps it out of the list', async () => {
+    const { db, calls } = fakeDb([
+      [/information_schema/, { rows: [{ '?column?': 1 }], rowCount: 1 }],
+      [/UPDATE expenses SET cancelled_at/, { rows: [{ expenseId: ROW_ID, amountPaise: '5000000', category: 'Repairs' }], rowCount: 1 }],
+    ]);
+    const service = new ExpensesService(db);
+    await expect(service.cancel(ctx('society_admin', null), ROW_ID, { reason: 'Typed 50000 instead of 5000' }))
+      .resolves.toEqual({ expenseId: ROW_ID, cancelled: true });
+    await service.list(ctx('society_admin', null), {});
+    expect(calls.find((c) => c.sql.includes('FROM expenses e'))!.sql).toContain('cancelled_at IS NULL');
+  });
+
+  it('explains when the database update for cancelling is not applied yet', async () => {
+    const { db } = fakeDb();
+    await expect(new ExpensesService(db).cancel(ctx('society_admin', null), ROW_ID, { reason: 'Duplicate' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    await expect(new ExpensesService(db).cancel(ctx('committee_member', null), ROW_ID, { reason: 'Duplicate' }))
+      .rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('computes net = collected - expenses', async () => {

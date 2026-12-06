@@ -212,6 +212,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
     }
   }
 
+  /// A wrong entry is cancelled (kept in the audit trail), not deleted.
+  Future<void> cancelExpense(Map<String, dynamic> x) async {
+    final reason = await askText(context, 'Cancel ${rupees(x['amountPaise'])} · ${x['category']}?', hint: 'Why? e.g. typed wrong amount, entered twice');
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/expenses/${x['expenseId']}/cancel', {'reason': reason.trim()}),
+        success: 'Expense cancelled.');
+    load();
+  }
+
   Future<void> addExpense() async {
     final amount = TextEditingController();
     final description = TextEditingController();
@@ -281,6 +290,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ]));
       }
       children.add(SectionTitle('Expenses', trailing: Text('${expenses.length}')));
+      if (expenses.isNotEmpty) {
+        children.add(const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('Entered a wrong expense? Press and hold it to cancel.', style: TextStyle(color: Colors.black54, fontSize: 12))));
+      }
       if (expenses.isEmpty) children.add(const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text('No expenses this month.')));
       for (final raw in expenses) {
         final x = Map<String, dynamic>.from(raw as Map);
@@ -288,6 +301,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           title: Text('${x['category']} · ${x['description']}'),
           subtitle: Text('${shortDate(x['expenseDate'] as String?)}${x['vendorName'] != null ? ' · ${x['vendorName']}' : ''}'),
           trailing: Text(rupees(x['amountPaise']), style: const TextStyle(fontWeight: FontWeight.bold)),
+          onLongPress: () => cancelExpense(x),
         ));
       }
     }

@@ -310,6 +310,19 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     loadAll();
   }
 
+  /// Tenant moved out, guard quit: they lose access at once. Can be undone.
+  Future<void> setMemberActive(Map<String, dynamic> m, bool active) async {
+    final who = (m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String;
+    if (!active) {
+      final ok = await confirm(context, 'Remove $who?',
+          body: 'They will not be able to open the society in the app any more. You can bring them back later.', yes: 'Remove');
+      if (!ok || !mounted) return;
+    }
+    await attempt(context, () => Api.instance.patch('/society/units/members/${m['membershipId']}/status', {'status': active ? 'active' : 'inactive'}),
+        success: active ? '$who can use the app again.' : '$who removed.');
+    loadAll();
+  }
+
   Widget body() {
     if (error != null) return ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center))]);
     if (members == null) return const Center(child: CircularProgressIndicator());
@@ -365,11 +378,24 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
           for (final raw in people)
             Builder(builder: (context) {
               final m = Map<String, dynamic>.from(raw as Map);
+              final active = m['status'] == 'active';
               return ListTile(
-                title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String),
-                subtitle: Text('${roleLabels[m['role']] ?? m['role']} · ${m['unit'] != null ? 'Flat ${m['unit']}' : 'No flat'} · ${m['phone']}'),
-                // Admins can set a flat too (e.g. the president's own flat, so they get their bills and visitors).
-                trailing: IconButton(tooltip: 'Change flat', icon: const Icon(Icons.home_work_outlined), onPressed: () => changeFlat(m)),
+                title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String,
+                    style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
+                subtitle: Text('${roleLabels[m['role']] ?? m['role']} · ${m['unit'] != null ? 'Flat ${m['unit']}' : 'No flat'} · ${m['phone']}${active ? '' : ' · Removed'}'),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (choice) {
+                    if (choice == 'flat') changeFlat(m);
+                    if (choice == 'remove') setMemberActive(m, false);
+                    if (choice == 'restore') setMemberActive(m, true);
+                  },
+                  itemBuilder: (_) => [
+                    // Admins can set a flat too (e.g. the president's own flat, so they get their bills and visitors).
+                    if (active) const PopupMenuItem(value: 'flat', child: Text('Change flat')),
+                    if (active) const PopupMenuItem(value: 'remove', child: Text('Remove from society', style: TextStyle(color: Colors.red))),
+                    if (!active) const PopupMenuItem(value: 'restore', child: Text('Bring back')),
+                  ],
+                ),
               );
             }),
         ]);
