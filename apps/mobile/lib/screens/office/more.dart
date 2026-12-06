@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../../widgets.dart';
 import '../bills.dart';
 import '../gate.dart';
+import '../community.dart';
 import '../visitors.dart';
 import 'office_widgets.dart';
 
@@ -46,6 +47,10 @@ class OfficeMoreScreen extends StatelessWidget {
       tile(Icons.account_balance_wallet_outlined, 'Accounts & expenses', 'Money in, money out, dues', const AccountsScreen()),
       tile(Icons.people_alt_outlined, 'Visitor log', 'Who came to the society', const VisitorLogScreen()),
       tile(Icons.shield_outlined, 'Gate entry', 'Record a visitor yourself', const GateScreen()),
+      tile(Icons.directions_car_outlined, 'Vehicles & parking', 'All flats\' vehicles and parking slots', VehiclesScreen(membership: membership)),
+      tile(Icons.meeting_room_outlined, 'Amenities', 'Facilities and bookings', AmenitiesScreen(membership: membership)),
+      tile(Icons.event_repeat_outlined, 'Maintenance reminders', 'Water tank, lift, fire safety…', RemindersScreen(membership: membership)),
+      tile(Icons.how_to_vote_outlined, 'Polls', 'Ask residents and see results', PollsScreen(membership: membership)),
       if (isAdmin) ...[
         const SectionTitle('Settings'),
         tile(Icons.request_quote_outlined, 'Monthly charges', 'Maintenance and other charges', const ChargesScreen()),

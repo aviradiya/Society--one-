@@ -10,6 +10,9 @@ on:
         required: true
         type: choice
         options:
+          - 011_polls.sql
+          - 010_maintenance_reminders.sql
+          - 009_vehicles_amenities.sql
           - 008_rebill_and_expense_cancel.sql
           - 007_member_type_default.sql
           - 006_anonymous_complaint_settings.sql
@@ -45,8 +48,9 @@ jobs:
           FILE: database/migrations/${{ inputs.migration }}
         run: |
           test -f "$FILE"
-          # Dropping a constraint removes a rule, not data, so DROP CONSTRAINT is allowed; anything that removes data is not.
-          if sed 's/DROP CONSTRAINT IF EXISTS//Ig' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
+          # DROP CONSTRAINT removes a rule, not data, and a GRANT ... DELETE is a privilege, not data removal;
+          # both are allowed. Anything that removes data (DROP TABLE, TRUNCATE, DELETE FROM, retyping a column) is not.
+          if sed -e 's/DROP CONSTRAINT IF EXISTS//Ig' -e '/^[[:space:]]*GRANT /Id' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
             echo "::error::$FILE contains a destructive statement. Refusing to run it here."
             exit 1
           fi
