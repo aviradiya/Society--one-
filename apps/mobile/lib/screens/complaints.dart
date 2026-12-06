@@ -36,7 +36,6 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
   final listKey = GlobalKey<LoadingListState>();
 
   Future<void> create() async {
-    final title = TextEditingController();
     final description = TextEditingController();
     String category = 'Maintenance';
     String priority = 'normal';
@@ -56,8 +55,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottom(ctx) + 20),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('New complaint', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'Subject')),
-          TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Details')),
+          // One box, like a WhatsApp message. The office sees its first line as the subject.
+          TextField(controller: description, minLines: 3, maxLines: 6, autofocus: true, textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'What is the problem?', hintText: 'e.g. Water flow is slow in A wing since morning')),
           DropdownButtonFormField<String>(
             initialValue: category, decoration: const InputDecoration(labelText: 'Category'),
             items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
@@ -95,7 +95,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           FilledButton(
             onPressed: () async {
               final ok = await attempt(ctx, () => Api.instance.post('/society/complaints', {
-                'title': title.text.trim(), 'description': description.text.trim(), 'category': category, 'priority': priority,
+                'description': description.text.trim(), 'category': category, 'priority': priority,
                 'isAnonymous': anonymous,
               }));
               if (ok && ctx.mounted) Navigator.pop(ctx, true);

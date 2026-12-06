@@ -17,9 +17,9 @@ describe('ComplaintsService', () => {
     expect(calls.some((c) => c.sql.includes('INSERT INTO audit_logs'))).toBe(true);
   });
 
-  it('rejects a complaint without a title', async () => {
+  it('rejects a complaint without a message', async () => {
     const { db } = fakeDb();
-    await expect(new ComplaintsService(db).create(ctx('resident'), { description: 'x', category: 'y' }))
+    await expect(new ComplaintsService(db).create(ctx('resident'), { title: 'x', category: 'y' }))
       .rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -229,5 +229,15 @@ describe('canChangeStatus', () => {
       await expect(new ComplaintsService(single.db).review(ctx('society_admin', UNIT_ID), ROW_ID, { decision: 'flag' }))
         .rejects.toBeInstanceOf(ForbiddenException);
     });
+  });
+});
+
+describe('titleFrom', () => {
+  const { titleFrom } = jest.requireActual('./complaints.service');
+  it('makes a short subject from the first line of the message', () => {
+    expect(titleFrom('  Water flow is slow\nsince morning in A wing ')).toBe('Water flow is slow');
+    const long = 'Lift '.repeat(30);
+    expect(titleFrom(long).length).toBeLessThanOrEqual(80);
+    expect(titleFrom(long).endsWith('…')).toBe(true);
   });
 });
