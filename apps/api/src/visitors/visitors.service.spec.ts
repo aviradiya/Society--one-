@@ -58,6 +58,14 @@ describe('VisitorsService', () => {
     expect(result.approvalStatus).toBe('approved');
   });
 
+  it('does not approve a visitor the guard already sent back, or a day-old request', async () => {
+    for (const row of [{ gone: true, stale: false }, { gone: false, stale: true }]) {
+      const { db, calls } = fakeDb([[/FROM visitors WHERE/, { rows: [{ unitId: UNIT_ID, approvalStatus: 'pending', visitorName: 'Ravi', ...row }] }]]);
+      await expect(new VisitorsService(db).decide(ctx('resident'), ROW_ID, { decision: 'approved' })).rejects.toBeInstanceOf(ConflictException);
+      expect(calls.some((c) => c.sql.includes('UPDATE visitors'))).toBe(false);
+    }
+  });
+
   it('creates a 6-digit pass and stores only its hash', async () => {
     const { db, calls } = fakeDb([[/INSERT INTO visitor_passes/, { rows: [{ passId: ROW_ID }] }]]);
     const result = await new VisitorsService(db).createPass(ctx('resident'), { validHours: 4 });

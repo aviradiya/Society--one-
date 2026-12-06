@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -67,7 +69,8 @@ class _AuthGateState extends State<AuthGate> {
     setState(() { checking = true; error = null; });
     try {
       final m = await Api.instance.me();
-      await Push.register(m.isGuard);
+      // Never wait for push setup: on a slow network it can take very long and the app would sit on a spinner.
+      unawaited(Push.register(m.isGuard));
       if (mounted) setState(() => membership = m);
     } on ApiException catch (e) {
       // Membership gone or society ID wrong: forget it and ask to join again.

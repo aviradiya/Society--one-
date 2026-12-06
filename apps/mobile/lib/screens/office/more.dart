@@ -354,6 +354,22 @@ class ChargesScreen extends StatefulWidget {
 class _ChargesScreenState extends State<ChargesScreen> {
   final listKey = GlobalKey<LoadingListState>();
 
+  /// New amount for the next bills; bills already created keep their amount.
+  Future<bool> changeAmount(Map h) async {
+    final perSqft = h['calculationMethod'] == 'per_sqft';
+    final value = await askText(context, 'New amount for ${h['name']}',
+        hint: perSqft ? 'Rupees per sq.ft. (now ${rupees(h['defaultAmountPaise'])})' : 'Rupees per flat (now ${rupees(h['defaultAmountPaise'])})',
+        keyboard: const TextInputType.numberWithOptions(decimal: true));
+    if (value == null || !mounted) return false;
+    final paise = toPaise(value);
+    if (paise == null) {
+      showMessage(context, 'Enter a valid amount');
+      return false;
+    }
+    return attempt(context, () => Api.instance.patch('/society/billing/charge-heads/${h['chargeHeadId']}', {'defaultAmountPaise': paise}),
+        success: 'Updated. New bills will use ${rupees(paise)}; bills already made stay the same.');
+  }
+
   Future<void> add() async {
     final name = TextEditingController(text: 'Maintenance');
     final amount = TextEditingController();
@@ -393,14 +409,19 @@ class _ChargesScreenState extends State<ChargesScreen> {
         key: listKey,
         load: () async => ((await Api.instance.get('/society/billing/charge-heads')) as Map)['items'] as List,
         empty: 'No charges yet. Add "Maintenance" first, then create bills.',
-        itemBuilder: (context, h, refresh) => SwitchListTile(
+        itemBuilder: (context, h, refresh) => ListTile(
           title: Text(h['name'] as String? ?? ''),
-          subtitle: Text(h['calculationMethod'] == 'per_sqft' ? '${rupees(h['defaultAmountPaise'])} per sq.ft.' : '${rupees(h['defaultAmountPaise'])} per flat'),
-          value: h['isActive'] == true,
-          onChanged: (on) async {
-            await attempt(context, () => Api.instance.patch('/society/billing/charge-heads/${h['chargeHeadId']}', {'isActive': on}));
-            refresh();
+          subtitle: Text('${h['calculationMethod'] == 'per_sqft' ? '${rupees(h['defaultAmountPaise'])} per sq.ft.' : '${rupees(h['defaultAmountPaise'])} per flat'} · tap to change'),
+          onTap: () async {
+            if (await changeAmount(h)) refresh();
           },
+          trailing: Switch(
+            value: h['isActive'] == true,
+            onChanged: (on) async {
+              await attempt(context, () => Api.instance.patch('/society/billing/charge-heads/${h['chargeHeadId']}', {'isActive': on}));
+              refresh();
+            },
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(heroTag: 'charge-fab', onPressed: add, icon: const Icon(Icons.add), label: const Text('Add charge')),

@@ -52,7 +52,8 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
         load: () async => ((await Api.instance.get('/society/visitors?pageSize=50${widget.mine ? '&mine=true' : ''}')) as Map)['items'] as List,
         empty: 'No visitors yet.',
         itemBuilder: (context, v, refresh) {
-          final pending = v['approvalStatus'] == 'pending';
+          final pending = canDecide(v);
+          final status = v['approvalStatus'] == 'pending' && !pending ? 'expired' : v['approvalStatus'] as String;
           return Card(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             color: pending ? Colors.amber.shade50 : null,
@@ -68,7 +69,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                       IconButton(tooltip: 'Deny', icon: const Icon(Icons.close, color: Colors.red), onPressed: () => decide(v['visitorId'] as String, 'rejected')),
                       IconButton(tooltip: 'Approve', icon: const Icon(Icons.check_circle, color: Colors.green), onPressed: () => decide(v['visitorId'] as String, 'approved')),
                     ])
-                  : StatusChip(v['approvalStatus'] as String),
+                  : StatusChip(status),
             ),
           );
         },

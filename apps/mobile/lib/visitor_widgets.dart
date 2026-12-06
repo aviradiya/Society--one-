@@ -38,6 +38,14 @@ class VisitorPhoto extends StatelessWidget {
   }
 }
 
+/// Still waiting at the gate: not sent back by the guard and less than a day old.
+/// (The server refuses to decide on the others.)
+bool canDecide(Map v) {
+  if (v['approvalStatus'] != 'pending' || v['exitAt'] != null) return false;
+  final entry = DateTime.tryParse('${v['entryAt']}');
+  return entry == null || DateTime.now().difference(entry.toLocal()) < const Duration(hours: 24);
+}
+
 /// The flat owner's approval screen: photo + name, mobile, work. Returns true if decided.
 Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
   Map<String, dynamic> v;
@@ -48,7 +56,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
     return false;
   }
   if (!context.mounted) return false;
-  final pending = v['approvalStatus'] == 'pending';
+  final pending = canDecide(v);
   final decided = await showModalBottomSheet<bool>(
     context: context, isScrollControlled: true, useSafeArea: true,
     builder: (ctx) => Padding(
