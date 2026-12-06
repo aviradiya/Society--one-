@@ -421,9 +421,12 @@ export class BillingService {
     return outcome.result;
   }
 
-  async listPayments(ctx: TenantContext, query: { status?: string; page?: string; pageSize?: string }) {
+  async listPayments(ctx: TenantContext, query: { status?: string; from?: string; to?: string; page?: string; pageSize?: string }) {
     const { page, pageSize, offset } = pagination(query.page, query.pageSize, 50);
     const status = query.status ? oneOf(query.status, ['pending', 'claimed', 'verified', 'failed', 'refunded'] as const, 'status') : null;
+    const from = query.from ? isoDate(query.from, 'from') : null;
+    const to = query.to ? isoDate(query.to, 'to') : null;
+    if (from && to && from > to) throw new BadRequestException('"from" date must be before "to" date');
     const everyone = isManagement(ctx);
     if (!everyone && !ctx.membership.unitId) return { items: [], page, pageSize };
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
@@ -435,9 +438,11 @@ export class BillingService {
          JOIN invoices i ON i.id = p.invoice_id AND i.society_id = p.society_id
          JOIN units u ON u.id = i.unit_id AND u.society_id = i.society_id
          WHERE p.society_id = $1 AND ($2::boolean OR i.unit_id = $3::uuid) AND ($4::text IS NULL OR p.status = $4)
+           AND ($5::date IS NULL OR (COALESCE(p.received_at, p.created_at) AT TIME ZONE 'Asia/Kolkata')::date >= $5::date)
+           AND ($6::date IS NULL OR (COALESCE(p.received_at, p.created_at) AT TIME ZONE 'Asia/Kolkata')::date <= $6::date)
          ORDER BY CASE p.status WHEN 'claimed' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, p.created_at DESC
-         LIMIT $5 OFFSET $6`,
-        [ctx.societyId, everyone, ctx.membership.unitId, status, pageSize, offset],
+         LIMIT $7 OFFSET $8`,
+        [ctx.societyId, everyone, ctx.membership.unitId, status, from, to, pageSize, offset],
       );
       return { items: result.rows.map((r) => ({ ...r, amountPaise: Number(r.amountPaise) })), page, pageSize };
     });

@@ -38,7 +38,7 @@ export class ExpensesService {
       const live = (await this.canCancel(client)) ? 'AND e.cancelled_at IS NULL' : '';
       const result = await client.query(
         `SELECT e.id AS "expenseId", e.category, e.description, e.amount_paise::bigint AS "amountPaise", e.expense_date AS "expenseDate",
-                e.vendor_name AS "vendorName", u.display_name AS "createdByName", e.created_at AS "createdAt"
+                e.vendor_name AS "vendorName", e.payment_method AS "paymentMethod", e.utr_reference AS "utrReference", u.display_name AS "createdByName", e.created_at AS "createdAt"
          FROM expenses e LEFT JOIN users u ON u.id = e.created_by
          WHERE e.society_id = $1 AND e.expense_date BETWEEN $2::date AND $3::date AND ($4::text IS NULL OR e.category = $4) ${live}
          ORDER BY e.expense_date DESC, e.created_at DESC
@@ -57,15 +57,19 @@ export class ExpensesService {
     const expenseDate = isoDate(body.expenseDate, 'expenseDate');
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     if (expenseDate > tomorrow) throw new BadRequestException('Expense date cannot be in the future');
-    const vendorName = optionalText(body.vendorName, 'Vendor', 160);
+    const vendorName = requiredText(body.vendorName, 'Agency / Vendor', 160);
+    const paymentMethod = body.paymentMethod === 'upi' ? 'upi' : body.paymentMethod === 'cash' || body.paymentMethod == null ? 'cash' : null;
+    if (!paymentMethod) throw new BadRequestException('Payment mode must be Cash or UPI');
+    const utrReference = optionalText(body.utrReference, 'UTR reference', 100);
+    if (paymentMethod === 'upi' && !utrReference) throw new BadRequestException('UTR reference is required for UPI expenses');
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const result = await client.query(
-        `INSERT INTO expenses (society_id, category, description, amount_paise, expense_date, vendor_name, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
-         RETURNING id AS "expenseId", category, amount_paise::bigint AS "amountPaise", expense_date AS "expenseDate"`,
-        [ctx.societyId, category, description, amount, expenseDate, vendorName, ctx.membership.userId],
+        `INSERT INTO expenses (society_id, category, description, amount_paise, expense_date, vendor_name, payment_method, utr_reference, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id AS "expenseId", category, amount_paise::bigint AS "amountPaise", expense_date AS "expenseDate", vendor_name AS "vendorName", payment_method AS "paymentMethod", utr_reference AS "utrReference"`,
+        [ctx.societyId, category, description, amount, expenseDate, vendorName, paymentMethod, utrReference, ctx.membership.userId],
       );
-      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'expense.created', 'expense', result.rows[0].expenseId, { category, amount });
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'expense.created', 'expense', result.rows[0].expenseId, { category, amount, vendorName, paymentMethod, utrReference });
       return { ...result.rows[0], amountPaise: amount };
     });
   }
