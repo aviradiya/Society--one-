@@ -64,8 +64,8 @@ export class BillingController {
   }
 
   @Get('payments')
-  payments(@Req() req: TenantRequest, @Query('status') status?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.billing.listPayments(tenantContext(req), { status, page, pageSize });
+  payments(@Req() req: TenantRequest, @Query('status') status?: string, @Query('from') from?: string, @Query('to') to?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.billing.listPayments(tenantContext(req), { status, from, to, page, pageSize });
   }
 
   @Post('payments')
