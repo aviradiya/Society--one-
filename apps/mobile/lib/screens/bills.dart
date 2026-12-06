@@ -19,6 +19,27 @@ class BillsScreen extends StatefulWidget {
 
 class _BillsScreenState extends State<BillsScreen> {
   final listKey = GlobalKey<LoadingListState>();
+  bool _upiConfigured = false;
+  bool _checkingUpi = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUpiSettings();
+  }
+
+  Future<void> _loadUpiSettings() async {
+    try {
+      final settings = await Api.instance.get('/society/billing/upi-settings') as Map;
+      if (!mounted) return;
+      setState(() {
+        _upiConfigured = (settings['upiId'] as String?)?.trim().isNotEmpty == true;
+        _checkingUpi = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() { _upiConfigured = false; _checkingUpi = false; });
+    }
+  }
 
   Future<void> payByUpi(Map<String, dynamic> invoice) async {
     Map link;
@@ -90,10 +111,19 @@ class _BillsScreenState extends State<BillsScreen> {
               ],
               if (open) ...[
                 const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: FilledButton.icon(onPressed: () => payByUpi(inv), icon: const Icon(Icons.currency_rupee), label: Text('Pay ${rupees(payable)} via UPI'))),
-                ]),
-                TextButton(onPressed: () => reportPaid(inv), child: const Text('Already paid? Enter UTR')),
+                if (_checkingUpi)
+                  const LinearProgressIndicator()
+                else if (_upiConfigured) ...[
+                  Row(children: [
+                    Expanded(child: FilledButton.icon(onPressed: () => payByUpi(inv), icon: const Icon(Icons.currency_rupee), label: Text('Pay ${rupees(payable)} via UPI'))),
+                  ]),
+                  TextButton(onPressed: () => reportPaid(inv), child: const Text('Already paid? Enter UTR')),
+                ] else ...[
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text('Online UPI payments are not set up by the society yet. Please contact the office.'),
+                  ),
+                ],
               ],
             ]),
           ),
