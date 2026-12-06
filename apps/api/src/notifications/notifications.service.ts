@@ -22,6 +22,22 @@ export interface PushSender {
   send(tokens: string[], message: PushMessage): Promise<{ invalidTokens: string[] }>;
 }
 
+/** Android channel the app creates with a loud sound, for "someone is at the gate" and the gate's replies. */
+export const VISITOR_CHANNEL = 'visitor_alerts';
+
+/** Android settings for one message: visitor messages ring on the visitor channel, others use the default sound. */
+export function androidConfig(message: PushMessage) {
+  const visitor = message.data?.type === 'visitor';
+  return {
+    priority: 'high' as const,
+    notification: {
+      sound: 'default',
+      defaultSound: true,
+      ...(visitor ? { channelId: VISITOR_CHANNEL, priority: 'max' as const, defaultVibrateTimings: true } : {}),
+    },
+  };
+}
+
 const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
@@ -42,7 +58,7 @@ export class FcmSender implements PushSender {
         tokens: batch,
         notification: { title: message.title, body: message.body },
         data: message.data,
-        android: { priority: 'high' },
+        android: androidConfig(message),
       });
       result.responses.forEach((r, index) => {
         if (!r.success && r.error && INVALID_TOKEN_CODES.has(r.error.code)) invalidTokens.push(batch[index]);

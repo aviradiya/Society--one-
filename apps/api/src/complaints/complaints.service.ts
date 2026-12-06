@@ -15,6 +15,12 @@ export const SAME_FLAT_DAYS = 7;
 export const FLAGS_BEFORE_BLOCK = 2;
 export const BLOCK_DAYS = 90;
 
+/** A short subject from the first line of the message, for lists and notifications. */
+export function titleFrom(message: string) {
+  const firstLine = message.trim().split(/\r?\n/)[0].replace(/\s+/g, ' ').trim();
+  return firstLine.length <= 80 ? firstLine : `${firstLine.slice(0, 77).trimEnd()}…`;
+}
+
 /** "Complaint about a neighbour" reasons and the polite message the flat receives from the office. */
 export const NEIGHBOUR_REASONS: Record<string, { label: string; notice: string }> = {
   noise: { label: 'Noise / jumping', notice: 'There has been a complaint about noise or jumping from your flat. Please take care, especially early morning and late at night.' },
@@ -141,8 +147,9 @@ export class ComplaintsService {
   }
 
   async create(ctx: TenantContext, body: Record<string, unknown>) {
-    const title = requiredText(body.title, 'Title', 180);
-    const description = requiredText(body.description, 'Description', 4000);
+    // People write one WhatsApp-style message; the subject is made from its start when not given.
+    const description = requiredText(body.description, 'What is the problem', 4000);
+    const title = typeof body.title === 'string' && body.title.trim() ? requiredText(body.title, 'Title', 180) : titleFrom(description);
     const category = requiredText(body.category, 'Category', 80);
     const priority = oneOf(body.priority, COMPLAINT_PRIORITIES, 'priority', 'normal');
     // Residents always file against their own flat; management may file for any flat (or none, for common areas).

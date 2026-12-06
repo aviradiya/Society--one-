@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widgets.dart';
-import 'office/office_widgets.dart' show WhatsAppShareButton;
+import 'office/office_widgets.dart' show WhatsAppShareButton, confirm, shareToWhatsApp;
 
 const _categories = ['Maintenance', 'Plumbing', 'Electrical', 'Lift', 'Security', 'Cleaning', 'Parking', 'Other'];
 
@@ -36,7 +36,6 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
   final listKey = GlobalKey<LoadingListState>();
 
   Future<void> create() async {
-    final title = TextEditingController();
     final description = TextEditingController();
     String category = 'Maintenance';
     String priority = 'normal';
@@ -53,11 +52,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottom(ctx) + 20),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('New complaint', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'Subject')),
-          TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Details')),
+          // One box, like a WhatsApp message. The office sees its first line as the subject.
+          TextField(controller: description, minLines: 3, maxLines: 6, autofocus: true, textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'What is the problem?', hintText: 'e.g. Water flow is slow in A wing since morning')),
           DropdownButtonFormField<String>(
             initialValue: category, decoration: const InputDecoration(labelText: 'Category'),
             items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
@@ -95,7 +95,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           FilledButton(
             onPressed: () async {
               final ok = await attempt(ctx, () => Api.instance.post('/society/complaints', {
-                'title': title.text.trim(), 'description': description.text.trim(), 'category': category, 'priority': priority,
+                'description': description.text.trim(), 'category': category, 'priority': priority,
                 'isAnonymous': anonymous,
               }));
               if (ok && ctx.mounted) Navigator.pop(ctx, true);
@@ -145,7 +145,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, showDragHandle: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, sheetBottom(ctx) + 20),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Complaint about a neighbour', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
@@ -215,20 +215,27 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           child: ListTile(
             leading: c['isAnonymous'] == true ? const Icon(Icons.visibility_off_outlined) : null,
             title: Text(c['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text([
-              if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') reviewLabel(c['reviewStatus'] as String?),
-              c['category'],
-              if (c['targetUnitNumber'] != null) 'About flat ${c['targetUnitNumber']}',
-              if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
-              shortDate(c['createdAt'] as String?),
-              '${c['commentCount'] ?? 0} replies',
-            ].join(' · ')),
-            // Keep the right side small: a wide label here squeezes the title to one letter per line.
-            trailing: c['reviewStatus'] == 'pending_review'
-                ? const Icon(Icons.hourglass_top, color: Colors.orange)
-                : c['reviewStatus'] == 'rejected' || c['reviewStatus'] == 'flagged'
-                    ? const Icon(Icons.block, color: Colors.grey)
-                    : StatusChip(c['status'] as String),
+            // Status sits under the text, never beside it: on phones with big fonts a label on the
+            // right squeezed the text into one letter per line.
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text([
+                c['category'],
+                if (c['targetUnitNumber'] != null) 'About flat ${c['targetUnitNumber']}',
+                if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
+                shortDate(c['createdAt'] as String?),
+                '${c['commentCount'] ?? 0} replies',
+              ].join(' · ')),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (c['reviewStatus'] == 'pending_review')
+                  const Icon(Icons.hourglass_top, color: Colors.orange, size: 18)
+                else if (c['reviewStatus'] == 'rejected' || c['reviewStatus'] == 'flagged')
+                  const Icon(Icons.block, color: Colors.grey, size: 18)
+                else
+                  StatusChip(c['status'] as String),
+                if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') Text(reviewLabel(c['reviewStatus'] as String?)),
+              ]),
+            ]),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
               refresh();
@@ -236,7 +243,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ),
         ),
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'complaint-fab', onPressed: chooseType, icon: const Icon(Icons.add), label: const Text('New complaint'))),
+      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(heroTag: 'complaint-fab', onPressed: chooseType, icon: const Icon(Icons.add), label: const Text('New complaint'))),
     ]);
   }
 }
@@ -285,8 +292,28 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
     load();
   }
 
+  /// Only named, common complaints go to the group: never anonymous ones or ones about a flat.
+  bool get shareable => data != null && data!['isAnonymous'] != true && data!['targetUnitNumber'] == null;
+
+  /// What the office posts in the society WhatsApp group for this complaint's status.
+  String groupMessage(String status) {
+    final title = data?['title'] ?? '';
+    return switch (status) {
+      'in_progress' => '🔧 *Work started:* $title\n\nWe will tell you once it is fixed. — Society office',
+      'resolved' || 'closed' => '✅ *Fixed:* $title\n\nThank you for your patience. — Society office',
+      _ => '📝 *Complaint noted:* $title\n\nThe office is looking into it. — Society office',
+    };
+  }
+
   Future<void> setStatus(String status) async {
-    await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'Updated');
+    final ok = await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/status', {'status': status}), success: 'Updated');
+    // Office: offer to tell the group right away when work starts or the problem is fixed.
+    if (ok && mounted && widget.membership.isOffice && shareable && (status == 'in_progress' || status == 'resolved')) {
+      final message = groupMessage(status);
+      if (await confirm(context, 'Tell the society WhatsApp group?', body: message, yes: 'Open WhatsApp') && mounted) {
+        await shareToWhatsApp(context, message);
+      }
+    }
     load();
   }
 
@@ -361,10 +388,10 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                   ])),
                 if (mine && status == 'closed')
                   TextButton(onPressed: () => setStatus('reopened'), child: const Text('Reopen')),
-                if (widget.membership.isOffice && (status == 'resolved' || status == 'closed'))
+                if (widget.membership.isOffice && shareable)
                   Padding(padding: const EdgeInsets.only(top: 8), child: WhatsAppShareButton(
-                    compact: true, label: 'Tell the WhatsApp group it is fixed',
-                    text: () => '✅ *Fixed:* ${d['title']}\n\nThank you for your patience. — Society office',
+                    compact: true, label: 'Tell the WhatsApp group',
+                    text: () => groupMessage(status ?? 'open'),
                   )),
                 if (widget.membership.isOffice && !mine)
                   Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 4, children: [

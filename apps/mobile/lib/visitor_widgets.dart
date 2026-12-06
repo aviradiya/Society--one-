@@ -60,7 +60,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
   final decided = await showModalBottomSheet<bool>(
     context: context, isScrollControlled: true, useSafeArea: true,
     builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottom(ctx) + 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Someone is at the gate', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
@@ -85,7 +85,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
                 final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'rejected'}), success: 'Denied. The guard has been told.');
                 if (ok && ctx.mounted) Navigator.pop(ctx, true);
               },
-              icon: const Icon(Icons.close), label: const Text('Deny'),
+              icon: const Icon(Icons.close), label: const FittedBox(child: Text('Deny')),
             )),
             const SizedBox(width: 12),
             Expanded(child: FilledButton.icon(
@@ -94,7 +94,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
                 final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'approved'}), success: 'Approved. The guard will let them in.');
                 if (ok && ctx.mounted) Navigator.pop(ctx, true);
               },
-              icon: const Icon(Icons.check), label: const Text('Approve'),
+              icon: const Icon(Icons.check), label: const FittedBox(child: Text('Approve')),
             )),
           ])
         else

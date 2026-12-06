@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 
 void showMessage(BuildContext context, String text) {
+  // Inside a bottom sheet the snack bar appears behind the sheet, so a missing field
+  // ("Enter a 10-digit mobile number") looked like the button did nothing. Show a small box instead.
+  if (ModalRoute.of(context) is ModalBottomSheetRoute) {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      content: Text(text),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ));
+    return;
+  }
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
@@ -36,6 +45,16 @@ class StatusChip extends StatelessWidget {
 }
 
 /// A list screen that loads from the API and supports pull-to-refresh.
+/// Space to keep free at the bottom of a sheet: the keyboard plus Android's navigation bar.
+/// Without the navigation bar part, the last button sat under the system buttons and could not be tapped.
+double sheetBottom(BuildContext context) {
+  final media = MediaQuery.of(context);
+  return media.viewInsets.bottom + media.viewPadding.bottom;
+}
+
+/// Bumped when a push notification arrives, so open lists reload by themselves.
+final dataChanged = ValueNotifier<int>(0);
+
 class LoadingList extends StatefulWidget {
   const LoadingList({super.key, required this.load, required this.itemBuilder, required this.empty, this.header});
   final Future<List<dynamic>> Function() load;
@@ -54,7 +73,14 @@ class LoadingListState extends State<LoadingList> {
   @override
   void initState() {
     super.initState();
+    dataChanged.addListener(refresh);
     refresh();
+  }
+
+  @override
+  void dispose() {
+    dataChanged.removeListener(refresh);
+    super.dispose();
   }
 
   Future<void> refresh() async {

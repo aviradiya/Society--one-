@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 
@@ -26,6 +27,16 @@ class Push {
     } catch (_) {
       // Notifications are optional; the app works without them.
     }
+  }
+
+  static const _alert = MethodChannel('society_one/alert');
+
+  /// Plays the phone's notification sound. Used when a visitor message arrives while the app is
+  /// open: Android then shows no notification, so without this it would be silent.
+  static Future<void> ring() async {
+    try {
+      await _alert.invokeMethod('ring');
+    } catch (_) {}
   }
 
   static Future<void> unregister() async {

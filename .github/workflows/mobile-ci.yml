@@ -31,6 +31,11 @@ jobs:
         run: |
           flutter create --platforms=android --org com.societyone --project-name society_one .
           rm -f test/widget_test.dart
+          # Our own MainActivity: visitor notification channel with sound + "ring" while the app is open.
+          ACTIVITY=$(find android/app/src/main -name 'MainActivity.kt' | head -1)
+          test -n "$ACTIVITY"
+          cp android_overrides/MainActivity.kt "$ACTIVITY"
+          head -n 1 "$ACTIVITY"
           GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
           # Firebase Auth needs Android 6+ (API 23).
           sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"

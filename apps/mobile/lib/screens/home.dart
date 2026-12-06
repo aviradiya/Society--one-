@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../push.dart';
 import 'bills.dart';
 import 'complaints.dart';
 import 'gate.dart';
@@ -14,6 +15,7 @@ import 'office/more.dart';
 import 'office/office_bills.dart';
 import 'office/office_home.dart';
 import '../visitor_widgets.dart';
+import '../widgets.dart';
 import '../theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,6 +28,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int index = 0;
+  /// Tab names as last built, so a tapped notification can open the right tab.
+  List<String> labels = const [];
   final subs = <StreamSubscription<RemoteMessage>>[];
 
   @override
@@ -55,6 +59,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final type = m.data['type'];
     final id = m.data['id'];
+    // Whatever it was about (bill, payment, complaint, notice), open lists reload.
+    dataChanged.value++;
+    // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
+    if (foreground && type == 'visitor') Push.ring();
     if (widget.membership.isGuard) {
       gateRefresh.value++;
       if (foreground && m.notification != null) {
@@ -66,7 +74,18 @@ class _HomeScreenState extends State<HomeScreen> {
       // Residents: Visitors is tab 1. Office members keep their tab (tab 1 is Bills for them).
       if (!widget.membership.isOffice) setState(() => index = 1);
       showVisitorApproval(context, id);
-    } else if (foreground && m.notification != null) {
+    } else if (!foreground) {
+      // Opened from the notification: go to the page it is about.
+      final target = switch (type) {
+        'invoice' => 'Bills',
+        'payment' => 'Office',
+        'complaint' => 'Complaints',
+        'notice' => 'Notices',
+        _ => null,
+      };
+      final i = target == null ? -1 : labels.indexOf(target);
+      if (i >= 0) setState(() => index = i);
+    } else if (m.notification != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.notification!.title ?? '')));
     }
   }
@@ -94,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
             ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ];
+    labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
     return Scaffold(
       appBar: AppBar(

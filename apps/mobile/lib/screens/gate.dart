@@ -60,6 +60,7 @@ class _GateScreenState extends State<GateScreen> {
     String type = 'guest';
     Uint8List? photo;
     bool sending = false;
+    bool photoSaved = true;
 
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, useSafeArea: true,
@@ -79,10 +80,14 @@ class _GateScreenState extends State<GateScreen> {
           if (unitId == null) return showMessage(ctx, 'Choose the flat / house number');
           if (photo == null) return showMessage(ctx, 'Take a photo');
           setSheet(() => sending = true);
-          final ok = await attempt(ctx, () => Api.instance.postWithPhoto('/society/visitors', {
-            'visitorName': name.text.trim(), 'phone': number, 'purpose': purpose.text.trim(),
-            'unitId': unitId!, 'visitorType': type,
-          }, photo!));
+          final ok = await attempt(ctx, () async {
+            final saved = await Api.instance.postWithPhoto('/society/visitors', {
+              'visitorName': name.text.trim(), 'phone': number, 'purpose': purpose.text.trim(),
+              'unitId': unitId!, 'visitorType': type,
+            }, photo!);
+            // The server skips the photo when photo storage is not set up; say so instead of hiding it.
+            photoSaved = !(saved is Map && saved['photoSaved'] == false);
+          });
           if (ok && ctx.mounted) {
             Navigator.pop(ctx, true);
           } else {
@@ -91,7 +96,7 @@ class _GateScreenState extends State<GateScreen> {
         }
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, sheetBottom(ctx) + 20),
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('New gate entry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
@@ -129,7 +134,9 @@ class _GateScreenState extends State<GateScreen> {
       }),
     );
     if (saved == true && mounted) {
-      showMessage(context, 'Sent to the flat owner. Let them in only after approval.');
+      showMessage(context, photoSaved
+          ? 'Sent to the flat owner. Let them in only after approval.'
+          : 'Sent to the flat owner, but WITHOUT the photo (photo storage is not set up yet). Let them in only after approval.');
       _refresh();
     }
   }
@@ -194,7 +201,7 @@ class _GateScreenState extends State<GateScreen> {
           );
         },
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(onPressed: newVisitor, icon: const Icon(Icons.person_add), label: const Text('New entry'))),
+      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(onPressed: newVisitor, icon: const Icon(Icons.person_add), label: const Text('New entry'))),
     ]);
   }
 }
