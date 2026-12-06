@@ -57,3 +57,12 @@ describe('DevicesService', () => {
     expect(insert.params).toEqual([USER_ID, 'android', 'x'.repeat(40)]);
   });
 });
+
+describe('androidConfig', () => {
+  const { androidConfig } = jest.requireActual('./notifications.service');
+  it('rings on the visitor channel for visitor messages', () => {
+    expect(androidConfig({ title: 't', body: 'b', data: { type: 'visitor', id: 'x' } }).notification)
+      .toMatchObject({ channelId: 'visitor_alerts', sound: 'default' });
+    expect(androidConfig({ title: 't', body: 'b', data: { type: 'invoice' } }).notification.channelId).toBeUndefined();
+  });
+});
