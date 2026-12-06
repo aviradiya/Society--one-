@@ -9,6 +9,7 @@ import 'bills.dart';
 import 'complaints.dart';
 import 'gate.dart';
 import 'notices.dart';
+import 'community.dart';
 import 'visitors.dart';
 import 'office/members.dart';
 import 'office/more.dart';
@@ -112,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ('Visitors', Icons.people_outline, const VisitorsScreen()),
             ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
             ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+            ('More', Icons.menu, ResidentMoreScreen(membership: m)),
           ];
     labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
