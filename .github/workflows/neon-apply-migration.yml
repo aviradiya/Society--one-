@@ -10,6 +10,7 @@ on:
         required: true
         type: choice
         options:
+          - 011_polls.sql
           - 010_maintenance_reminders.sql
           - 009_vehicles_amenities.sql
           - 008_rebill_and_expense_cancel.sql

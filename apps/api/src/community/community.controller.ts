@@ -5,6 +5,7 @@ import { TenantRequest, tenantContext } from '../common/tenant-request';
 import { VehiclesService } from './vehicles.service';
 import { AmenitiesService } from './amenities.service';
 import { RemindersService } from './reminders.service';
+import { PollsService } from './polls.service';
 
 @Controller('society')
 @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
@@ -13,6 +14,7 @@ export class CommunityController {
     private readonly vehicles: VehiclesService,
     private readonly amenities: AmenitiesService,
     private readonly reminders: RemindersService,
+    private readonly polls: PollsService,
   ) {}
 
   // ── Vehicles / parking ──
@@ -81,5 +83,26 @@ export class CommunityController {
   @Patch('reminders/:reminderId')
   updateReminder(@Req() req: TenantRequest, @Param('reminderId') reminderId: string, @Body() body: Record<string, unknown>) {
     return this.reminders.update(tenantContext(req), reminderId, body ?? {});
+  }
+
+  // ── Polls / voting ──
+  @Get('polls')
+  listPolls(@Req() req: TenantRequest) {
+    return this.polls.list(tenantContext(req));
+  }
+
+  @Post('polls')
+  createPoll(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
+    return this.polls.create(tenantContext(req), body ?? {});
+  }
+
+  @Post('polls/:pollId/vote')
+  vote(@Req() req: TenantRequest, @Param('pollId') pollId: string, @Body() body: Record<string, unknown>) {
+    return this.polls.vote(tenantContext(req), pollId, body ?? {});
+  }
+
+  @Patch('polls/:pollId')
+  setPollClosed(@Req() req: TenantRequest, @Param('pollId') pollId: string, @Body() body: Record<string, unknown>) {
+    return this.polls.setClosed(tenantContext(req), pollId, body ?? {});
   }
 }

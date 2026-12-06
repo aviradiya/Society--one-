@@ -298,6 +298,7 @@ class ResidentMoreScreen extends StatelessWidget {
     return ListView(padding: const EdgeInsets.only(top: 8, bottom: 88), children: [
       tile(Icons.directions_car_outlined, 'Vehicles & parking', 'Add your car or bike and parking slot', VehiclesScreen(membership: membership)),
       tile(Icons.meeting_room_outlined, 'Book an amenity', 'Clubhouse, hall and more', AmenitiesScreen(membership: membership)),
+      tile(Icons.how_to_vote_outlined, 'Polls', 'Vote on society decisions', PollsScreen(membership: membership)),
     ]);
   }
 }
@@ -391,7 +392,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
     listKey.currentState?.refresh();
   }
 
-  Future<void> deactivate(Map<String, dynamic> r) async {
+  Future<void> stopReminding(Map<String, dynamic> r) async {
     if (!await confirm(context, 'Stop reminding for "${r['title']}"?', yes: 'Stop')) return;
     if (!mounted) return;
     await attempt(context, () => Api.instance.patch('/society/reminders/${r['reminderId']}', {'isActive': false}), success: 'Stopped.');
@@ -422,7 +423,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   const SizedBox(width: 8),
                   Expanded(child: Text(r['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                   PopupMenuButton<String>(
-                    onSelected: (v) { if (v == 'edit') addOrEdit(Map<String, dynamic>.from(r)); if (v == 'stop') deactivate(Map<String, dynamic>.from(r)); },
+                    onSelected: (v) { if (v == 'edit') addOrEdit(Map<String, dynamic>.from(r)); if (v == 'stop') stopReminding(Map<String, dynamic>.from(r)); },
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'edit', child: Text('Edit')),
                       PopupMenuItem(value: 'stop', child: Text('Stop reminding', style: TextStyle(color: Colors.red))),
@@ -445,6 +446,129 @@ class _RemindersScreenState extends State<RemindersScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(onPressed: () => addOrEdit(), icon: const Icon(Icons.add), label: const Text('Add reminder')),
+    );
+  }
+}
+
+/// Polls / voting. Office creates polls; residents cast one vote per flat; everyone sees results.
+class PollsScreen extends StatefulWidget {
+  const PollsScreen({super.key, required this.membership});
+  final Membership membership;
+  @override
+  State<PollsScreen> createState() => _PollsScreenState();
+}
+
+class _PollsScreenState extends State<PollsScreen> {
+  final listKey = GlobalKey<LoadingListState>();
+  bool get isOffice => widget.membership.isOffice;
+  bool get canVote => widget.membership.unitNumber != null;
+
+  Future<void> createPoll() async {
+    final question = TextEditingController();
+    final options = [TextEditingController(), TextEditingController()];
+    final go = await showFormSheet<bool>(context, title: 'New poll', builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(controller: question, decoration: box('Question', hint: 'e.g. Repaint the building this year?')),
+        fieldGap,
+        const Text('Options'),
+        for (var i = 0; i < options.length; i++)
+          Padding(padding: const EdgeInsets.only(top: 6), child: TextField(controller: options[i], decoration: box('Option ${i + 1}'))),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: options.length >= 10 ? null : () => setSheet(() => options.add(TextEditingController())),
+            icon: const Icon(Icons.add), label: const Text('Add option'),
+          ),
+        ),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create poll')),
+      ],
+    ));
+    if (go != true || !mounted) return;
+    final labels = [for (final o in options) o.text.trim()]..removeWhere((o) => o.isEmpty);
+    if (question.text.trim().isEmpty) { showMessage(context, 'Enter the question'); return; }
+    if (labels.length < 2) { showMessage(context, 'Add at least two options'); return; }
+    await attempt(context, () => Api.instance.post('/society/polls', {'question': question.text.trim(), 'options': labels}), success: 'Poll created.');
+    listKey.currentState?.refresh();
+  }
+
+  Future<void> vote(String pollId, String optionId) async {
+    await attempt(context, () => Api.instance.post('/society/polls/$pollId/vote', {'optionId': optionId}), success: 'Vote recorded.');
+    listKey.currentState?.refresh();
+  }
+
+  Future<void> setClosed(String pollId, bool closed) async {
+    await attempt(context, () => Api.instance.patch('/society/polls/$pollId', {'isClosed': closed}), success: closed ? 'Poll closed.' : 'Poll reopened.');
+    listKey.currentState?.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Polls')),
+      body: LoadingList(
+        key: listKey,
+        load: () async => ((await Api.instance.get('/society/polls')) as Map)['items'] as List,
+        empty: isOffice ? 'No polls yet. Tap + to ask the residents something.' : 'No polls right now.',
+        itemBuilder: (context, p, refresh) {
+          final closed = p['isClosed'] == true;
+          final voted = p['voted'] == true;
+          final total = (p['totalVotes'] as num?)?.toInt() ?? 0;
+          // Show results once this flat has voted, or the poll is closed, or you're the office.
+          final showResults = voted || closed || isOffice;
+          final options = (p['options'] as List?) ?? const [];
+          return Card(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(p['question'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                  if (closed) const Chip(label: Text('Closed'), visualDensity: VisualDensity.compact),
+                ]),
+                const SizedBox(height: 8),
+                for (final raw in options) ...[
+                  Builder(builder: (context) {
+                    final o = raw as Map;
+                    final votes = (o['votes'] as num?)?.toInt() ?? 0;
+                    final pct = total == 0 ? 0.0 : votes / total;
+                    final mine = o['mine'] == true;
+                    if (showResults) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Expanded(child: Text('${o['label']}${mine ? '  ✓' : ''}', style: TextStyle(fontWeight: mine ? FontWeight.bold : FontWeight.normal))),
+                            Text('$votes · ${(pct * 100).round()}%', style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+                          ]),
+                          const SizedBox(height: 4),
+                          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: pct, minHeight: 8, backgroundColor: Colors.grey.shade200)),
+                        ]),
+                      );
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OutlinedButton(
+                        onPressed: (closed || !canVote) ? null : () => vote(p['pollId'] as String, o['optionId'] as String),
+                        child: Align(alignment: Alignment.centerLeft, child: Text(o['label'] as String)),
+                      ),
+                    );
+                  }),
+                ],
+                Row(children: [
+                  Text('$total vote${total == 1 ? '' : 's'}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                  const Spacer(),
+                  if (!canVote && !isOffice && !closed) Text('Link your flat to vote', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                  if (isOffice) TextButton(onPressed: () => setClosed(p['pollId'] as String, !closed), child: Text(closed ? 'Reopen' : 'Close')),
+                ]),
+              ]),
+            ),
+          );
+        },
+      ),
+      floatingActionButton: isOffice
+          ? FloatingActionButton.extended(onPressed: createPoll, icon: const Icon(Icons.add), label: const Text('New poll'))
+          : null,
     );
   }
 }

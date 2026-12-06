@@ -91,3 +91,29 @@ describe('RemindersService', () => {
     expect(calls.find((c) => c.sql.includes('SET last_done'))!.sql).toContain('current_date + interval_days');
   });
 });
+
+describe('PollsService', () => {
+  const { PollsService } = jest.requireActual('./polls.service');
+  const POLL = '823e4567-e89b-42d3-a456-426614174000';
+  const OPT = '923e4567-e89b-42d3-a456-426614174000';
+
+  it('needs at least two options', async () => {
+    const { db } = fakeDb();
+    await expect(new PollsService(db).create(ctx('society_admin', null), { question: 'Repaint?', options: ['Yes'] }))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('stops a flat voting twice', async () => {
+    const { db } = fakeDb([
+      [/FROM polls WHERE/, { rows: [{ isClosed: false }] }],
+      [/FROM poll_options WHERE/, { rows: [{ '?column?': 1 }] }],
+      [/INSERT INTO poll_votes/, () => { throw { code: '23505' }; }],
+    ]);
+    await expect(new PollsService(db).vote(ctx('resident'), POLL, { optionId: OPT })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('refuses a vote on a closed poll', async () => {
+    const { db } = fakeDb([[/FROM polls WHERE/, { rows: [{ isClosed: true }] }]]);
+    await expect(new PollsService(db).vote(ctx('resident'), POLL, { optionId: OPT })).rejects.toBeInstanceOf(ConflictException);
+  });
+});

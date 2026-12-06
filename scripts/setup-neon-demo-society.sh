@@ -16,11 +16,11 @@ bash "$PREFLIGHT"
 }
 
 mapfile -t migrations < <(find "$MIGRATIONS" -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' -print | sort)
-[[ "${#migrations[@]}" -eq 10 ]] || {
-  echo "STOP: Expected exactly the reviewed migrations 001-010; found ${#migrations[@]}." >&2
+[[ "${#migrations[@]}" -eq 11 ]] || {
+  echo "STOP: Expected exactly the reviewed migrations 001-011; found ${#migrations[@]}." >&2
   exit 1
 }
-for expected in 001_initial_schema.sql 002_tenant_rls.sql 003_society_invitations.sql 004_society_upi.sql 005_anonymous_complaints.sql 006_anonymous_complaint_settings.sql 007_member_type_default.sql 008_rebill_and_expense_cancel.sql 009_vehicles_amenities.sql 010_maintenance_reminders.sql; do
+for expected in 001_initial_schema.sql 002_tenant_rls.sql 003_society_invitations.sql 004_society_upi.sql 005_anonymous_complaints.sql 006_anonymous_complaint_settings.sql 007_member_type_default.sql 008_rebill_and_expense_cancel.sql 009_vehicles_amenities.sql 010_maintenance_reminders.sql 011_polls.sql; do
   found=0
   for file in "${migrations[@]}"; do [[ "${file##*/}" == "$expected" ]] && found=1; done
   [[ "$found" -eq 1 ]] || { echo "STOP: Missing reviewed migration $expected." >&2; exit 1; }
