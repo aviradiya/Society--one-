@@ -214,7 +214,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: ListTile(
             leading: c['isAnonymous'] == true ? const Icon(Icons.visibility_off_outlined) : null,
-            title: Text(c['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
+            // Bold title, then a lighter meta line, so the two don't read as one sentence.
+            title: Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(c['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
             // Status sits under the text, never beside it: on phones with big fonts a label on the
             // right squeezed the text into one letter per line.
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -224,7 +229,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
                 shortDate(c['createdAt'] as String?),
                 '${c['commentCount'] ?? 0} replies',
-              ].join(' · ')),
+              ].join(' · '), style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (c['reviewStatus'] == 'pending_review')
