@@ -36,6 +36,13 @@ class StatusChip extends StatelessWidget {
 }
 
 /// A list screen that loads from the API and supports pull-to-refresh.
+/// Space to keep free at the bottom of a sheet: the keyboard plus Android's navigation bar.
+/// Without the navigation bar part, the last button sat under the system buttons and could not be tapped.
+double sheetBottom(BuildContext context) {
+  final media = MediaQuery.of(context);
+  return media.viewInsets.bottom + media.viewPadding.bottom;
+}
+
 /// Bumped when a push notification arrives, so open lists reload by themselves.
 final dataChanged = ValueNotifier<int>(0);
 

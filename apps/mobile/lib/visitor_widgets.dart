@@ -60,7 +60,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
   final decided = await showModalBottomSheet<bool>(
     context: context, isScrollControlled: true, useSafeArea: true,
     builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottom(ctx) + 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Someone is at the gate', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),

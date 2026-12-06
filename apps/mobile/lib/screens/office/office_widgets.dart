@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../widgets.dart' show sheetBottom;
+
 /// Shared helpers for the Society Office (admin / committee) screens.
 
 String two(int n) => n.toString().padLeft(2, '0');
@@ -162,7 +164,7 @@ Future<T?> showFormSheet<T>(BuildContext context, {required String title, requir
     showDragHandle: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, sheetBottom(ctx) + 16),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(title, style: Theme.of(ctx).textTheme.titleLarge),

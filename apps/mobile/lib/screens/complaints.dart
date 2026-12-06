@@ -53,7 +53,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottom(ctx) + 20),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('New complaint', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'Subject')),
@@ -145,7 +145,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, showDragHandle: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, sheetBottom(ctx) + 20),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Complaint about a neighbour', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
