@@ -102,6 +102,12 @@ export class ExpensesController {
     return this.expenses.create(tenantContext(req), body ?? {});
   }
 
+  /** A wrong entry is cancelled, not deleted: it stays for the audit trail but leaves lists and reports. */
+  @Patch('expenses/:expenseId/cancel')
+  cancel(@Req() req: TenantRequest, @Param('expenseId') expenseId: string, @Body() body: Record<string, unknown>) {
+    return this.expenses.cancel(tenantContext(req), expenseId, body ?? {});
+  }
+
   @Get('reports/summary')
   summary(@Req() req: TenantRequest, @Query('from') from?: string, @Query('to') to?: string) {
     return this.expenses.summary(tenantContext(req), { from, to });

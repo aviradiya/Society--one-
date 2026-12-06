@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
 import {
-  MANAGEMENT_ROLES, TenantContext, isoDate, optionalIsoDate, optionalText, pagination, positivePaise, requireRole, requiredText,
+  MANAGEMENT_ROLES, TenantContext, assertUuid, isoDate, optionalIsoDate, optionalText, pagination, positivePaise, requireRole, requiredText,
 } from '../common/tenant-request';
 
 /** Defaults to the current Indian financial year (1 April – 31 March). */
@@ -15,6 +16,17 @@ export function defaultRange(today = new Date()) {
 export class ExpensesService {
   constructor(private readonly tenantDb: TenantDatabaseService) {}
 
+  /** Cancelling needs database update 008. Until it is applied, everything else keeps working. */
+  private cancelColumn?: { present: boolean; checkedAt: number };
+  private async canCancel(client: PoolClient): Promise<boolean> {
+    if (this.cancelColumn && (this.cancelColumn.present || Date.now() - this.cancelColumn.checkedAt < 60_000)) return this.cancelColumn.present;
+    const found = await client.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_name = 'expenses' AND column_name = 'cancelled_at'`,
+    );
+    this.cancelColumn = { present: (found.rowCount ?? 0) > 0, checkedAt: Date.now() };
+    return this.cancelColumn.present;
+  }
+
   async list(ctx: TenantContext, query: { from?: string; to?: string; category?: string; page?: string; pageSize?: string }) {
     requireRole(ctx, MANAGEMENT_ROLES, 'Only the society office can view expenses');
     const { page, pageSize, offset } = pagination(query.page, query.pageSize, 50);
@@ -23,11 +35,12 @@ export class ExpensesService {
     const to = optionalIsoDate(query.to, 'to') ?? range.to;
     const category = optionalText(query.category, 'category', 100);
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const live = (await this.canCancel(client)) ? 'AND e.cancelled_at IS NULL' : '';
       const result = await client.query(
         `SELECT e.id AS "expenseId", e.category, e.description, e.amount_paise::bigint AS "amountPaise", e.expense_date AS "expenseDate",
                 e.vendor_name AS "vendorName", u.display_name AS "createdByName", e.created_at AS "createdAt"
          FROM expenses e LEFT JOIN users u ON u.id = e.created_by
-         WHERE e.society_id = $1 AND e.expense_date BETWEEN $2::date AND $3::date AND ($4::text IS NULL OR e.category = $4)
+         WHERE e.society_id = $1 AND e.expense_date BETWEEN $2::date AND $3::date AND ($4::text IS NULL OR e.category = $4) ${live}
          ORDER BY e.expense_date DESC, e.created_at DESC
          LIMIT $5 OFFSET $6`,
         [ctx.societyId, from, to, category, pageSize, offset],
@@ -57,6 +70,29 @@ export class ExpensesService {
     });
   }
 
+  async cancel(ctx: TenantContext, expenseId: string, body: Record<string, unknown>) {
+    requireRole(ctx, ['society_admin'], 'Only a Society Admin can cancel an expense');
+    assertUuid(expenseId, 'expenseId');
+    const reason = requiredText(body.reason, 'Reason', 300);
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      if (!(await this.canCancel(client))) {
+        throw new ConflictException('Cancelling expenses needs a database update (migration 008). Please ask the app admin to run it.');
+      }
+      const result = await client.query(
+        `UPDATE expenses SET cancelled_at = now(), cancelled_by = $3, cancel_reason = $4
+         WHERE society_id = $1 AND id = $2 AND cancelled_at IS NULL
+         RETURNING id AS "expenseId", amount_paise::bigint AS "amountPaise", category`,
+        [ctx.societyId, expenseId, ctx.membership.userId, reason],
+      );
+      if (!result.rowCount) throw new NotFoundException('Expense not found or already cancelled');
+      const row = result.rows[0];
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'expense.cancelled', 'expense', expenseId, {
+        reason, amount: Number(row.amountPaise), category: row.category,
+      });
+      return { expenseId: row.expenseId as string, cancelled: true };
+    });
+  }
+
   /** Income vs expense summary for the society office. */
   async summary(ctx: TenantContext, query: { from?: string; to?: string }) {
     requireRole(ctx, MANAGEMENT_ROLES, 'Only the society office can view reports');
@@ -65,6 +101,7 @@ export class ExpensesService {
     const to = optionalIsoDate(query.to, 'to') ?? range.to;
     if (from > to) throw new BadRequestException('"from" date must be before "to" date');
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const liveExpense = (await this.canCancel(client)) ? 'AND cancelled_at IS NULL' : '';
       const billed = await client.query(
         `SELECT COALESCE(sum(total_paise),0)::bigint AS total, count(*)::int AS count FROM invoices
          WHERE society_id = $1 AND status <> 'void' AND billing_period BETWEEN date_trunc('month', $2::date)::date AND $3::date`,
@@ -83,7 +120,7 @@ export class ExpensesService {
       );
       const expenses = await client.query(
         `SELECT category, COALESCE(sum(amount_paise),0)::bigint AS total FROM expenses
-         WHERE society_id = $1 AND expense_date BETWEEN $2::date AND $3::date
+         WHERE society_id = $1 AND expense_date BETWEEN $2::date AND $3::date ${liveExpense}
          GROUP BY category ORDER BY total DESC`,
         [ctx.societyId, from, to],
       );

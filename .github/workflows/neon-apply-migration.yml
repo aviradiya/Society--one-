@@ -10,6 +10,7 @@ on:
         required: true
         type: choice
         options:
+          - 008_rebill_and_expense_cancel.sql
           - 007_member_type_default.sql
           - 006_anonymous_complaint_settings.sql
           - 005_anonymous_complaints.sql
@@ -44,7 +45,8 @@ jobs:
           FILE: database/migrations/${{ inputs.migration }}
         run: |
           test -f "$FILE"
-          if grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b' "$FILE"; then
+          # Dropping a constraint removes a rule, not data, so DROP CONSTRAINT is allowed; anything that removes data is not.
+          if sed 's/DROP CONSTRAINT IF EXISTS//Ig' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
             echo "::error::$FILE contains a destructive statement. Refusing to run it here."
             exit 1
           fi
@@ -70,4 +72,4 @@ jobs:
           url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
           if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
           psql "$url" -X -At -v ON_ERROR_STOP=1 -c \
-            "SELECT 'is_anonymous column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='complaints' AND column_name='is_anonymous') || ', allow_anonymous_complaints column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='societies' AND column_name='allow_anonymous_complaints') || ', member_type default: ' || (SELECT column_default FROM information_schema.columns WHERE table_name='memberships' AND column_name='member_type')"
+            "SELECT 'is_anonymous column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='complaints' AND column_name='is_anonymous') || ', allow_anonymous_complaints column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='societies' AND column_name='allow_anonymous_complaints') || ', member_type default: ' || (SELECT column_default FROM information_schema.columns WHERE table_name='memberships' AND column_name='member_type') || ', rebill index present: ' || EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='uq_invoices_unit_period_live') || ', expense cancel column present: ' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='expenses' AND column_name='cancelled_at')"

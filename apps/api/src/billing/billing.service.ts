@@ -205,14 +205,24 @@ export class BillingService {
         if (missingArea) { summary.skippedMissingArea.push(unit.unitNumber); continue; }
         const total = items.reduce((sum, item) => sum + item.amountPaise, 0);
         if (total <= 0) { summary.skippedZero.push(unit.unitNumber); continue; }
-        const invoiceNumber = `${compact}-${unit.unitNumber}`.slice(0, 60);
+        // A month whose bill was cancelled can be billed again; the new bill gets its own number (…-R2).
+        const earlier = await client.query(
+          `SELECT count(*)::int AS total, count(*) FILTER (WHERE status <> 'void')::int AS live
+           FROM invoices WHERE society_id = $1 AND unit_id = $2 AND billing_period = $3`,
+          [ctx.societyId, unit.id, periodDate],
+        );
+        const prev = (earlier.rows[0] ?? { total: 0, live: 0 }) as { total: number; live: number };
+        if (prev.live > 0) { summary.alreadyBilled += 1; continue; }
+        const base = `${compact}-${unit.unitNumber}`;
+        const invoiceNumber = (prev.total > 0 ? `${base}-R${prev.total + 1}` : base).slice(0, 60);
         const inserted = await client.query(
           `INSERT INTO invoices (society_id, unit_id, invoice_number, billing_period, due_date, subtotal_paise, total_paise, status)
            VALUES ($1,$2,$3,$4,$5,$6,$6,'issued')
-           ON CONFLICT (society_id, unit_id, billing_period) DO NOTHING
+           ON CONFLICT (society_id, unit_id, billing_period) WHERE status <> 'void' DO NOTHING
            RETURNING id`,
           [ctx.societyId, unit.id, invoiceNumber, periodDate, dueDate, total],
         );
+        // Until the database update (migration 008) is applied, a cancelled bill still blocks the month.
         if (!inserted.rowCount) { summary.alreadyBilled += 1; continue; }
         const invoiceId = inserted.rows[0].id as string;
         for (const item of items) {

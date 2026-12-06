@@ -57,6 +57,15 @@ export class SocietyUnitsController {
     return this.units.setStatus(req.societyId!, unitId, body.status);
   }
 
+  /** { status: 'inactive' } removes someone who left; 'active' brings them back. */
+  @Patch('members/:membershipId/status')
+  async setMemberStatus(@Req() req: SocietyUnitRequest, @Param('membershipId') membershipId: string, @Body() body: { status?: string }) {
+    this.assertAdmin(req);
+    if (!/^[0-9a-f-]{36}$/i.test(membershipId)) throw new BadRequestException('Invalid member');
+    if (body.status !== 'active' && body.status !== 'inactive') throw new BadRequestException('Status must be active or inactive');
+    return this.units.setMemberStatus(req.societyId!, req.membership!.userId, membershipId, body.status);
+  }
+
   @Patch('members/:membershipId/flat')
   async assignMember(@Req() req: SocietyUnitRequest, @Param('membershipId') membershipId: string, @Body() body: { unitId?: string | null }) {
     this.assertAdmin(req);
