@@ -49,6 +49,7 @@ class OfficeMoreScreen extends StatelessWidget {
       tile(Icons.shield_outlined, 'Gate entry', 'Record a visitor yourself', const GateScreen()),
       tile(Icons.directions_car_outlined, 'Vehicles & parking', 'All flats\' vehicles and parking slots', VehiclesScreen(membership: membership)),
       tile(Icons.meeting_room_outlined, 'Amenities', 'Facilities and bookings', AmenitiesScreen(membership: membership)),
+      tile(Icons.event_repeat_outlined, 'Maintenance reminders', 'Water tank, lift, fire safety…', RemindersScreen(membership: membership)),
       if (isAdmin) ...[
         const SectionTitle('Settings'),
         tile(Icons.request_quote_outlined, 'Monthly charges', 'Maintenance and other charges', const ChargesScreen()),

@@ -5,10 +5,11 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { CommunityController } from './community.controller';
 import { VehiclesService } from './vehicles.service';
 import { AmenitiesService } from './amenities.service';
+import { RemindersService } from './reminders.service';
 
 @Module({
   imports: [AuthModule, DatabaseModule, NotificationsModule],
   controllers: [CommunityController],
-  providers: [VehiclesService, AmenitiesService],
+  providers: [VehiclesService, AmenitiesService, RemindersService],
 })
 export class CommunityModule {}

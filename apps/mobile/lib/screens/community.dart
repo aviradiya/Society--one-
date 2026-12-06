@@ -301,3 +301,150 @@ class ResidentMoreScreen extends StatelessWidget {
     ]);
   }
 }
+
+/// Common society maintenance jobs, with a sensible repeat in days.
+const _reminderTemplates = <String, int>{
+  'Water tank cleaning': 180,
+  'Drainage cleaning': 90,
+  'Generator service': 90,
+  'Lift service (AMC)': 30,
+  'Fire safety renewal': 365,
+  'Fire extinguisher refill': 365,
+  'Pest control': 90,
+  'Motor / pump service': 180,
+};
+const _intervalChoices = <String, int>{'Weekly': 7, 'Monthly': 30, 'Quarterly': 90, 'Half-yearly': 180, 'Yearly': 365};
+
+String _everyLabel(int days) {
+  for (final e in _intervalChoices.entries) {
+    if (e.value == days) return e.key.toLowerCase();
+  }
+  return 'every $days days';
+}
+
+/// Office: recurring maintenance reminders (water tank, lift, fire safety…).
+class RemindersScreen extends StatefulWidget {
+  const RemindersScreen({super.key, required this.membership});
+  final Membership membership;
+  @override
+  State<RemindersScreen> createState() => _RemindersScreenState();
+}
+
+class _RemindersScreenState extends State<RemindersScreen> {
+  final listKey = GlobalKey<LoadingListState>();
+
+  Future<void> addOrEdit([Map<String, dynamic>? existing]) async {
+    final title = TextEditingController(text: existing?['title'] as String? ?? '');
+    final notes = TextEditingController(text: existing?['notes'] as String? ?? '');
+    int every = (existing?['intervalDays'] as int?) ?? 90;
+    DateTime due = existing != null ? (DateTime.tryParse('${existing['nextDue']}') ?? DateTime.now()) : DateTime.now().add(const Duration(days: 7));
+    final go = await showFormSheet<bool>(context, title: existing == null ? 'New reminder' : 'Edit reminder', builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (existing == null) ...[
+          const Text('Common jobs (tap to fill):', style: TextStyle(color: Colors.black54)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final e in _reminderTemplates.entries)
+              ActionChip(label: Text(e.key), onPressed: () => setSheet(() { title.text = e.key; every = e.value; })),
+          ]),
+          fieldGap,
+        ],
+        TextField(controller: title, decoration: box('What needs doing?', hint: 'e.g. Water tank cleaning')),
+        fieldGap,
+        const Text('Repeat every'),
+        Wrap(spacing: 8, children: [
+          for (final e in _intervalChoices.entries)
+            ChoiceChip(label: Text(e.value == every ? e.key : e.key), selected: every == e.value, onSelected: (_) => setSheet(() => every = e.value)),
+        ]),
+        fieldGap,
+        OutlinedButton.icon(
+          icon: const Icon(Icons.event),
+          label: Text('${existing == null ? 'First due' : 'Next due'}: ${isoDay(due)}'),
+          onPressed: () async {
+            final picked = await showDatePicker(context: ctx, initialDate: due, firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now().add(const Duration(days: 1825)));
+            if (picked != null) setSheet(() => due = picked);
+          },
+        ),
+        fieldGap,
+        TextField(controller: notes, decoration: box('Notes (optional)', hint: 'e.g. Call AMC vendor')),
+        fieldGap,
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+      ],
+    ));
+    if (go != true || !mounted) return;
+    if (title.text.trim().isEmpty) { showMessage(context, 'Enter what needs doing'); return; }
+    final body = {
+      'title': title.text.trim(), 'intervalDays': every, 'nextDue': isoDay(due),
+      'notes': notes.text.trim().isEmpty ? null : notes.text.trim(),
+    };
+    await attempt(context, () => existing == null
+        ? Api.instance.post('/society/reminders', body)
+        : Api.instance.patch('/society/reminders/${existing['reminderId']}', body), success: 'Saved.');
+    listKey.currentState?.refresh();
+  }
+
+  Future<void> markDone(Map<String, dynamic> r) async {
+    if (!await confirm(context, 'Mark "${r['title']}" done today?', body: 'The next reminder will be set ${_everyLabel(r['intervalDays'] as int)} from today.', yes: 'Done')) return;
+    if (!mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/reminders/${r['reminderId']}/done'), success: 'Done. Next reminder set.');
+    listKey.currentState?.refresh();
+  }
+
+  Future<void> deactivate(Map<String, dynamic> r) async {
+    if (!await confirm(context, 'Stop reminding for "${r['title']}"?', yes: 'Stop')) return;
+    if (!mounted) return;
+    await attempt(context, () => Api.instance.patch('/society/reminders/${r['reminderId']}', {'isActive': false}), success: 'Stopped.');
+    listKey.currentState?.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Maintenance reminders')),
+      body: LoadingList(
+        key: listKey,
+        load: () async => ((await Api.instance.get('/society/reminders')) as Map)['items'] as List,
+        empty: 'No reminders yet. Tap + to add water-tank cleaning, lift service and more.',
+        itemBuilder: (context, r, refresh) {
+          final days = (r['daysLeft'] as num?)?.toInt() ?? 0;
+          final overdue = days < 0;
+          final soon = days >= 0 && days <= 7;
+          final color = overdue ? Colors.red : soon ? Colors.orange.shade800 : Colors.green.shade700;
+          final when = overdue ? '${-days} day${days == -1 ? '' : 's'} overdue' : days == 0 ? 'Due today' : 'Due in $days day${days == 1 ? '' : 's'}';
+          return Card(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(overdue ? Icons.error : Icons.event_repeat, color: color),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(r['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                  PopupMenuButton<String>(
+                    onSelected: (v) { if (v == 'edit') addOrEdit(Map<String, dynamic>.from(r)); if (v == 'stop') deactivate(Map<String, dynamic>.from(r)); },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(value: 'stop', child: Text('Stop reminding', style: TextStyle(color: Colors.red))),
+                    ],
+                  ),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.only(left: 32),
+                  child: Text('$when · ${shortDate(r['nextDue'] as String?)} · repeats ${_everyLabel(r['intervalDays'] as int)}',
+                      style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
+                ),
+                if (r['notes'] != null) Padding(padding: const EdgeInsets.only(left: 32, top: 2), child: Text(r['notes'] as String, style: TextStyle(color: Colors.grey.shade600, fontSize: 13))),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(onPressed: () => markDone(Map<String, dynamic>.from(r)), icon: const Icon(Icons.check_circle_outline), label: const Text('Mark done')),
+                ),
+              ]),
+            ),
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => addOrEdit(), icon: const Icon(Icons.add), label: const Text('Add reminder')),
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
+import '../community.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
   Map<String, dynamic>? summary;
   List<dynamic> payments = [];
   int toReview = 0;
+  List<dynamic> dueReminders = [];
   String? error;
   bool loading = true;
 
@@ -40,6 +42,11 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     try {
       final s = await Api.instance.get('/society/reports/summary?from=$from&to=${isoDay(now)}') as Map;
       final p = await Api.instance.get('/society/billing/payments?status=claimed&pageSize=100') as Map;
+      var dueRem = <dynamic>[];
+      try {
+        final rem = await Api.instance.get('/society/reminders') as Map;
+        dueRem = (rem['items'] as List? ?? const []).where((r) => ((r as Map)['daysLeft'] as num? ?? 99) <= 7).toList();
+      } catch (_) {/* older server */}
       var pending = 0;
       if (isAdmin) {
         try {
@@ -52,6 +59,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
         summary = Map<String, dynamic>.from(s);
         payments = p['items'] as List? ?? [];
         toReview = pending;
+        dueReminders = dueRem;
         error = null;
         loading = false;
       });
@@ -94,6 +102,36 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
             leading: const Icon(Icons.visibility_off_outlined, color: Colors.deepOrange),
             title: Text('$toReview anonymous complaint${toReview > 1 ? 's' : ''} waiting for you'),
             subtitle: const Text('Open the Complaints tab to accept or reject'),
+          ),
+        ));
+      }
+      if (dueReminders.isNotEmpty) {
+        children.add(Card(
+          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          color: Colors.orange.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.event_repeat, color: Colors.deepOrange),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${dueReminders.length} maintenance reminder${dueReminders.length > 1 ? 's' : ''} due', style: const TextStyle(fontWeight: FontWeight.bold))),
+              ]),
+              const SizedBox(height: 4),
+              for (final raw in dueReminders.take(4))
+                Builder(builder: (context) {
+                  final r = raw as Map;
+                  final d = (r['daysLeft'] as num?)?.toInt() ?? 0;
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 32, top: 2),
+                    child: Text('• ${r['title']} — ${d < 0 ? '${-d}d overdue' : d == 0 ? 'today' : 'in ${d}d'}'),
+                  );
+                }),
+              Align(alignment: Alignment.centerRight, child: TextButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RemindersScreen(membership: widget.membership))),
+                child: const Text('Open reminders'),
+              )),
+            ]),
           ),
         ));
       }

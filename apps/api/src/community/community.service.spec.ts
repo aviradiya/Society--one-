@@ -70,3 +70,24 @@ describe('AmenitiesService admin guard', () => {
       .rejects.toBeInstanceOf(ForbiddenException);
   });
 });
+
+describe('RemindersService', () => {
+  const { RemindersService } = jest.requireActual('./reminders.service');
+
+  it('keeps reminders to the office', async () => {
+    const { db } = fakeDb();
+    await expect(new RemindersService(db).list(ctx('resident'))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects a silly repeat interval', async () => {
+    const { db } = fakeDb();
+    await expect(new RemindersService(db).create(ctx('society_admin', null), { title: 'Lift service', intervalDays: 0, nextDue: '2027-01-01' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rolls the next due date forward by the interval when marked done', async () => {
+    const { db, calls } = fakeDb([[/UPDATE maintenance_reminders\s+SET last_done/, { rows: [{ reminderId: ROW_ID, nextDue: '2027-04-01', lastDone: '2027-01-01' }] }]]);
+    await new RemindersService(db).markDone(ctx('committee_member', null), ROW_ID);
+    expect(calls.find((c) => c.sql.includes('SET last_done'))!.sql).toContain('current_date + interval_days');
+  });
+});

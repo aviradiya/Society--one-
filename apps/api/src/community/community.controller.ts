@@ -4,6 +4,7 @@ import { SocietyMembershipGuard } from '../auth/society-membership.guard';
 import { TenantRequest, tenantContext } from '../common/tenant-request';
 import { VehiclesService } from './vehicles.service';
 import { AmenitiesService } from './amenities.service';
+import { RemindersService } from './reminders.service';
 
 @Controller('society')
 @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
@@ -11,6 +12,7 @@ export class CommunityController {
   constructor(
     private readonly vehicles: VehiclesService,
     private readonly amenities: AmenitiesService,
+    private readonly reminders: RemindersService,
   ) {}
 
   // ── Vehicles / parking ──
@@ -58,5 +60,26 @@ export class CommunityController {
   @Delete('amenity-bookings/:bookingId')
   cancelBooking(@Req() req: TenantRequest, @Param('bookingId') bookingId: string) {
     return this.amenities.cancel(tenantContext(req), bookingId);
+  }
+
+  // ── Maintenance reminders (office only) ──
+  @Get('reminders')
+  listReminders(@Req() req: TenantRequest) {
+    return this.reminders.list(tenantContext(req));
+  }
+
+  @Post('reminders')
+  createReminder(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
+    return this.reminders.create(tenantContext(req), body ?? {});
+  }
+
+  @Patch('reminders/:reminderId/done')
+  markReminderDone(@Req() req: TenantRequest, @Param('reminderId') reminderId: string) {
+    return this.reminders.markDone(tenantContext(req), reminderId);
+  }
+
+  @Patch('reminders/:reminderId')
+  updateReminder(@Req() req: TenantRequest, @Param('reminderId') reminderId: string, @Body() body: Record<string, unknown>) {
+    return this.reminders.update(tenantContext(req), reminderId, body ?? {});
   }
 }
