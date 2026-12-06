@@ -34,7 +34,7 @@ jobs:
           bash -n scripts/setup-neon-demo-society.sh
       - name: Validate reviewed migration set
         run: |
-          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 9
+          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 10
           test -f database/migrations/001_initial_schema.sql
           test -f database/migrations/002_tenant_rls.sql
           test -f database/migrations/003_society_invitations.sql
@@ -46,6 +46,8 @@ jobs:
           test -f database/migrations/007_member_type_default.sql
           grep -q 'CREATE UNIQUE INDEX IF NOT EXISTS uq_invoices_unit_period_live' database/migrations/008_rebill_and_expense_cancel.sql
           grep -q 'ADD COLUMN IF NOT EXISTS cancelled_at' database/migrations/008_rebill_and_expense_cancel.sql
+          test -f database/migrations/010_society_voting_polls.sql
+          grep -q 'uq_poll_one_vote_per_unit' database/migrations/010_society_voting_polls.sql
       - name: Validate guarded fresh-database behavior
         run: |
           grep -q 'sslmode=require' scripts/neon-preflight.sh
