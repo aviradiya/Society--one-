@@ -8,12 +8,13 @@ import { NoticesModule } from './notices/notices.module';
 import { VisitorsModule } from './visitors/visitors.module';
 import { BillingModule } from './billing/billing.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { CommunityModule } from './community/community.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthModule, DatabaseModule, HealthModule,
-    NotificationsModule, ComplaintsModule, NoticesModule, VisitorsModule, BillingModule,
+    NotificationsModule, ComplaintsModule, NoticesModule, VisitorsModule, BillingModule, CommunityModule,
   ],
 })
 export class AppModule {}
