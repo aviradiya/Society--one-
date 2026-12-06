@@ -36,6 +36,9 @@ class StatusChip extends StatelessWidget {
 }
 
 /// A list screen that loads from the API and supports pull-to-refresh.
+/// Bumped when a push notification arrives, so open lists reload by themselves.
+final dataChanged = ValueNotifier<int>(0);
+
 class LoadingList extends StatefulWidget {
   const LoadingList({super.key, required this.load, required this.itemBuilder, required this.empty, this.header});
   final Future<List<dynamic>> Function() load;
@@ -54,7 +57,14 @@ class LoadingListState extends State<LoadingList> {
   @override
   void initState() {
     super.initState();
+    dataChanged.addListener(refresh);
     refresh();
+  }
+
+  @override
+  void dispose() {
+    dataChanged.removeListener(refresh);
+    super.dispose();
   }
 
   Future<void> refresh() async {

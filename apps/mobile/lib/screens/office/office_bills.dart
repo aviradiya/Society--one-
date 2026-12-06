@@ -24,7 +24,14 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   @override
   void initState() {
     super.initState();
+    dataChanged.addListener(load);
     load();
+  }
+
+  @override
+  void dispose() {
+    dataChanged.removeListener(load);
+    super.dispose();
   }
 
   Future<void> load() async {
