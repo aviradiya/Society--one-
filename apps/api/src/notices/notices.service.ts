@@ -36,7 +36,9 @@ export class NoticesService {
          WHERE n.society_id = $1
            AND ($2::boolean OR (n.published_at IS NOT NULL AND n.published_at <= now()
                                 AND (n.expires_at IS NULL OR n.expires_at > now())))
-         ORDER BY CASE n.priority WHEN 'emergency' THEN 0 WHEN 'important' THEN 1 ELSE 2 END,
+         -- Emergency/important notices stay on top for a week, then take their place by date.
+         ORDER BY CASE WHEN COALESCE(n.published_at, n.created_at) < now() - interval '7 days' THEN 2
+                       WHEN n.priority = 'emergency' THEN 0 WHEN n.priority = 'important' THEN 1 ELSE 2 END,
                   COALESCE(n.published_at, n.created_at) DESC
          LIMIT $3 OFFSET $4`,
         [ctx.societyId, showAll, pageSize, offset],

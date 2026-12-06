@@ -107,13 +107,14 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       'If you have already paid, please enter your UTR in the app so the office can confirm. 🙏';
 
   Future<void> recordPayment(Map<String, dynamic> inv) async {
-    final amount = TextEditingController(text: (((inv['balancePaise'] as num?) ?? 0) / 100).toStringAsFixed(0));
+    final payable = (inv['payablePaise'] as num?) ?? (inv['balancePaise'] as num?) ?? 0;
+    final amount = TextEditingController(text: (payable / 100).toStringAsFixed(0));
     final reference = TextEditingController();
     var method = 'cash';
     final go = await showFormSheet<bool>(context, title: 'Payment from flat ${inv['unitNumber']}', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Due ${rupees(inv['balancePaise'])}'),
+        Text('Due ${rupees(payable)}'),
         fieldGap,
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box('Amount received', prefix: '₹ ')),
         fieldGap,
@@ -206,7 +207,10 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       for (final raw in list) {
         final inv = Map<String, dynamic>.from(raw as Map);
         final balance = (inv['balancePaise'] as num?) ?? 0;
-        final open = balance > 0 && inv['status'] != 'void';
+        // Reported by the flat (UTR entered), not yet checked: verify it under Office → UPI payments to check.
+        final waiting = (inv['claimedPaise'] as num?) ?? 0;
+        final payable = (inv['payablePaise'] as num?) ?? balance;
+        final open = payable > 0 && inv['status'] != 'void';
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           child: Padding(
@@ -219,10 +223,16 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               const SizedBox(height: 4),
               Text('Total ${rupees(inv['totalPaise'])} · Paid ${rupees(inv['paidPaise'])} · Due ${rupees(balance)}'),
               Text('Due date ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
+              if (waiting > 0 && inv['status'] != 'void')
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('⏳ ${rupees(waiting)} paid by UPI, waiting for you to verify (Office tab)',
+                      style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+                ),
               if (isAdmin && open)
                 Wrap(spacing: 4, children: [
                   TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: const Text('Record payment')),
-                  if (((inv['paidPaise'] as num?) ?? 0) == 0) TextButton(onPressed: () => cancelBill(inv), child: const Text('Cancel bill')),
+                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(onPressed: () => cancelBill(inv), child: const Text('Cancel bill')),
                 ]),
             ]),
           ),

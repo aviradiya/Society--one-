@@ -168,13 +168,18 @@ export class VisitorsService {
     if (ctx.membership.role === 'guard') throw new ForbiddenException('Gate staff cannot approve their own entries');
     const decided = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const found = await client.query(
-        `SELECT unit_id AS "unitId", approval_status AS "approvalStatus" FROM visitors WHERE society_id = $1 AND id = $2 FOR UPDATE`,
+        `SELECT unit_id AS "unitId", approval_status AS "approvalStatus", visitor_name AS "visitorName",
+                exit_at IS NOT NULL AS "gone", entry_at < now() - make_interval(hours => ${GATE_LIST_HOURS}) AS "stale"
+         FROM visitors WHERE society_id = $1 AND id = $2 FOR UPDATE`,
         [ctx.societyId, visitorId],
       );
-      const visitor = found.rows[0] as { unitId: string | null; approvalStatus: string } | undefined;
+      const visitor = found.rows[0] as { unitId: string | null; approvalStatus: string; visitorName: string; gone: boolean; stale: boolean } | undefined;
       const allowed = visitor && (isManagement(ctx) || (ctx.membership.unitId !== null && visitor.unitId === ctx.membership.unitId));
       if (!visitor || !allowed) throw new NotFoundException('Visitor not found');
       if (visitor.approvalStatus !== 'pending') throw new ConflictException(`Visitor is already ${visitor.approvalStatus}`);
+      // Sent back by the guard, or waiting for over a day: deciding now would only confuse the gate.
+      if (visitor.gone) throw new ConflictException('This visitor has already left the gate');
+      if (visitor.stale) throw new ConflictException('This request is more than a day old. Ask the guard to make a new entry.');
       const result = await client.query(
         `UPDATE visitors SET approval_status = $3, decided_by = $4, decided_at = now()
          WHERE society_id = $1 AND id = $2
@@ -182,11 +187,11 @@ export class VisitorsService {
         [ctx.societyId, visitorId, decision, ctx.membership.userId],
       );
       await writeAudit(client, ctx.societyId, ctx.membership.userId, `visitor.${decision}`, 'visitor', visitorId);
-      return result.rows[0];
+      return { ...result.rows[0], visitorName: visitor.visitorName };
     });
     void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['guard'] }, {
       title: decision === 'approved' ? 'Approved: let the visitor in' : 'Denied: do not let the visitor in',
-      body: decision === 'approved' ? 'The flat has approved the entry' : 'The flat has denied the entry',
+      body: `${decided.visitorName}: ${decision === 'approved' ? 'the flat has approved the entry' : 'the flat has denied the entry'}`,
       data: { type: 'visitor', id: visitorId },
     });
     return decided;

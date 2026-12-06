@@ -146,6 +146,7 @@ String shortDateTime(String? iso) {
 String shortDate(String? iso) => iso == null ? '—' : shortDateTime(iso).split(' ').first;
 
 const statusLabels = <String, String>{
+  'expired': 'No answer',
   'open': 'Open', 'assigned': 'Assigned', 'in_progress': 'In progress', 'resolved': 'Resolved', 'closed': 'Closed', 'reopened': 'Reopened',
   'pending': 'Waiting', 'approved': 'Approved', 'rejected': 'Denied',
   'issued': 'Due', 'part_paid': 'Part paid', 'paid': 'Paid', 'overdue': 'Overdue', 'void': 'Cancelled',
