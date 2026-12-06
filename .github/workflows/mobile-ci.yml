@@ -134,7 +134,9 @@ jobs:
             apps/mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           retention-days: 30
 
-      # Every main build replaces the "android-latest" release, giving one stable direct-download link for phones.
+      # Every main build refreshes the "android-latest" release's APKs, giving one stable direct-download link.
+      # The release and tag are kept and the APKs are clobbered in place; deleting the tag (--cleanup-tag) could
+      # race and leave the APKs in an "untagged" release while the tag page showed none, so we never delete it.
       - name: Publish direct APK download
         if: github.event_name != 'pull_request'
         env:
@@ -142,8 +144,11 @@ jobs:
         run: |
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk society-one.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk society-one-old-phones.apk
-          gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest society-one.apk society-one-old-phones.apk \
-            --prerelease --target "$GITHUB_SHA" \
-            --title "Society One Android (latest build)" \
-            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Builds with the permanent signature update over the previous one; only the first install after the switch needs the old app uninstalled."
+          NOTES="Latest build (commit $GITHUB_SHA). Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Builds carry the permanent signature, so they update over the previous one; only the first install after the signature switch needed the old app uninstalled."
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest society-one.apk society-one-old-phones.apk --clobber
+            gh release edit android-latest --prerelease --notes "$NOTES"
+          else
+            gh release create android-latest society-one.apk society-one-old-phones.apk \
+              --prerelease --title "Society One Android (latest build)" --notes "$NOTES"
+          fi
