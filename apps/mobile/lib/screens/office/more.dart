@@ -6,6 +6,7 @@ import '../bills.dart';
 import '../gate.dart';
 import '../visitors.dart';
 import 'office_widgets.dart';
+import 'accounts.dart';
 
 /// Office "More" tab: notices, accounts, charges, UPI ID, visitor log, gate entry.
 class OfficeMoreScreen extends StatelessWidget {
@@ -43,7 +44,7 @@ class OfficeMoreScreen extends StatelessWidget {
         const SectionTitle('Society'),
       ],
       tile(Icons.campaign_outlined, 'Notices', 'Post news for all members', const NoticesManageScreen()),
-      tile(Icons.account_balance_wallet_outlined, 'Accounts & expenses', 'Money in, money out, dues', const AccountsScreen()),
+      tile(Icons.account_balance_wallet_outlined, 'Society Accounts', 'Income and Expenses', const SocietyAccountsScreen()),
       tile(Icons.people_alt_outlined, 'Visitor log', 'Who came to the society', const VisitorLogScreen()),
       tile(Icons.shield_outlined, 'Gate entry', 'Record a visitor yourself', const GateScreen()),
       if (isAdmin) ...[
