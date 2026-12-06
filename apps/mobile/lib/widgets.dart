@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 
 void showMessage(BuildContext context, String text) {
+  // Inside a bottom sheet the snack bar appears behind the sheet, so a missing field
+  // ("Enter a 10-digit mobile number") looked like the button did nothing. Show a small box instead.
+  if (ModalRoute.of(context) is ModalBottomSheetRoute) {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      content: Text(text),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ));
+    return;
+  }
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
