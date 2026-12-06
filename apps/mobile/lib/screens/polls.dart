@@ -14,8 +14,8 @@ class _PollsScreenState extends State<PollsScreen>{
  @override void initState(){super.initState();load();}
  Future<void> load() async {
   setState(()=>loading=true);
-  try{final r=await Api.instance.get('/society/polls') as Map; if(mounted)setState(()=>items=r['items'] as List? ?? [],error=null,loading=false);}
-  catch(e){if(mounted)setState(()=>error=e.toString(),loading=false);}
+  try{final r=await Api.instance.get('/society/polls') as Map; if(mounted)setState(() { items=r['items'] as List? ?? []; error=null; loading=false; });}
+  catch(e){if(mounted)setState(() { error=e.toString(); loading=false; });}
  }
  Future<void> createPoll() async {
   final title=TextEditingController(), desc=TextEditingController();
