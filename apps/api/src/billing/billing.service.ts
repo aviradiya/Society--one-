@@ -108,19 +108,32 @@ export class BillingService {
     }
   }
 
+  /** Switch a charge on/off and/or change its amount. A new amount applies to bills created from now on. */
   async setChargeHeadActive(ctx: TenantContext, chargeHeadId: string, body: Record<string, unknown>) {
     requireRole(ctx, ADMIN_ONLY, 'Only a Society Admin can change charges');
     assertUuid(chargeHeadId, 'chargeHeadId');
-    if (typeof body.isActive !== 'boolean') throw new BadRequestException('isActive must be true or false');
+    const hasActive = body.isActive !== undefined;
+    const hasAmount = body.defaultAmountPaise !== undefined;
+    if (!hasActive && !hasAmount) throw new BadRequestException('Nothing to change');
+    if (hasActive && typeof body.isActive !== 'boolean') throw new BadRequestException('isActive must be true or false');
+    const amount = hasAmount ? nonNegativePaise(body.defaultAmountPaise, 'defaultAmountPaise') : null;
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
-      const result = await client.query(
-        `UPDATE charge_heads SET is_active = $3 WHERE society_id = $1 AND id = $2
-         RETURNING id AS "chargeHeadId", is_active AS "isActive"`,
-        [ctx.societyId, chargeHeadId, body.isActive],
+      const before = await client.query(
+        `SELECT default_amount_paise::bigint AS amount FROM charge_heads WHERE society_id = $1 AND id = $2`,
+        [ctx.societyId, chargeHeadId],
       );
-      if (!result.rowCount) throw new NotFoundException('Charge not found');
-      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'charge_head.updated', 'charge_head', chargeHeadId, { isActive: body.isActive });
-      return result.rows[0];
+      if (!before.rowCount) throw new NotFoundException('Charge not found');
+      const result = await client.query(
+        `UPDATE charge_heads SET is_active = COALESCE($3, is_active), default_amount_paise = COALESCE($4, default_amount_paise)
+         WHERE society_id = $1 AND id = $2
+         RETURNING id AS "chargeHeadId", is_active AS "isActive", default_amount_paise::bigint AS "defaultAmountPaise"`,
+        [ctx.societyId, chargeHeadId, hasActive ? body.isActive : null, amount],
+      );
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'charge_head.updated', 'charge_head', chargeHeadId, {
+        ...(hasActive ? { isActive: body.isActive } : {}),
+        ...(hasAmount ? { oldAmount: Number(before.rows[0].amount), newAmount: amount } : {}),
+      });
+      return { ...result.rows[0], defaultAmountPaise: Number(result.rows[0].defaultAmountPaise) };
     });
   }
 

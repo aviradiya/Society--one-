@@ -130,6 +130,8 @@ export class ComplaintsService {
              OR ($3 = 'resident' AND (c.created_by = $4 OR ($5::uuid IS NOT NULL AND c.unit_id = $5 AND NOT c.is_anonymous)))
            )
          ORDER BY (c.review_status = 'pending_review') DESC NULLS LAST,
+                  -- Open work first; resolved/closed ones go below, however urgent they once were.
+                  (c.status IN ('resolved','closed')) ASC,
                   CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, c.created_at DESC
          LIMIT $7 OFFSET $9`,
         [ctx.societyId, status, viewer, ctx.membership.userId, ctx.membership.unitId, otherAdmins, pageSize, pendingOnly, offset],

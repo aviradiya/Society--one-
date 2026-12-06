@@ -101,6 +101,17 @@ describe('BillingService', () => {
     expect(insert.sql).toContain("WHERE status <> 'void'");
   });
 
+  it('changes a charge amount and records the old one', async () => {
+    const { db, calls } = fakeDb([
+      [/SELECT default_amount_paise/, { rows: [{ amount: '150000' }] }],
+      [/UPDATE charge_heads/, { rows: [{ chargeHeadId: ROW_ID, isActive: true, defaultAmountPaise: '200000' }] }],
+    ]);
+    const result = await new BillingService(db).setChargeHeadActive(ctx('society_admin', null), ROW_ID, { defaultAmountPaise: 200000 });
+    expect(result).toMatchObject({ defaultAmountPaise: 200000, isActive: true });
+    const audit = calls.find((c) => c.sql.includes('audit_logs'))!;
+    expect(JSON.stringify(audit.params)).toContain('150000');
+  });
+
   it('does not accept a second claim while the first is waiting for verification', async () => {
     const { db, calls } = fakeDb([[/FROM invoices i/, { rows: [invoiceRow({ claimedPaise: '150000' })] }]]);
     await expect(new BillingService(db).recordPayment(ctx('resident'), {
