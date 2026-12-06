@@ -33,14 +33,17 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
     try {
       final results = await Future.wait([
         Api.instance.get('/society/reports/summary?from=$from&to=$to'),
-        Api.instance.get('/society/billing/payments?status=verified&pageSize=100'),
+        Api.instance.get('/society/reports/summary?from=2000-01-01&to=$to'),
+        Api.instance.get('/society/billing/payments?status=verified&from=$from&to=$to&pageSize=100'),
         Api.instance.get('/society/expenses?from=$from&to=$to&pageSize=100'),
       ]);
       if (!mounted) return;
       setState(() {
         summary = Map<String, dynamic>.from(results[0] as Map);
-        income = (results[1] as Map)['items'] as List? ?? [];
-        expenses = (results[2] as Map)['items'] as List? ?? [];
+        final cumulative = Map<String, dynamic>.from(results[1] as Map);
+        summary!['closingBalancePaise'] = cumulative['netPaise'];
+        income = (results[2] as Map)['items'] as List? ?? [];
+        expenses = (results[3] as Map)['items'] as List? ?? [];
         loading = false;
       });
     } catch (e) {
@@ -106,7 +109,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
     final s = summary;
     final incomeTotal = (s?['collectedPaise'] as num?) ?? 0;
     final expenseTotal = (s?['expensePaise'] as num?) ?? 0;
-    final balance = (s?['netPaise'] as num?) ?? 0;
+    final balance = (s?['closingBalancePaise'] as num?) ?? 0;
     return Scaffold(
       floatingActionButton: selected == 1
         ? FloatingActionButton.extended(heroTag: 'society-expense-add', onPressed: addExpense, icon: const Icon(Icons.add), label: const Text('Add Expense'))
