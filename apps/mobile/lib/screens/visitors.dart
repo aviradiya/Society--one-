@@ -57,20 +57,32 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
           return Card(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             color: pending ? Colors.amber.shade50 : null,
-            child: ListTile(
-              leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String) : const CircleAvatar(child: Icon(Icons.person)),
-              title: Text(v['visitorName'] as String),
-              subtitle: Text([visitorTypeLabels[v['visitorType']], v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
-              onTap: () async {
-                if (await showVisitorApproval(context, v['visitorId'] as String)) refresh();
-              },
-              trailing: pending
-                  ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(tooltip: 'Deny', icon: const Icon(Icons.close, color: Colors.red), onPressed: () => decide(v['visitorId'] as String, 'rejected')),
-                      IconButton(tooltip: 'Approve', icon: const Icon(Icons.check_circle, color: Colors.green), onPressed: () => decide(v['visitorId'] as String, 'approved')),
-                    ])
-                  : StatusChip(status),
-            ),
+            // Buttons go under the text: beside it they squeezed the name into one word per line.
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ListTile(
+                leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String) : const CircleAvatar(child: Icon(Icons.person)),
+                title: Text(v['visitorName'] as String),
+                subtitle: Text([visitorTypeLabels[v['visitorType']], v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+                onTap: () async {
+                  if (await showVisitorApproval(context, v['visitorId'] as String)) refresh();
+                },
+                trailing: pending ? null : StatusChip(status),
+              ),
+              if (pending)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Row(children: [
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: () => decide(v['visitorId'] as String, 'rejected'),
+                      icon: const Icon(Icons.close, color: Colors.red), label: const Text('Deny', style: TextStyle(color: Colors.red)))),
+                    const SizedBox(width: 12),
+                    Expanded(child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                      onPressed: () => decide(v['visitorId'] as String, 'approved'),
+                      icon: const Icon(Icons.check), label: const Text('Approve'))),
+                  ]),
+                ),
+            ]),
           );
         },
       ),
