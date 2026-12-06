@@ -236,7 +236,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ),
         ),
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'complaint-fab', onPressed: chooseType, icon: const Icon(Icons.add), label: const Text('New complaint'))),
+      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(heroTag: 'complaint-fab', onPressed: chooseType, icon: const Icon(Icons.add), label: const Text('New complaint'))),
     ]);
   }
 }

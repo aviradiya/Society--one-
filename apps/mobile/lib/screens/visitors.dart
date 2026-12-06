@@ -74,7 +74,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
           );
         },
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(onPressed: createPass, icon: const Icon(Icons.qr_code), label: const Text('Guest pass'))),
+      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(onPressed: createPass, icon: const Icon(Icons.qr_code), label: const Text('Guest pass'))),
     ]);
   }
 }

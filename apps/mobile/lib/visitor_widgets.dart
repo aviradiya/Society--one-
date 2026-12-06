@@ -85,7 +85,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
                 final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'rejected'}), success: 'Denied. The guard has been told.');
                 if (ok && ctx.mounted) Navigator.pop(ctx, true);
               },
-              icon: const Icon(Icons.close), label: const Text('Deny'),
+              icon: const Icon(Icons.close), label: const FittedBox(child: Text('Deny')),
             )),
             const SizedBox(width: 12),
             Expanded(child: FilledButton.icon(
@@ -94,7 +94,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
                 final ok = await attempt(ctx, () => Api.instance.patch('/society/visitors/$visitorId/decision', {'decision': 'approved'}), success: 'Approved. The guard will let them in.');
                 if (ok && ctx.mounted) Navigator.pop(ctx, true);
               },
-              icon: const Icon(Icons.check), label: const Text('Approve'),
+              icon: const Icon(Icons.check), label: const FittedBox(child: Text('Approve')),
             )),
           ])
         else

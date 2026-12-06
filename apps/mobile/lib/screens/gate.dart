@@ -194,7 +194,7 @@ class _GateScreenState extends State<GateScreen> {
           );
         },
       ),
-      Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(onPressed: newVisitor, icon: const Icon(Icons.person_add), label: const Text('New entry'))),
+      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(onPressed: newVisitor, icon: const Icon(Icons.person_add), label: const Text('New entry'))),
     ]);
   }
 }
