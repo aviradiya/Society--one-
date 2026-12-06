@@ -18,6 +18,10 @@ import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
 
+const _buildCommit = String.fromEnvironment('BUILD_COMMIT', defaultValue: 'unknown');
+const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local');
+const _buildDate = String.fromEnvironment('BUILD_DATE', defaultValue: 'unknown');
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.membership, required this.onLogout});
   final Membership membership;
@@ -126,6 +130,20 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
+          IconButton(
+            tooltip: 'App build information',
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => showAboutDialog(
+              context: context,
+              applicationName: 'Society One',
+              applicationVersion: '0.1.0+$_buildNumber',
+              children: [
+                const SizedBox(height: 8),
+                SelectableText('Commit: $_buildCommit'),
+                Text('Built: $_buildDate'),
+              ],
+            ),
+          ),
           IconButton(
             tooltip: 'Logout',
             icon: const Icon(Icons.logout),
