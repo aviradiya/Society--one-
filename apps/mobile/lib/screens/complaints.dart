@@ -215,20 +215,27 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           child: ListTile(
             leading: c['isAnonymous'] == true ? const Icon(Icons.visibility_off_outlined) : null,
             title: Text(c['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text([
-              if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') reviewLabel(c['reviewStatus'] as String?),
-              c['category'],
-              if (c['targetUnitNumber'] != null) 'About flat ${c['targetUnitNumber']}',
-              if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
-              shortDate(c['createdAt'] as String?),
-              '${c['commentCount'] ?? 0} replies',
-            ].join(' · ')),
-            // Keep the right side small: a wide label here squeezes the title to one letter per line.
-            trailing: c['reviewStatus'] == 'pending_review'
-                ? const Icon(Icons.hourglass_top, color: Colors.orange)
-                : c['reviewStatus'] == 'rejected' || c['reviewStatus'] == 'flagged'
-                    ? const Icon(Icons.block, color: Colors.grey)
-                    : StatusChip(c['status'] as String),
+            // Status sits under the text, never beside it: on phones with big fonts a label on the
+            // right squeezed the text into one letter per line.
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text([
+                c['category'],
+                if (c['targetUnitNumber'] != null) 'About flat ${c['targetUnitNumber']}',
+                if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? 'Anonymous' : (c['unitNumber'] ?? c['createdByName'] ?? 'Common area'),
+                shortDate(c['createdAt'] as String?),
+                '${c['commentCount'] ?? 0} replies',
+              ].join(' · ')),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (c['reviewStatus'] == 'pending_review')
+                  const Icon(Icons.hourglass_top, color: Colors.orange, size: 18)
+                else if (c['reviewStatus'] == 'rejected' || c['reviewStatus'] == 'flagged')
+                  const Icon(Icons.block, color: Colors.grey, size: 18)
+                else
+                  StatusChip(c['status'] as String),
+                if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') Text(reviewLabel(c['reviewStatus'] as String?)),
+              ]),
+            ]),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
               refresh();
