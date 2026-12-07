@@ -121,8 +121,10 @@ class OfficeBanner extends StatelessWidget {
       ),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
+          if (title.isNotEmpty) ...[
+            Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+          ],
           Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.85))),
         ])),
         Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 40),
