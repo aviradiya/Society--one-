@@ -68,6 +68,7 @@ jobs:
       - name: Verify
         env:
           RAW_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          FILE: database/migrations/${{ inputs.migration }}
         run: |
           set -euo pipefail
           url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
