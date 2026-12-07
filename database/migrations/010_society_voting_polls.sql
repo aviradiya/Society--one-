@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS society_poll_votes (
 CREATE INDEX IF NOT EXISTS idx_poll_votes_results ON society_poll_votes(poll_id,option_id);
 -- The API login was created before these new tables existed, so its earlier
 -- GRANT ON ALL TABLES did not include them. Keep this migration re-runnable.
-DO $
+DO $grant$
 BEGIN
  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='society_app') THEN
   GRANT SELECT, INSERT, UPDATE ON society_polls, society_poll_options, society_poll_votes TO society_app;
