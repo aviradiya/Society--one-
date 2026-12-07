@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
 import 'push.dart';
@@ -49,6 +50,14 @@ class SocietyOneApp extends StatelessWidget {
         title: 'Society One',
         locale: locale,
         supportedLocales: supportedAppLocales,
+        // Real MaterialLocalizations for every supported language. Missing these was why switching
+        // to Hindi/Gujarati/Marathi left the NavigationBar with no localizations and the release
+        // build painted a grey box over the tabs.
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         home: setupError != null
