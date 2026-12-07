@@ -120,8 +120,8 @@ class _BillsScreenState extends State<BillsScreen> {
                   ]),
                   TextButton(onPressed: () => reportPaid(inv), child: Text(tr(context, 'Already paid? Enter UTR'))),
                 ] else ...[
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(tr(context, 'Online UPI payments are not set up by the society yet. Please contact the office.')),
                   ),
                 ],
