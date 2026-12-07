@@ -63,7 +63,7 @@ class _PollsScreenState extends State<PollsScreen>{
       return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:results
        ? Row(children:[Expanded(child:Text(o['label'] as String)),Text('${count??0} votes')])
        : p['canVote']==true ? RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,title:Text(o['label'] as String),value:o['optionId'] as String,groupValue:null,onChanged:(v){if(v!=null)vote(p,v);})
-       : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(voted?'Vote recorded':open?'Voting unavailable':'Results will appear after voting closes')));
+       : voted ? Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Text(o['label'] as String)) : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(open?'Voting unavailable':'Results will appear after voting closes')));
      }),
      if(canManage&&open)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>cancel(p),child:const Text('Close poll'))),
      if(voted&&!results)const Text('Thank you. Your flat has voted.',style:TextStyle(color:Colors.green)),
