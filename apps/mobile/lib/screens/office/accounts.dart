@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
@@ -117,7 +118,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
       body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 96), children: [
         Row(children: [
           IconButton(onPressed: () { setState(() => month = DateTime(month.year, month.month - 1)); load(); }, icon: const Icon(Icons.chevron_left)),
-          Expanded(child: Text(monthLabel(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
+          Expanded(child: Text(monthLabelTr(context, month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
           IconButton(onPressed: () { setState(() => month = DateTime(month.year, month.month + 1)); load(); }, icon: const Icon(Icons.chevron_right)),
         ]),
         if (s != null) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [

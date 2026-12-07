@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,6 +17,7 @@ String isoMonth(DateTime d) => '${d.year}-${two(d.month)}';
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String monthLabel(DateTime d) => '${monthNames[d.month - 1]} ${d.year}';
+String monthLabelTr(BuildContext c, DateTime d) => '${tr(c, monthNames[d.month - 1])} ${d.year}';
 
 /// "1500" or "1500.50" → paise. Null when not a valid amount above zero.
 int? toPaise(String text) {
