@@ -20,7 +20,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
 
   Future<void> decide(String id, String decision) async {
     await attempt(context, () => Api.instance.patch('/society/visitors/$id/decision', {'decision': decision}),
-        success: decision == 'approved' ? 'Approved' : 'Denied');
+        success: decision == 'approved' ? tr(context, 'Approved') : tr(context, 'Denied'));
     listKey.currentState?.refresh();
   }
 
@@ -35,7 +35,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
           const SizedBox(height: 16),
           SelectableText(pass['code'] as String, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, letterSpacing: 6)),
           const SizedBox(height: 8),
-          Text('Valid until ${shortDateTime(pass['expiresAt'] as String?)}, one-time use', style: Theme.of(ctx).textTheme.bodySmall),
+          Text('${tr(ctx, 'Valid until')} ${shortDateTime(pass['expiresAt'] as String?)} ${tr(ctx, '· one-time use')}', style: Theme.of(ctx).textTheme.bodySmall),
         ]),
         actions: [
           TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: pass['code'] as String)), child: Text(tr(ctx, 'Copy'))),
@@ -63,7 +63,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
               ListTile(
                 leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String) : const CircleAvatar(child: Icon(Icons.person)),
                 title: Text(v['visitorName'] as String),
-                subtitle: Text([visitorTypeLabels[v['visitorType']], v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+                subtitle: Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
                 onTap: () async {
                   if (await showVisitorApproval(context, v['visitorId'] as String)) refresh();
                 },

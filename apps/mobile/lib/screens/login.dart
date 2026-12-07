@@ -21,7 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> sendOtp() async {
     final number = normalizePhone(phone.text.trim());
     if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) {
-      showMessage(context, 'Enter your 10-digit mobile number');
+      showMessage(context, tr(context, 'Enter your 10-digit mobile number'));
       return;
     }
     phone.text = number;
@@ -40,12 +40,12 @@ class _LoginScreenState extends State<LoginScreen> {
       verificationFailed: (e) {
         if (!mounted) return;
         setState(() => busy = false);
-        showMessage(context, e.message ?? 'Could not send OTP');
+        showMessage(context, e.message ?? tr(context, 'Could not send OTP'));
       },
       codeSent: (id, _) {
         if (!mounted) return;
         setState(() { verificationId = id; busy = false; });
-        showMessage(context, 'OTP sent');
+        showMessage(context, tr(context, 'OTP sent'));
       },
       codeAutoRetrievalTimeout: (_) {},
       );
@@ -53,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // e.g. no internet: never leave the button stuck on "Please wait…".
       if (!mounted) return;
       setState(() => busy = false);
-      showMessage(context, 'Could not send OTP. Check your internet and try again.');
+      showMessage(context, tr(context, 'Could not send OTP. Check your internet and try again.'));
     }
   }
 
@@ -64,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final credential = PhoneAuthProvider.credential(verificationId: verificationId!, smsCode: otp.text.trim());
       await FirebaseAuth.instance.signInWithCredential(credential);
     } catch (_) {
-      if (mounted) showMessage(context, 'Wrong or expired OTP');
+      if (mounted) showMessage(context, tr(context, 'Wrong or expired OTP'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -93,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        const BrandHeader(title: 'Society One', subtitle: 'Your society, on your phone'),
+        BrandHeader(title: 'Society One', subtitle: tr(context, 'Your society, on your phone')),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Card(
@@ -102,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(verificationId == null ? tr(context, 'Login with mobile number') : tr(context, 'Enter the OTP'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                Text(verificationId == null ? 'We will send a 6-digit code by SMS.' : 'Sent to ${phone.text}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.black54)),
+                Text(verificationId == null ? tr(context, 'We will send a 6-digit code by SMS.') : '${tr(context, 'Sent to')} ${phone.text}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.black54)),
                 const SizedBox(height: 20),
                 TextField(
                   controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
@@ -113,13 +113,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextField(
                     controller: otp, keyboardType: TextInputType.number, maxLength: 6, autofocus: true,
                     style: const TextStyle(fontSize: 22, letterSpacing: 8, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(labelText: 'OTP from SMS', prefixIcon: Icon(Icons.sms_outlined), counterText: ''),
+                    decoration: InputDecoration(labelText: tr(context, 'OTP from SMS'), prefixIcon: const Icon(Icons.sms_outlined), counterText: ''),
                   ),
                 ],
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: busy ? null : (verificationId == null ? sendOtp : verify),
-                  child: Text(busy ? 'Please wait…' : verificationId == null ? tr(context, 'Send OTP') : tr(context, 'Login')),
+                  child: Text(busy ? tr(context, 'Please wait…') : verificationId == null ? tr(context, 'Send OTP') : tr(context, 'Login')),
                 ),
                 if (verificationId != null)
                   TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: Text(tr(context, 'Change number'))),
@@ -127,12 +127,12 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 32),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.lock_outline, size: 16, color: Colors.black45),
-            SizedBox(width: 6),
-            Flexible(child: Text('Bills · Visitors · Complaints · Notices', style: TextStyle(color: Colors.black45))),
+            const Icon(Icons.lock_outline, size: 16, color: Colors.black45),
+            const SizedBox(width: 6),
+            Flexible(child: Text(tr(context, 'Bills · Visitors · Complaints · Notices'), style: const TextStyle(color: Colors.black45))),
           ]),
         ),
       ]),

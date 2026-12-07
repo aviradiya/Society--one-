@@ -60,12 +60,12 @@ class FlatNoticesHeader extends StatelessWidget {
                     Row(children: [
                       const Icon(Icons.mark_email_unread_outlined, color: Colors.brown),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('Message for your flat · ${n['category']}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                      Expanded(child: Text('${tr(context, 'Message for your flat')} · ${tr(context, n['category'] as String? ?? '')}', style: const TextStyle(fontWeight: FontWeight.bold))),
                     ]),
                     const SizedBox(height: 6),
                     Text('${n['message']}'),
                     const SizedBox(height: 6),
-                    Text('Society office · ${shortDateTime(n['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+                    Text('${tr(context, 'Society office')} · ${shortDateTime(n['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
                   ]),
                 ),
               );
