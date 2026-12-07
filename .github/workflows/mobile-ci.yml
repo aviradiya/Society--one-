@@ -119,11 +119,10 @@ jobs:
       - run: flutter test
 
       # config/prod.json holds only public client values (live API URL + Firebase Android app IDs).
-      # Release build, one APK per phone type: ~20-25 MB instead of the ~150 MB debug build.
-      # arm64-v8a = almost every phone sold since 2017; armeabi-v7a = older 32-bit phones.
-      - name: Build APK
+      # Release build: one ARM64 APK for supported modern Android phones.
+      - name: Build ARM64 APK
         run: |
-          flutter build apk --release --split-per-abi \
+          flutter build apk --release --target-platform android-arm64 \
             --build-number="$GITHUB_RUN_NUMBER" \
             --dart-define-from-file=config/prod.json \
             --dart-define=BUILD_COMMIT="$GITHUB_SHA" \
@@ -134,9 +133,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: society-one-android-apk
-          path: |
-            apps/mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            apps/mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
       # Every main build replaces the "android-latest" release, giving one stable direct-download link for phones.
@@ -145,10 +142,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk society-one.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk society-one-old-phones.apk
+          cp build/app/outputs/flutter-apk/app-release.apk society-one.apk
           gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest society-one.apk society-one-old-phones.apk \
+          gh release create android-latest society-one.apk \
             --prerelease --target "$GITHUB_SHA" \
             --title "Society One Android (latest build)" \
-            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Builds with the permanent signature update over the previous one; only the first install after the switch needs the old app uninstalled."
+            --notes "ARM64-only build from commit $GITHUB_SHA. Builds with the permanent signature update over the previous one."
