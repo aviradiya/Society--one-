@@ -52,7 +52,7 @@ class _PollsScreenState extends State<PollsScreen>{
  @override Widget build(BuildContext context){
   return Scaffold(
    floatingActionButton:canManage?FloatingActionButton.extended(heroTag:'poll-create',onPressed:createPoll,icon:const Icon(Icons.add),label:Text(tr(context, 'Create poll'))):null,
-   body:RefreshIndicator(onRefresh:load,child:loading?const Center(child:CircularProgressIndicator()):error!=null?ListView(children:[Padding(padding:const EdgeInsets.all(20),child:Text(error!))]):items.isEmpty?ListView(children:const [SizedBox(height:90),Center(child:Text(tr(ctx, 'No polls yet.')))]):ListView.builder(itemCount:items.length,itemBuilder:(ctx,i){
+   body:RefreshIndicator(onRefresh:load,child:loading?const Center(child:CircularProgressIndicator()):error!=null?ListView(children:[Padding(padding:const EdgeInsets.all(20),child:Text(error!))]):items.isEmpty?ListView(children:[const SizedBox(height:90),Center(child:Text(tr(context, 'No polls yet.')))]):ListView.builder(itemCount:items.length,itemBuilder:(ctx,i){
     final p=Map<String,dynamic>.from(items[i] as Map), options=p['options'] as List? ?? [];
     final open=p['isOpen']==true, voted=p['hasVoted']==true, results=p['resultsVisible']==true;
     return Card(margin:const EdgeInsets.fromLTRB(12,8,12,0),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
