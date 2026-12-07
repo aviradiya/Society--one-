@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
@@ -85,7 +86,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     } else if (error != null) {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
-      children.add(OfficeBanner(title: '${greeting()} 👋', subtitle: '${widget.membership.societyName} · ${monthLabel(DateTime.now())}'));
+      children.add(OfficeBanner(title: '${tr(context, greeting())} 👋', subtitle: '${widget.membership.societyName} · ${monthLabel(DateTime.now())}'));
       if (toReview > 0) {
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -93,26 +94,26 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           child: ListTile(
             leading: const Icon(Icons.visibility_off_outlined, color: Colors.deepOrange),
             title: Text('$toReview anonymous complaint${toReview > 1 ? 's' : ''} waiting for you'),
-            subtitle: const Text('Open the Complaints tab to accept or reject'),
+            subtitle: Text(tr(context, 'Open the Complaints tab to accept or reject')),
           ),
         ));
       }
-      children.add(const SectionTitle('This month'));
+      children.add(SectionTitle(tr(context, 'This month')));
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;
         children.add(StatGrid(children: [
-          StatBox(label: 'Billed', value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} bills', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
-          StatBox(label: 'Collected', value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
-          StatBox(label: 'Expenses', value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
-          StatBox(label: net < 0 ? 'Deficit' : 'Surplus', value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
+          StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} bills', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
+          StatBox(label: tr(context, 'Collected'), value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
+          StatBox(label: tr(context, 'Expenses'), value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
+          StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
               accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
-          StatBox(label: 'Total dues', value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} flats', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
-          StatBox(label: 'To verify', value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} payments', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
+          StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} flats', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
+          StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} payments', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
         ]));
       }
       children.add(SectionTitle('UPI payments to check', trailing: Text('${payments.length}')));
       if (payments.isEmpty) {
-        children.add(const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text('No payments waiting. 👍')));
+        children.add(Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr(context, 'No payments waiting. 👍'))));
       }
       for (final raw in payments) {
         final p = Map<String, dynamic>.from(raw as Map);

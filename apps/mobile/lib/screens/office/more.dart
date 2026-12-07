@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
@@ -39,21 +40,21 @@ class OfficeMoreScreen extends StatelessWidget {
         );
     return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
       if (membership.unitNumber != null) ...[
-        SectionTitle('My flat · ${membership.unitNumber}'),
-        tile(Icons.receipt_long_outlined, 'My bills', 'Pay your own maintenance', BillsScreen(membership: membership, mine: true)),
-        tile(Icons.door_front_door_outlined, 'My visitors', 'Allow or deny visitors at your door', const VisitorsScreen(mine: true)),
-        const SectionTitle('Society'),
+        SectionTitle('${tr(context, 'My flat')} · ${membership.unitNumber}'),
+        tile(Icons.receipt_long_outlined, tr(context, 'My bills'), tr(context, 'Pay your own maintenance'), BillsScreen(membership: membership, mine: true)),
+        tile(Icons.door_front_door_outlined, tr(context, 'My visitors'), tr(context, 'Allow or deny visitors at your door'), const VisitorsScreen(mine: true)),
+        SectionTitle(tr(context, 'Society')),
       ],
-      tile(Icons.campaign_outlined, 'Notices', 'Post news for all members', const NoticesManageScreen()),
-      tile(Icons.how_to_vote_outlined, 'Voting & Polls', 'Vote on society decisions', PollsScreen(membership: membership)),
-      tile(Icons.account_balance_wallet_outlined, 'Society Accounts', 'Income and Expenses', const SocietyAccountsScreen()),
-      tile(Icons.people_alt_outlined, 'Visitor log', 'Who came to the society', const VisitorLogScreen()),
-      tile(Icons.shield_outlined, 'Gate entry', 'Record a visitor yourself', const GateScreen()),
+      tile(Icons.campaign_outlined, tr(context, 'Notices'), tr(context, 'Post news for all members'), const NoticesManageScreen()),
+      tile(Icons.how_to_vote_outlined, tr(context, 'Voting & Polls'), tr(context, 'Vote on society decisions'), PollsScreen(membership: membership)),
+      tile(Icons.account_balance_wallet_outlined, tr(context, 'Society Accounts'), tr(context, 'Income and Expenses'), const SocietyAccountsScreen()),
+      tile(Icons.people_alt_outlined, tr(context, 'Visitor log'), tr(context, 'Who came to the society'), const VisitorLogScreen()),
+      tile(Icons.shield_outlined, tr(context, 'Gate entry'), tr(context, 'Record a visitor yourself'), const GateScreen()),
       if (isAdmin) ...[
-        const SectionTitle('Settings'),
-        tile(Icons.request_quote_outlined, 'Monthly charges', 'Maintenance and other charges', const ChargesScreen()),
-        tile(Icons.qr_code_2, 'Society UPI ID', 'Where residents pay', const UpiSettingsScreen()),
-        tile(Icons.visibility_off_outlined, 'Anonymous complaints', 'Allow residents to hide their name', const ComplaintSettingsScreen()),
+        SectionTitle(tr(context, 'Settings')),
+        tile(Icons.request_quote_outlined, tr(context, 'Monthly charges'), tr(context, 'Maintenance and other charges'), const ChargesScreen()),
+        tile(Icons.qr_code_2, tr(context, 'Society UPI ID'), tr(context, 'Where residents pay'), const UpiSettingsScreen()),
+        tile(Icons.visibility_off_outlined, tr(context, 'Anonymous complaints'), tr(context, 'Allow residents to hide their name'), const ComplaintSettingsScreen()),
       ],
     ]);
   }
