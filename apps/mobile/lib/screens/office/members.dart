@@ -222,7 +222,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       final shown = flats.length > 12 ? '${flats.take(6).join(', ')} … ${flats.skip(flats.length - 3).join(', ')}' : flats.join(', ');
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SegmentedButton<bool>(
-          segments: const [
+          segments: [
             ButtonSegment(value: true, icon: const Icon(Icons.apartment), label: Text(tr(context, 'By floors'))),
             ButtonSegment(value: false, icon: const Icon(Icons.list_alt), label: Text(tr(context, 'Paste list'))),
           ],
@@ -370,7 +370,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
             child: TextField(
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr(context, 'Search name, phone or flat'), border: OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr(context, 'Search name, phone or flat'), border: const OutlineInputBorder(), isDense: true),
               textInputAction: TextInputAction.search,
               onSubmitted: (v) { search = v.trim(); loadAll(); },
             ),

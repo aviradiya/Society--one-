@@ -66,7 +66,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ),
           DropdownButtonFormField<String>(
             initialValue: priority, decoration: InputDecoration(labelText: tr(context, 'Priority')),
-            items: const [
+            items: [
               DropdownMenuItem(value: 'low', child: Text(tr(context, 'Low'))),
               DropdownMenuItem(value: 'normal', child: Text(tr(context, 'Normal'))),
               DropdownMenuItem(value: 'high', child: Text(tr(context, 'High'))),
@@ -148,8 +148,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr(context, 'Complaint about a neighbour'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
-          const Row(children: [
-            Icon(Icons.visibility_off_outlined, size: 16, color: Colors.black54), SizedBox(width: 6),
+          Row(children: [
+            const Icon(Icons.visibility_off_outlined, size: 16, color: Colors.black54), const SizedBox(width: 6),
             Expanded(child: Text(tr(context, 'Your name and flat stay hidden. The president checks it first.'), style: const TextStyle(color: Colors.black54))),
           ]),
           const SizedBox(height: 12),
