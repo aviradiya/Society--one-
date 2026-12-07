@@ -126,7 +126,7 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
 
   String noticeMessage(Map<String, dynamic> n) {
     final icon = n['priority'] == 'emergency' ? '🚨' : n['priority'] == 'important' ? '📌' : '📢';
-    return '$icon *${n['title']}*\n\n${n['body']}\n\n— Society office (also in the Society One app)';
+    return '$icon *${n['title']}*\n\n${n['body']}\n\n— Society office (also in the DigiNest app)';
   }
 
   Future<void> withdraw(Map<String, dynamic> n) async {

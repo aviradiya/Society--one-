@@ -163,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.info_outline),
             onPressed: () => showAboutDialog(
               context: context,
-              applicationName: 'Society One',
+              applicationName: 'DigiNest',
               applicationVersion: '0.1.0+$_buildNumber',
               children: [
                 const SizedBox(height: 8),

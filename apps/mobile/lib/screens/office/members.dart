@@ -125,8 +125,8 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   }
 
   Future<void> showInvitationCode(String phone, String role, String secret, String? expiresAt) async {
-    final text = 'Namaste 🙏 You are invited to our society on the Society One app as $role.\n\n'
-        '1. Install the Society One app\n'
+    final text = 'Namaste 🙏 You are invited to our society on the DigiNest app as $role.\n\n'
+        '1. Install the DigiNest app\n'
         '2. Log in with this mobile number: $phone\n'
         '3. Paste this invitation code and tap Join:\n\n$secret\n\n'
         'The code works once and expires on ${shortDate(expiresAt)}.';

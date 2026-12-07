@@ -89,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        BrandHeader(title: 'Society One', subtitle: tr(context, 'Your society, on your phone')),
+        BrandHeader(title: 'DigiNest', subtitle: 'Smart society solution'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Card(

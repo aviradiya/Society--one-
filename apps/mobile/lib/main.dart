@@ -47,7 +47,7 @@ class SocietyOneApp extends StatelessWidget {
     return ValueListenableBuilder<Locale>(
       valueListenable: appLocale,
       builder: (context, locale, _) => MaterialApp(
-        title: 'Society One',
+        title: 'DigiNest',
         locale: locale,
         supportedLocales: supportedAppLocales,
         // Real MaterialLocalizations for every supported language. Missing these was why switching

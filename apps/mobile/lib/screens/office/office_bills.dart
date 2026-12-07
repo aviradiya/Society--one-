@@ -104,14 +104,14 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   }
 
   String billsReadyMessage(DateTime due) =>
-      '🧾 *Maintenance bills for ${monthLabel(month)}* are ready in the Society One app.\n\n'
+      '🧾 *Maintenance bills for ${monthLabel(month)}* are ready in the DigiNest app.\n\n'
       'Please pay by *${isoDay(due)}* with the "Pay by UPI" button in the app, then enter the UTR.\n'
       'Paid already? Ignore this message. 🙏';
 
   /// Group reminder never lists flats or amounts — dues stay private.
   String reminderMessage(int pendingFlats) =>
       '🔔 *Reminder: ${monthLabel(month)} maintenance*\n\n'
-      '$pendingFlats flats have not paid yet. Please open the Society One app → Bills → Pay by UPI.\n'
+      '$pendingFlats flats have not paid yet. Please open the DigiNest app → Bills → Pay by UPI.\n'
       'If you have already paid, please enter your UTR in the app so the office can confirm. 🙏';
 
   Future<void> recordPayment(Map<String, dynamic> inv) async {

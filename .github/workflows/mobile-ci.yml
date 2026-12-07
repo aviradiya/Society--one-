@@ -60,7 +60,7 @@ jobs:
           grep -q 'android:scheme="upi"' "$MANIFEST" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="upi"/>\n        </intent>\n    </queries>\n</manifest>#' "$MANIFEST"
           grep -n "upi\|INTERNET" "$MANIFEST"
           # Show "Society One" (not "society_one") under the icon and in the installer.
-          sed -i 's/android:label="society_one"/android:label="Society One"/' "$MANIFEST"
+          sed -i 's/android:label="society_one"/android:label="DigiNest"/' "$MANIFEST"
           grep -n 'android:label' "$MANIFEST"
 
       # Permanent app signature. Secret ANDROID_SIGNING_KEY = "<password>:<base64 of the .jks keystore>".
