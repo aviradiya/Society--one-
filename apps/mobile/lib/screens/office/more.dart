@@ -275,7 +275,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final children = <Widget>[
       Row(children: [
         IconButton(onPressed: () { setState(() => month = DateTime(month.year, month.month - 1)); load(); }, icon: const Icon(Icons.chevron_left)),
-        Expanded(child: Text(monthLabel(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
+        Expanded(child: Text(monthLabelTr(context, month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
         IconButton(onPressed: () { setState(() => month = DateTime(month.year, month.month + 1)); load(); }, icon: const Icon(Icons.chevron_right)),
       ]),
     ];

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../localization.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
@@ -58,21 +59,21 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
 
   Future<void> createBills() async {
     var due = DateTime(month.year, month.month, 10);
-    final go = await showFormSheet<bool>(context, title: 'Create bills · ${monthLabel(month)}', builder: (ctx, setSheet) => Column(
+    final go = await showFormSheet<bool>(context, title: '${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('One bill for every active flat, using the charges in More → Monthly charges. A flat is never billed twice for the same month.'),
+        Text(tr(context, 'One bill for every active flat, using the charges in More → Monthly charges. A flat is never billed twice for the same month.')),
         fieldGap,
         OutlinedButton.icon(
           icon: const Icon(Icons.event),
-          label: Text('Due date: ${isoDay(due)}'),
+          label: Text('${tr(context, 'Due date:')} ${isoDay(due)}'),
           onPressed: () async {
             final picked = await showDatePicker(context: ctx, initialDate: due, firstDate: DateTime(month.year, month.month), lastDate: DateTime(month.year + 1, 12, 31));
             if (picked != null) setSheet(() => due = picked);
           },
         ),
         fieldGap,
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create bills for all flats')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(context, 'Create bills for all flats'))),
       ],
     ));
     if (go != true || !mounted) return;
@@ -84,17 +85,17 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
     final r = result ?? {};
     final missing = (r['skippedMissingArea'] as List?)?.join(', ') ?? '';
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Bills created'),
+      title: Text(tr(context, 'Bills created')),
       content: Text([
-        '${r['created'] ?? 0} new bills · total ${rupees(r['totalPaise'])}',
-        if ((r['alreadyBilled'] as num? ?? 0) > 0) '${r['alreadyBilled']} flats were already billed.',
-        if (missing.isNotEmpty) 'Skipped (sq.ft. area missing): $missing',
+        '${r['created'] ?? 0} ${tr(context, 'new bills')} · ${tr(context, 'Total')} ${rupees(r['totalPaise'])}',
+        if ((r['alreadyBilled'] as num? ?? 0) > 0) '${r['alreadyBilled']} ${tr(context, 'flats were already billed.')}',
+        if (missing.isNotEmpty) '${tr(context, 'Skipped (area missing):')} $missing',
       ].join('\n\n')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(context, 'OK'))),
         FilledButton.icon(
           icon: const Icon(Icons.share),
-          label: const Text('Tell the WhatsApp group'),
+          label: Text(tr(context, 'Tell the WhatsApp group')),
           onPressed: () { Navigator.pop(ctx); shareToWhatsApp(context, billsReadyMessage(due)); },
         ),
       ],
@@ -118,45 +119,45 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
     final amount = TextEditingController(text: (payable / 100).toStringAsFixed(0));
     final reference = TextEditingController();
     var method = 'cash';
-    final go = await showFormSheet<bool>(context, title: 'Payment from flat ${inv['unitNumber']}', builder: (ctx, setSheet) => Column(
+    final go = await showFormSheet<bool>(context, title: '${tr(context, 'Payment from flat')} ${inv['unitNumber']}', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Due ${rupees(payable)}'),
+        Text('${tr(context, 'Due')} ${rupees(payable)}'),
         fieldGap,
-        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box('Amount received', prefix: '₹ ')),
+        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(context, 'Amount received'), prefix: '₹ ')),
         fieldGap,
         Wrap(spacing: 8, children: [
           for (final e in paymentMethods.entries)
-            ChoiceChip(label: Text(e.value), selected: method == e.key, onSelected: (_) => setSheet(() => method = e.key)),
+            ChoiceChip(label: Text(tr(context, e.value)), selected: method == e.key, onSelected: (_) => setSheet(() => method = e.key)),
         ]),
         fieldGap,
-        TextField(controller: reference, decoration: box(method == 'cheque' ? 'Cheque number' : 'UTR / reference', hint: method == 'cash' ? 'Optional' : null)),
+        TextField(controller: reference, decoration: box(method == 'cheque' ? tr(context, 'Cheque number') : tr(context, 'UTR / reference'), hint: method == 'cash' ? tr(context, 'Optional') : null)),
         fieldGap,
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save payment')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(context, 'Save payment'))),
       ],
     ));
     if (go != true || !mounted) return;
     final paise = toPaise(amount.text);
     if (paise == null) {
-      showMessage(context, 'Enter a valid amount');
+      showMessage(context, tr(context, 'Enter a valid amount'));
       return;
     }
     if ((method == 'upi' || method == 'bank_transfer') && reference.text.trim().isEmpty) {
-      showMessage(context, 'UTR / reference is needed for UPI and bank transfer');
+      showMessage(context, tr(context, 'UTR / reference is needed for UPI and bank transfer'));
       return;
     }
     await attempt(context, () => Api.instance.post('/society/billing/payments', {
       'invoiceId': inv['invoiceId'], 'amountPaise': paise, 'method': method,
       'utrReference': reference.text.trim().isEmpty ? null : reference.text.trim(),
       'idempotencyKey': '${inv['invoiceId']}-${DateTime.now().millisecondsSinceEpoch}', 'verifyNow': true,
-    }), success: 'Payment saved. Bill updated.');
+    }), success: tr(context, 'Payment saved. Bill updated.'));
     load();
   }
 
   Future<void> cancelBill(Map<String, dynamic> inv) async {
-    final reason = await askText(context, 'Cancel bill of flat ${inv['unitNumber']}?', hint: 'Reason, e.g. flat empty');
+    final reason = await askText(context, '${tr(context, 'Cancel bill of flat')} ${inv['unitNumber']}?', hint: tr(context, 'Reason, e.g. flat empty'));
     if (reason == null || reason.isEmpty || !mounted) return;
-    await attempt(context, () => Api.instance.patch('/society/billing/invoices/${inv['invoiceId']}/void', {'reason': reason}), success: 'Bill cancelled.');
+    await attempt(context, () => Api.instance.patch('/society/billing/invoices/${inv['invoiceId']}/void', {'reason': reason}), success: tr(context, 'Bill cancelled.'));
     load();
   }
 
@@ -176,30 +177,30 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
         child: Row(children: [
           IconButton(onPressed: () => shiftMonth(-1), icon: const Icon(Icons.chevron_left)),
-          Expanded(child: Text(monthLabel(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
+          Expanded(child: Text(monthLabelTr(context, month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
           IconButton(onPressed: () => shiftMonth(1), icon: const Icon(Icons.chevron_right)),
         ]),
       ),
       if (list != null && list.isNotEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('Billed ${rupees(total)} · Paid ${rupees(paid)} · Due ${rupees(due)}', textAlign: TextAlign.center),
+          child: Text('${tr(context, 'Billed')} ${rupees(total)} · ${tr(context, 'Paid')} ${rupees(paid)} · ${tr(context, 'Due')} ${rupees(due)}', textAlign: TextAlign.center),
         ),
       if (isAdmin)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-          child: FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('Create bills for ${monthLabel(month)}')),
+          child: FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}')),
         ),
       if (list != null && list.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           child: Row(children: [
-            Expanded(child: WhatsAppShareButton(label: 'Bills ready', text: () {
+            Expanded(child: WhatsAppShareButton(label: tr(context, 'Bills ready'), text: () {
               final first = list.cast<Map>().map((i) => DateTime.tryParse('${i['dueDate']}')).whereType<DateTime>().toList();
               return billsReadyMessage(first.isEmpty ? DateTime(month.year, month.month, 10) : first.first);
             })),
             const SizedBox(width: 8),
-            Expanded(child: WhatsAppShareButton(label: 'Reminder', text: () => reminderMessage(
+            Expanded(child: WhatsAppShareButton(label: tr(context, 'Reminder'), text: () => reminderMessage(
                 list.cast<Map>().where((i) => i['status'] != 'void' && ((i['balancePaise'] as num?) ?? 0) > 0).length))),
           ]),
         ),
@@ -209,7 +210,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
     } else if (list == null) {
       children.add(const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())));
     } else if (list.isEmpty) {
-      children.add(const Padding(padding: EdgeInsets.all(32), child: Text('No bills for this month yet.', textAlign: TextAlign.center)));
+      children.add(Padding(padding: const EdgeInsets.all(32), child: Text(tr(context, 'No bills for this month yet.'), textAlign: TextAlign.center)));
     } else {
       for (final raw in list) {
         final inv = Map<String, dynamic>.from(raw as Map);
@@ -224,22 +225,22 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('Flat ${inv['unitNumber']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                Expanded(child: Text('${tr(context, 'Flat')} ${inv['unitNumber']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                 StatusChip(inv['status'] as String? ?? 'issued'),
               ]),
               const SizedBox(height: 4),
-              Text('Total ${rupees(inv['totalPaise'])} · Paid ${rupees(inv['paidPaise'])} · Due ${rupees(balance)}'),
-              Text('Due date ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
+              Text('${tr(context, 'Due date')} ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void')
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text('⏳ ${rupees(waiting)} paid by UPI, waiting for you to verify (Office tab)',
+                  child: Text('⏳ ${rupees(waiting)} ${tr(context, 'paid by UPI, waiting to verify')}',
                       style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
                 ),
               if (isAdmin && open)
                 Wrap(spacing: 4, children: [
-                  TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: const Text('Record payment')),
-                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(onPressed: () => cancelBill(inv), child: const Text('Cancel bill')),
+                  TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: Text(tr(context, 'Record payment'))),
+                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
                 ]),
             ]),
           ),

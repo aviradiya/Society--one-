@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'localization.dart';
 
 import 'api.dart';
 
@@ -39,7 +40,7 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(statusLabels[status] ?? status, style: TextStyle(color: color.shade800, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(tr(context, statusLabels[status] ?? status), style: TextStyle(color: color.shade800, fontSize: 12, fontWeight: FontWeight.w600)),
     );
   }
 }

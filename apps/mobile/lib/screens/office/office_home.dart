@@ -86,7 +86,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     } else if (error != null) {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
-      children.add(OfficeBanner(title: '${tr(context, greeting())} 👋', subtitle: '${widget.membership.societyName} · ${monthLabel(DateTime.now())}'));
+      children.add(OfficeBanner(title: '${tr(context, greeting())} 👋', subtitle: '${widget.membership.societyName} · ${monthLabelTr(context, DateTime.now())}'));
       if (toReview > 0) {
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
