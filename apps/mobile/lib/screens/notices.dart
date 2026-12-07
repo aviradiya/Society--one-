@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widgets.dart';
+import '../localization.dart';
 
 class NoticesScreen extends StatelessWidget {
   const NoticesScreen({super.key});
@@ -10,7 +11,7 @@ class NoticesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return LoadingList(
       load: () async => ((await Api.instance.get('/society/notices?pageSize=50')) as Map)['items'] as List,
-      empty: 'No notices right now.',
+      empty: tr(context, 'No notices right now.'),
       header: const FlatNoticesHeader(),
       itemBuilder: (context, n, refresh) {
         final priority = n['priority'] as String? ?? 'normal';
@@ -25,7 +26,7 @@ class NoticesScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text(n['body'] as String),
               const SizedBox(height: 8),
-              Text('${n['createdByName'] ?? 'Society office'} · ${shortDateTime(n['publishedAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${n['createdByName'] ?? tr(context, 'Society office')} · ${shortDateTime(n['publishedAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
         );

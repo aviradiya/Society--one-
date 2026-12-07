@@ -10,6 +10,7 @@ import 'screens/home.dart';
 import 'screens/join.dart';
 import 'screens/login.dart';
 import 'theme.dart';
+import 'localization.dart';
 
 /// Firebase settings are passed at build time with --dart-define so no keys live in the code.
 const _firebaseOptions = FirebaseOptions(
@@ -21,6 +22,7 @@ const _firebaseOptions = FirebaseOptions(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadAppLocale();
   String? setupError;
   if (_firebaseOptions.apiKey.isEmpty || _firebaseOptions.appId.isEmpty || apiBaseUrl.isEmpty) {
     setupError = 'This app is not set up yet.\nFirebase and API details must be added when building it.';
@@ -41,13 +43,18 @@ class SocietyOneApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Society One',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      home: setupError != null
-          ? Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center))))
-          : const AuthGate(),
+    return ValueListenableBuilder<Locale>(
+      valueListenable: appLocale,
+      builder: (context, locale, _) => MaterialApp(
+        title: 'Society One',
+        locale: locale,
+        supportedLocales: supportedAppLocales,
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(),
+        home: setupError != null
+            ? Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center))))
+            : const AuthGate(),
+      ),
     );
   }
 }

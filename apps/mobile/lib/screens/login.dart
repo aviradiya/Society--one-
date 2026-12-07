@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets.dart';
 import '../theme.dart';
+import '../localization.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -73,6 +74,25 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: ListView(padding: EdgeInsets.zero, children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 16, top: 8),
+            child: PopupMenuButton<String>(
+              tooltip: tr(context, 'Language'),
+              onSelected: (code) => setAppLocale(Locale(code)),
+              itemBuilder: (context) => [
+                for (final locale in supportedAppLocales)
+                  PopupMenuItem(value: locale.languageCode, child: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode)),
+              ],
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.translate, size: 20),
+                const SizedBox(width: 6),
+                Text(tr(context, 'Language')),
+              ]),
+            ),
+          ),
+        ),
         const BrandHeader(title: 'Society One', subtitle: 'Your society, on your phone'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
@@ -80,13 +100,13 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(verificationId == null ? 'Login with mobile number' : 'Enter the OTP', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                Text(verificationId == null ? tr(context, 'Login with mobile number') : tr(context, 'Enter the OTP'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 Text(verificationId == null ? 'We will send a 6-digit code by SMS.' : 'Sent to ${phone.text}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.black54)),
                 const SizedBox(height: 20),
                 TextField(
                   controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
-                  decoration: const InputDecoration(labelText: 'Mobile number', prefixIcon: Icon(Icons.phone_iphone)),
+                  decoration: InputDecoration(labelText: tr(context, 'Mobile number'), prefixIcon: const Icon(Icons.phone_iphone)),
                 ),
                 if (verificationId != null) ...[
                   const SizedBox(height: 16),
@@ -99,10 +119,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: busy ? null : (verificationId == null ? sendOtp : verify),
-                  child: Text(busy ? 'Please wait…' : verificationId == null ? 'Send OTP' : 'Login'),
+                  child: Text(busy ? 'Please wait…' : verificationId == null ? tr(context, 'Send OTP') : tr(context, 'Login')),
                 ),
                 if (verificationId != null)
-                  TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: const Text('Change number')),
+                  TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); }), child: Text(tr(context, 'Change number'))),
               ]),
             ),
           ),
