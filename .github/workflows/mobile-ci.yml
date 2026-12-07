@@ -7,6 +7,11 @@ on:
     paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
   workflow_dispatch:
 
+# Avoid spending runner minutes on duplicate or superseded mobile builds.
+concurrency:
+  group: society-one-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest
