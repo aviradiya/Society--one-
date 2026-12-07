@@ -93,7 +93,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           color: Colors.orange.shade50,
           child: ListTile(
             leading: const Icon(Icons.visibility_off_outlined, color: Colors.deepOrange),
-            title: Text('$toReview anonymous complaint${toReview > 1 ? 's' : ''} waiting for you'),
+            title: Text('$toReview ${tr(context, 'anonymous complaint waiting')}'),
             subtitle: Text(tr(context, 'Open the Complaints tab to accept or reject')),
           ),
         ));
@@ -102,16 +102,16 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;
         children.add(StatGrid(children: [
-          StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} bills', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
+          StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
           StatBox(label: tr(context, 'Collected'), value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
           StatBox(label: tr(context, 'Expenses'), value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
           StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
               accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
-          StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} flats', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
-          StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} payments', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
+          StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
+          StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
         ]));
       }
-      children.add(SectionTitle('UPI payments to check', trailing: Text('${payments.length}')));
+      children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
       if (payments.isEmpty) {
         children.add(Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr(context, 'No payments waiting. 👍'))));
       }
