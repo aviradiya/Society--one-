@@ -47,7 +47,7 @@ jobs:
         run: |
           test -f "$FILE"
           # Dropping a constraint removes a rule, not data, so DROP CONSTRAINT is allowed; anything that removes data is not.
-          if sed 's/DROP CONSTRAINT IF EXISTS//Ig' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
+          if sed -e 's/DROP CONSTRAINT IF EXISTS//Ig' -e 's/ON DELETE CASCADE//Ig' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
             echo "::error::$FILE contains a destructive statement. Refusing to run it here."
             exit 1
           fi
