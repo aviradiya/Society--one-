@@ -25,5 +25,5 @@ BEGIN
  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='society_app') THEN
   GRANT SELECT, INSERT, UPDATE ON society_polls, society_poll_options, society_poll_votes TO society_app;
  END IF;
-END $;
+END $grant$;
 COMMIT;
