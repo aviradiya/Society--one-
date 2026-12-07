@@ -132,9 +132,8 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          IconButton(
-            tooltip: tr(context, 'Language'),
-            icon: const Icon(Icons.language),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: () async {
               await showDialog<void>(
                 context: context,
@@ -157,6 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
+            child: Text(tr(context, 'Language')),
           ),
           IconButton(
             tooltip: 'App build information',

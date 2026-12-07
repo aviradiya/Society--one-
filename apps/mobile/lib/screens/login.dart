@@ -85,11 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 for (final locale in supportedAppLocales)
                   PopupMenuItem(value: locale.languageCode, child: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode)),
               ],
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.language, size: 20),
-                const SizedBox(width: 6),
-                Text(tr(context, 'Language')),
-              ]),
+              child: Text(tr(context, 'Language')),
             ),
           ),
         ),
