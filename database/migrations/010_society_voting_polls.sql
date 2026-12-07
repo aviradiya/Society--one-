@@ -18,4 +18,12 @@ CREATE TABLE IF NOT EXISTS society_poll_votes (
  CONSTRAINT fk_poll_vote_option FOREIGN KEY(poll_id,option_id) REFERENCES society_poll_options(poll_id,id) ON DELETE CASCADE,
  CONSTRAINT uq_poll_one_vote_per_unit UNIQUE(poll_id,unit_id));
 CREATE INDEX IF NOT EXISTS idx_poll_votes_results ON society_poll_votes(poll_id,option_id);
+-- The API login was created before these new tables existed, so its earlier
+-- GRANT ON ALL TABLES did not include them. Keep this migration re-runnable.
+DO $
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='society_app') THEN
+  GRANT SELECT, INSERT, UPDATE ON society_polls, society_poll_options, society_poll_votes TO society_app;
+ END IF;
+END $;
 COMMIT;
