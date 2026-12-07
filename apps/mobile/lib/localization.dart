@@ -29,6 +29,11 @@ Future<void> setAppLocale(Locale locale) async {
 
 const _translations = <String, Map<String, String>>{
   'hi': {
+    'anonymous complaint waiting': 'गुमनाम शिकायत आपके इंतज़ार में',
+    'bills': 'बिल',
+    'flats': 'फ्लैट',
+    'payments': 'भुगतान',
+    'UPI payments to check': 'जाँचने के लिए UPI भुगतान',
     'Deficit': 'घाटा',
     'My flat': 'मेरा फ्लैट',
     'My bills': 'मेरे बिल',
@@ -122,6 +127,11 @@ const _translations = <String, Map<String, String>>{
     'Try again': 'फिर कोशिश करें',
   },
   'gu': {
+    'anonymous complaint waiting': 'અનામી ફરિયાદ ચકાસવાની બાકી',
+    'bills': 'બિલ',
+    'flats': 'ફ્લેટ',
+    'payments': 'પેમેન્ટ',
+    'UPI payments to check': 'ચકાસવા માટેનાં UPI પેમેન્ટ',
     'Deficit': 'ખોટ',
     'My flat': 'મારો ફ્લેટ',
     'My bills': 'મારાં બિલ',
@@ -215,6 +225,11 @@ const _translations = <String, Map<String, String>>{
     'Try again': 'ફરી પ્રયાસ કરો',
   },
   'mr': {
+    'anonymous complaint waiting': 'निनावी तक्रार तुमच्या प्रतीक्षेत',
+    'bills': 'बिले',
+    'flats': 'फ्लॅट',
+    'payments': 'पेमेंट',
+    'UPI payments to check': 'तपासण्यासाठी UPI पेमेंट',
     'Deficit': 'तूट',
     'My flat': 'माझा फ्लॅट',
     'My bills': 'माझी बिले',
