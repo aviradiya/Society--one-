@@ -18,6 +18,7 @@ import 'office/office_home.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
+import '../localization.dart';
 
 const _buildCommit = String.fromEnvironment('BUILD_COMMIT', defaultValue: 'unknown');
 const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local');
@@ -127,10 +128,36 @@ class _HomeScreenState extends State<HomeScreen> {
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(m.societyName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(m.isGuard ? 'Guard' : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? 'Society office' : 'Member')),
+          Text(m.isGuard ? tr(context, 'Guard') : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member'))),
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
+          IconButton(
+            tooltip: tr(context, 'Language'),
+            icon: const Icon(Icons.translate),
+            onPressed: () async {
+              await showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: Text(tr(dialogContext, 'Choose language')),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final locale in supportedAppLocales)
+                        ListTile(
+                          title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
+                          trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
+                          onTap: () async {
+                            await setAppLocale(locale);
+                            if (dialogContext.mounted) Navigator.pop(dialogContext);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'App build information',
             icon: const Icon(Icons.info_outline),
@@ -146,14 +173,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Logout',
+            tooltip: tr(context, 'Logout'),
             icon: const Icon(Icons.logout),
             onPressed: () async {
               final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-                title: const Text('Log out?'),
+                title: Text(tr(ctx, 'Log out?')),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes')),
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(ctx, 'No'))),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(ctx, 'Yes'))),
                 ],
               ));
               if (ok == true) widget.onLogout();
@@ -168,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: NavigationBar(
           selectedIndex: current,
           onDestinationSelected: (i) => setState(() => index = i),
-          destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: t.$1)],
+          destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: tr(context, t.$1))],
         ),
       ),
     );
