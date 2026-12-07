@@ -134,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             tooltip: tr(context, 'Language'),
-            icon: const Icon(Icons.translate),
+            icon: const Icon(Icons.language),
             onPressed: () async {
               await showDialog<void>(
                 context: context,
