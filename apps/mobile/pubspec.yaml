@@ -9,6 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Supplies MaterialLocalizations for hi/gu/mr/en. Without it, selecting a non-English
+  # language leaves Material widgets (e.g. NavigationBar) with no localizations, so they throw
+  # at build and the release ErrorWidget paints a grey box over the bottom navigation.
+  flutter_localizations:
+    sdk: flutter
   firebase_core: ^3.6.0
   firebase_auth: ^5.3.1
   firebase_messaging: ^15.1.3
