@@ -100,8 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final m = widget.membership;
     final tabs = m.isGuard
         ? <(String, IconData, Widget)>[
-            ('Gate', Icons.shield_outlined, const GateScreen()),
-            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+            ('Visitor Entry', Icons.door_front_door_outlined, const GateScreen()),
           ]
         : m.isOffice
         // Society office (admin / committee): everything the web panel did, inside the app.
