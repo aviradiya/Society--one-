@@ -106,7 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 20),
                 TextField(
                   controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
-                  decoration: const InputDecoration(labelText: tr(context, 'Mobile number'), prefixIcon: Icon(Icons.phone_iphone)),
+                  decoration: InputDecoration(labelText: tr(context, 'Mobile number'), prefixIcon: const Icon(Icons.phone_iphone)),
                 ),
                 if (verificationId != null) ...[
                   const SizedBox(height: 16),
