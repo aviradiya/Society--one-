@@ -2,8 +2,20 @@ name: Society One API CI
 on:
   push:
     branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/api-ci.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/api-ci.yml"
+
+# Cancel an older API check if a newer commit arrives before it finishes.
+concurrency:
+  group: society-one-api-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   api:
     runs-on: ubuntu-latest
