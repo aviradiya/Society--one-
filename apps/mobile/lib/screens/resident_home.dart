@@ -102,10 +102,14 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     _loadVisitors();
   }
 
-  Widget _card({required IconData icon, required Color color, required String title, required List<Widget> children, Color? background}) {
+  Widget _card({required IconData icon, required Color color, required String title, required List<Widget> children, Color? background, Color? borderColor}) {
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: borderColor == null ? BorderSide.none : BorderSide(color: borderColor, width: 1.8),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -193,6 +197,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     return _card(
       icon: paid ? Icons.check_circle : Icons.receipt_long_outlined,
       color: tone,
+      borderColor: !paid && waiting <= 0 ? Colors.red : null,
       title: '${tr(context, 'Maintenance')} · ${billMonth(context, b['billingPeriod'] as String?)}',
       children: [
         if (paid)
