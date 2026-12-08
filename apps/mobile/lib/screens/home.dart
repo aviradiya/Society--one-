@@ -81,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final type = message.data['type'];
     if (type != 'notice') return;
     final title = message.notification?.title ?? 'New notice';
-    final body = message.notification?.body ?? 'A new society notice is available.'
+    final body = message.notification?.body ?? 'A new society notice is available.';
     setState(() {
       _pushUpdates.insert(0, {'title': title, 'body': body, 'type': type});
       if (_pushUpdates.length > 10) _pushUpdates.removeLast();
