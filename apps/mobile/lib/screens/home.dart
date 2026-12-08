@@ -43,7 +43,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final subs = <StreamSubscription<RemoteMessage>>[];
   final List<Map<String, String>> _pushUpdates = [];
   bool _updatesLoading = false;
-  bool _updatesReady = false;
 
   String get _updatesStorageKey {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? 'unknown-user';
@@ -67,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       // A corrupt local cache must not prevent the home screen from opening.
     }
-    if (mounted) setState(() => _updatesReady = true);
+    if (mounted) setState(() {});
   }
 
   Future<void> _saveUpdates() async {
