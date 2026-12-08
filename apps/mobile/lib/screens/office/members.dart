@@ -380,10 +380,11 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
             Builder(builder: (context) {
               final m = Map<String, dynamic>.from(raw as Map);
               final active = m['status'] == 'active';
+              final hasName = (m['name'] as String?)?.isNotEmpty == true;
               return ListTile(
                 title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String,
                     style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
-                subtitle: Text('${tr(context, roleLabels[m['role']] ?? m['role'])} · ${m['unit'] != null ? '${tr(context, 'Flat')} ${m['unit']}' : tr(context, 'No flat')} · ${m['phone']}${active ? '' : ' · ${tr(context, 'Removed')}'}'),
+                subtitle: Text('${tr(context, roleLabels[m['role']] ?? m['role'])} · ${m['unit'] != null ? '${tr(context, 'Flat')} ${m['unit']}' : tr(context, 'No flat')}${hasName ? ' · ${m['phone']}' : ''}${active ? '' : ' · ${tr(context, 'Removed')}'}'),
                 trailing: PopupMenuButton<String>(
                   onSelected: (choice) {
                     if (choice == 'flat') changeFlat(m);

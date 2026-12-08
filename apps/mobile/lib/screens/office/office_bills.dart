@@ -189,7 +189,11 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       if (isAdmin)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-          child: FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}')),
+          // Once this month's bills exist, a big button invited making them again by mistake.
+          // It stays (as a light button) for flats added later; the server never bills a flat twice.
+          child: list != null && list.isNotEmpty
+              ? OutlinedButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text(tr(context, 'Bill newly added flats')))
+              : FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}')),
         ),
       if (list != null && list.isNotEmpty)
         Padding(
@@ -240,7 +244,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               if (isAdmin && open)
                 Wrap(spacing: 4, children: [
                   TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: Text(tr(context, 'Record payment'))),
-                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
+                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red), onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
                 ]),
             ]),
           ),
