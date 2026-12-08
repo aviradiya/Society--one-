@@ -266,7 +266,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: () => widget.goTo('Complaints'),
-              child: Text(tr(context, 'My complaints')),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'My complaints'), maxLines: 1)),
             ),
           ),
           const SizedBox(width: 12),
@@ -275,7 +275,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: () => widget.goTo('Complaints'),
               icon: const Icon(Icons.add),
-              label: Text(tr(context, 'New complaint')),
+              label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'New complaint'), maxLines: 1)),
             ),
           ),
         ]),
