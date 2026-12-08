@@ -15,7 +15,6 @@ class OfficeHomeScreen extends StatefulWidget {
 }
 
 class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
-  Map<String, dynamic>? summary;
   List<dynamic> payments = [];
   String? error;
   bool loading = true;
@@ -36,14 +35,10 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
   }
 
   Future<void> load() async {
-    final now = DateTime.now();
-    final from = '${isoMonth(now)}-01';
     try {
-      final s = await Api.instance.get('/society/reports/summary?from=$from&to=${isoDay(now)}') as Map;
       final p = await Api.instance.get('/society/billing/payments?status=claimed&pageSize=100') as Map;
       if (!mounted) return;
       setState(() {
-        summary = Map<String, dynamic>.from(s);
         payments = p['items'] as List? ?? [];
         error = null;
         loading = false;
@@ -79,21 +74,6 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
       children.add(OfficeBanner(title: '', subtitle: '${widget.membership.societyName} · ${monthLabelTr(context, DateTime.now())}'));
-      children.add(SectionTitle(tr(context, 'This month')));
-      if (s != null) {
-        final net = (s['netPaise'] as num?) ?? 0;
-        children.add(StatGrid(children: [
-          StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
-          StatBox(label: tr(context, 'Collected'), value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
-          StatBox(label: tr(context, 'Expenses'), value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
-          StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
-              accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
-          StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
-          // Online UPI was removed; this only shows if old UPI payments are still waiting.
-          if (((s['pendingVerificationCount'] as num?) ?? 0) > 0)
-            StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
-        ]));
-      }
       children.add(const ExpenseChecklist());
       // Online UPI was removed; the list only appears if old UPI payments are still waiting.
       if (payments.isNotEmpty) children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
