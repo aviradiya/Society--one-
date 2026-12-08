@@ -281,15 +281,16 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          IconButton(
-            tooltip: 'Society Updates',
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: _updatesLoading ? null : _openSocietyUpdates,
             icon: _updatesLoading
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : Badge(
                     isLabelVisible: _hasNewUpdates,
-                    child: const Icon(Icons.notifications_outlined),
+                    child: const Icon(Icons.notifications_outlined, size: 18),
                   ),
+            label: const Text('Society Updates'),
           ),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.white),
