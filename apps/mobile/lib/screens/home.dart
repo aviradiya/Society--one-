@@ -37,6 +37,106 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Tab names as last built, so a tapped notification can open the right tab.
   List<String> labels = const [];
   final subs = <StreamSubscription<RemoteMessage>>[];
+  final List<Map<String, String>> _pushUpdates = [];
+  bool _updatesLoading = false;
+
+  bool get _hasNewUpdates => _pushUpdates.isNotEmpty;
+
+  void _rememberPushUpdate(RemoteMessage message) {
+    final type = message.data['type'];
+    if (type != 'notice' && type != 'complaint') return;
+    final title = type == 'complaint'
+        ? 'New complaint'
+        : (message.notification?.title ?? 'New notice');
+    final body = type == 'complaint'
+        ? 'A new complaint has been submitted. Open DigiNest for updates.'
+        : (message.notification?.body ?? 'A new society notice is available.');
+    setState(() {
+      _pushUpdates.insert(0, {'title': title, 'body': body, 'type': type});
+      if (_pushUpdates.length > 10) _pushUpdates.removeLast();
+    });
+  }
+
+  Future<void> _openSocietyUpdates() async {
+    if (_updatesLoading) return;
+    setState(() => _updatesLoading = true);
+    List<Map<String, dynamic>> notices = [];
+    try {
+      final response = await Api.instance.get('/society/notices?pageSize=8') as Map;
+      notices = (response['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    } catch (_) {
+      // Push updates remain available even if the notices endpoint is offline.
+    }
+    if (!mounted) return;
+    setState(() => _updatesLoading = false);
+    final pushItems = List<Map<String, String>>.from(_pushUpdates);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.65,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('Society Updates', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+              if (pushItems.isNotEmpty) ...[
+                const Text('New activity', style: TextStyle(fontWeight: FontWeight.w600)),
+                for (final item in pushItems)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(item['type'] == 'complaint' ? Icons.build_outlined : Icons.campaign_outlined),
+                    title: Text(item['title'] ?? 'Society update'),
+                    subtitle: Text(item['body'] ?? ''),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      final target = item['type'] == 'complaint' ? 'Complaints' : 'Notices';
+                      final tab = labels.indexOf(target);
+                      if (tab >= 0 && mounted) setState(() => index = tab);
+                    },
+                  ),
+                const Divider(),
+              ],
+              const Text('Recent notices', style: TextStyle(fontWeight: FontWeight.w600)),
+              if (notices.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text('No published notices available.'),
+                ),
+              for (final notice in notices)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: Text(notice['title']?.toString() ?? 'Notice'),
+                  subtitle: Text(
+                    notice['body']?.toString() ?? '',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    final tab = labels.indexOf('Notices');
+                    if (tab >= 0 && mounted) setState(() => index = tab);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && pushItems.isNotEmpty) {
+      setState(() {
+        _pushUpdates.removeWhere((item) => pushItems.contains(item));
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -67,6 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final id = m.data['id'];
     // Whatever it was about (bill, payment, complaint, notice), open lists reload.
     dataChanged.value++;
+    _rememberPushUpdate(m);
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
     if (foreground && type == 'visitor') Push.ring();
     if (widget.membership.isGuard) {
@@ -132,6 +233,16 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
+          IconButton(
+            tooltip: 'Society Updates',
+            onPressed: _updatesLoading ? null : _openSocietyUpdates,
+            icon: _updatesLoading
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : Badge(
+                    isLabelVisible: _hasNewUpdates,
+                    child: const Icon(Icons.notifications_outlined),
+                  ),
+          ),
           IconButton(
             tooltip: tr(context, 'Language'),
             icon: const Icon(Icons.translate),
