@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -39,8 +43,41 @@ class _HomeScreenState extends State<HomeScreen> {
   final subs = <StreamSubscription<RemoteMessage>>[];
   final List<Map<String, String>> _pushUpdates = [];
   bool _updatesLoading = false;
+  bool _updatesReady = false;
+
+  String get _updatesStorageKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? 'unknown-user';
+    return 'diginest_society_updates_${widget.membership.societyId}_$uid';
+  }
 
   bool get _hasNewUpdates => _pushUpdates.isNotEmpty;
+
+  Future<void> _loadSavedUpdates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_updatesStorageKey);
+      if (saved != null) {
+        final decoded = jsonDecode(saved);
+        if (decoded is List) {
+          _pushUpdates
+            ..clear()
+            ..addAll(decoded.whereType<Map>().map((item) => Map<String, String>.from(item)));
+        }
+      }
+    } catch (_) {
+      // A corrupt local cache must not prevent the home screen from opening.
+    }
+    if (mounted) setState(() => _updatesReady = true);
+  }
+
+  Future<void> _saveUpdates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_updatesStorageKey, jsonEncode(_pushUpdates));
+    } catch (_) {
+      // Push notifications and the rest of the app continue if local storage is unavailable.
+    }
+  }
 
   void _rememberPushUpdate(RemoteMessage message) {
     final type = message.data['type'];
@@ -55,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _pushUpdates.insert(0, {'title': title, 'body': body, 'type': type});
       if (_pushUpdates.length > 10) _pushUpdates.removeLast();
     });
+    unawaited(_saveUpdates());
   }
 
   Future<void> _openSocietyUpdates() async {
@@ -135,12 +173,14 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _pushUpdates.removeWhere((item) => pushItems.contains(item));
       });
+      await _saveUpdates();
     }
   }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadSavedUpdates());
     try {
       subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
       subs.add(FirebaseMessaging.onMessageOpenedApp.listen((m) => _handle(m, foreground: false)));
@@ -233,16 +273,17 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          IconButton(
-            tooltip: 'Society Updates',
-            onPressed: _updatesLoading ? null : _openSocietyUpdates,
-            icon: _updatesLoading
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : Badge(
-                    isLabelVisible: _hasNewUpdates,
-                    child: const Icon(Icons.notifications_outlined),
-                  ),
-          ),
+          if (_hasNewUpdates || _updatesLoading)
+            IconButton(
+              tooltip: 'Society Updates',
+              onPressed: _updatesLoading ? null : _openSocietyUpdates,
+              icon: _updatesLoading
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Badge(
+                      isLabelVisible: _hasNewUpdates,
+                      child: const Icon(Icons.notifications_outlined),
+                    ),
+            ),
           IconButton(
             tooltip: tr(context, 'Language'),
             icon: const Icon(Icons.translate),
