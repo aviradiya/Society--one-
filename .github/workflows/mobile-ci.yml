@@ -120,6 +120,8 @@ jobs:
           echo "Permanent signing key in use."
 
       - run: flutter pub get
+      - name: Generate app launcher icon (DigiNest)
+        run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 
