@@ -7,10 +7,8 @@ import 'office_widgets.dart';
 
 /// This month's payments the society has to make, red until paid and green once paid.
 ///
-/// No setup screen: the list is learnt from what was paid before.
-/// - Monthly: anything paid last month (salaries, electricity…) is expected again this month.
-/// - Yearly: anything paid around this time last year (fire safety, lift renewal…) that is not monthly.
-/// Tapping a red row records the payment with last time's amount filled in.
+/// Only the current month. No setup screen: whatever was paid last month (salaries, electricity…)
+/// is expected again this month. Tapping a red row records the payment with last time's amount filled in.
 class ExpenseChecklist extends StatefulWidget {
   const ExpenseChecklist({super.key});
   @override
@@ -18,9 +16,8 @@ class ExpenseChecklist extends StatefulWidget {
 }
 
 class _Row {
-  _Row(this.last, {required this.yearly});
+  _Row(this.last);
   final Map<String, dynamic> last;
-  final bool yearly;
   Map<String, dynamic>? paidNow;
 }
 
@@ -57,20 +54,15 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
       final results = await Future.wait([
         _expenses(thisStart, thisEnd),
         _expenses(DateTime(now.year, now.month - 1), DateTime(now.year, now.month, 0)),
-        // Last year: this month and next month, so a renewal shows up a few weeks early.
-        _expenses(DateTime(now.year - 1, now.month), DateTime(now.year - 1, now.month + 2, 0)),
       ]);
-      final thisMonth = results[0], lastMonth = results[1], lastYear = results[2];
+      final thisMonth = results[0], lastMonth = results[1];
       final list = <String, _Row>{};
       for (final e in lastMonth) {
-        list.putIfAbsent(_key(e), () => _Row(e, yearly: false));
-      }
-      for (final e in lastYear) {
-        list.putIfAbsent(_key(e), () => _Row(e, yearly: true));
+        list.putIfAbsent(_key(e), () => _Row(e));
       }
       // Paid this month: turns its row green, or adds a green row for a one-off payment.
       for (final e in thisMonth) {
-        final row = list.putIfAbsent(_key(e), () => _Row(e, yearly: false));
+        final row = list.putIfAbsent(_key(e), () => _Row(e));
         row.paidNow ??= e;
       }
       final sorted = list.values.toList()
@@ -156,7 +148,6 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
             title: Text('${e['vendorName']}', style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text([
               tr(context, e['category'] as String? ?? ''),
-              if (row.yearly) tr(context, 'Yearly'),
               if (paid) shortDate('${_day(e['expenseDate'])}T12:00:00') else '${tr(context, 'Last time')} ${shortDate('${_day(row.last['expenseDate'])}T12:00:00')}',
             ].where((t) => t.isNotEmpty).join(' · ')),
             trailing: Text(rupees(e['amountPaise']), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color.shade800)),
