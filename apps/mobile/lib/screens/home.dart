@@ -276,25 +276,32 @@ class _HomeScreenState extends State<HomeScreen> {
         titleSpacing: 12,
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.societyName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(m.societyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           Text(m.isGuard ? tr(context, 'Guard') : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member'))),
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            onPressed: _updatesLoading ? null : _openSocietyUpdates,
-            icon: _updatesLoading
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : Badge(
-                    isLabelVisible: _hasNewUpdates,
-                    child: const Icon(Icons.notifications_outlined, size: 18),
-                  ),
-            label: const Text('Society Updates'),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            onPressed: () async {
+          if (MediaQuery.sizeOf(context).width < 520)
+            IconButton(
+              tooltip: 'Society Updates',
+              onPressed: _updatesLoading ? null : _openSocietyUpdates,
+              icon: _updatesLoading
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Badge(isLabelVisible: _hasNewUpdates, child: const Icon(Icons.notifications_outlined)),
+            )
+          else
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: _updatesLoading ? null : _openSocietyUpdates,
+              icon: _updatesLoading
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Badge(isLabelVisible: _hasNewUpdates, child: const Icon(Icons.notifications_outlined, size: 18)),
+              label: const Text('Society Updates'),
+            ),
+          if (MediaQuery.sizeOf(context).width < 520)
+            IconButton(
+              tooltip: tr(context, 'Language'),
+              onPressed: () async {
               await showDialog<void>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
@@ -316,8 +323,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
-            child: Text(tr(context, 'Language')),
-          ),
+              },
+              icon: const Icon(Icons.translate),
+            )
+          else
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () async {
+                await showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(tr(dialogContext, 'Choose language')),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final locale in supportedAppLocales)
+                          ListTile(
+                            title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
+                            trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
+                            onTap: () async {
+                              await setAppLocale(locale);
+                              if (dialogContext.mounted) Navigator.pop(dialogContext);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              child: Text(tr(context, 'Language')),
+            ),
           IconButton(
             tooltip: 'App build information',
             icon: const Icon(Icons.info_outline),
@@ -352,7 +387,9 @@ class _HomeScreenState extends State<HomeScreen> {
       // Large phone font settings made tab labels wrap ("Complaint / s"), so cap scaling here only.
       bottomNavigationBar: SafeArea(
         top: false,
-        child: NavigationBar(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0)),
+          child: NavigationBar(
           height: 80,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
@@ -367,6 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: tr(context, t.$1),
               ),
           ],
+          ),
         ),
       ),
     );
