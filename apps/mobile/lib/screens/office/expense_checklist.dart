@@ -127,7 +127,6 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
         final color = paid ? Colors.green : Colors.red;
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          color: color.shade50,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
           child: ListTile(
             onTap: paid ? null : () => pay(row),

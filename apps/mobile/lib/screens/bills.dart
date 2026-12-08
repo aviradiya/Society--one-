@@ -34,7 +34,6 @@ class _BillsScreenState extends State<BillsScreen> {
         final MaterialColor color = inv['status'] == 'void' ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
         return Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          color: color.shade50,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
           child: Padding(
             padding: const EdgeInsets.all(14),

@@ -193,7 +193,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     return _card(
       icon: paid ? Icons.check_circle : Icons.receipt_long_outlined,
       color: tone,
-      background: tone.shade50,
       title: '${tr(context, 'Maintenance')} · ${billMonth(context, b['billingPeriod'] as String?)}',
       children: [
         if (paid)

@@ -244,7 +244,6 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         final MaterialColor color = voided ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          color: color.shade50,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
