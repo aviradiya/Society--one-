@@ -18,6 +18,7 @@ class OfficeBillsScreen extends StatefulWidget {
 class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   List<dynamic>? invoices;
+  Map<String, dynamic>? summary;
   String? error;
 
   bool get isAdmin => widget.membership.role == 'society_admin';
@@ -36,7 +37,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   }
 
   Future<void> load() async {
-    setState(() { invoices = null; error = null; });
+    setState(() { invoices = null; summary = null; error = null; });
     try {
       // The server returns at most 100 per page; big societies need every page.
       final all = <dynamic>[];
@@ -46,7 +47,19 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         all.addAll(items);
         if (items.length < 100) break;
       }
-      if (mounted) setState(() => invoices = all);
+      Map<String, dynamic>? monthSummary;
+      try {
+        final from = '${isoMonth(month)}-01';
+        final to = isoDay(DateTime(month.year, month.month + 1, 0));
+        final data = await Api.instance.get('/society/reports/summary?from=$from&to=$to') as Map;
+        monthSummary = Map<String, dynamic>.from(data);
+      } catch (_) {
+        // Bills remain usable even if the optional monthly summary is unavailable.
+      }
+      if (mounted) setState(() {
+        invoices = all;
+        summary = monthSummary;
+      });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
@@ -187,11 +200,19 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
           IconButton(onPressed: () => shiftMonth(1), icon: const Icon(Icons.chevron_right)),
         ]),
       ),
-      if (list != null && list.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('${tr(context, 'Billed')} ${rupees(total)} · ${tr(context, 'Paid')} ${rupees(paid)} · ${tr(context, 'Due')} ${rupees(due)}', textAlign: TextAlign.center),
-        ),
+      if (summary != null)
+        SectionTitle(tr(context, 'This month')),
+      if (summary != null)
+        StatGrid(children: [
+          StatBox(label: tr(context, 'Billed'), value: rupees(summary!['billedPaise']), note: '${summary!['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
+          StatBox(label: tr(context, 'Collected'), value: rupees(summary!['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
+          StatBox(label: tr(context, 'Expenses'), value: rupees(summary!['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
+          StatBox(label: ((summary!['netPaise'] as num?) ?? 0) < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees((((summary!['netPaise'] as num?) ?? 0).abs())), icon: (((summary!['netPaise'] as num?) ?? 0) < 0) ? Icons.trending_down : Icons.trending_up,
+              accent: (((summary!['netPaise'] as num?) ?? 0) < 0) ? Colors.red.shade600 : Colors.teal.shade600),
+          StatBox(label: tr(context, 'Total dues'), value: rupees(summary!['outstandingPaise']), note: '${summary!['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
+          if (((summary!['pendingVerificationCount'] as num?) ?? 0) > 0)
+            StatBox(label: tr(context, 'To verify'), value: rupees(summary!['pendingVerificationPaise']), note: '${summary!['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
+        ]),
       if (list != null && list.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
