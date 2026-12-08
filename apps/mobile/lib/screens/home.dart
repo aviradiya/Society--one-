@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -37,9 +41,146 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> labels = const [];
   final subs = <StreamSubscription<RemoteMessage>>[];
 
+  final List<Map<String, String>> _pushUpdates = [];
+  bool _updatesLoading = false;
+
+  String get _updatesStorageKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? 'unknown-user';
+    return 'diginest_society_updates_${widget.membership.societyId}_$uid';
+  }
+
+  bool get _hasNewUpdates => _pushUpdates.isNotEmpty;
+
+  Future<void> _loadSavedUpdates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_updatesStorageKey);
+      if (saved != null) {
+        final decoded = jsonDecode(saved);
+        if (decoded is List) {
+          _pushUpdates
+            ..clear()
+            ..addAll(decoded.whereType<Map>().map((item) => Map<String, String>.from(item)));
+        }
+      }
+    } catch (_) {
+      // A corrupt local cache must not prevent the home screen from opening.
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveUpdates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_updatesStorageKey, jsonEncode(_pushUpdates));
+    } catch (_) {
+      // Push notifications and the rest of the app continue if local storage is unavailable.
+    }
+  }
+
+  void _rememberPushUpdate(RemoteMessage message) {
+    final type = message.data['type'];
+    if (type != 'notice' && type != 'complaint') return;
+    final title = type == 'complaint'
+        ? 'New complaint'
+        : (message.notification?.title ?? 'New notice');
+    final body = type == 'complaint'
+        ? 'A new complaint has been submitted. Open DigiNest for updates.'
+        : (message.notification?.body ?? 'A new society notice is available.');
+    setState(() {
+      _pushUpdates.insert(0, {'title': title, 'body': body, 'type': type});
+      if (_pushUpdates.length > 10) _pushUpdates.removeLast();
+    });
+    unawaited(_saveUpdates());
+  }
+
+  Future<void> _openSocietyUpdates() async {
+    if (_updatesLoading) return;
+    setState(() => _updatesLoading = true);
+    List<Map<String, dynamic>> notices = [];
+    try {
+      final response = await Api.instance.get('/society/notices?pageSize=8') as Map;
+      notices = (response['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    } catch (_) {
+      // Push updates remain available even if the notices endpoint is offline.
+    }
+    if (!mounted) return;
+    setState(() => _updatesLoading = false);
+    final pushItems = List<Map<String, String>>.from(_pushUpdates);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.65,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('Society Updates', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+              if (pushItems.isNotEmpty) ...[
+                const Text('New activity', style: TextStyle(fontWeight: FontWeight.w600)),
+                for (final item in pushItems)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(item['type'] == 'complaint' ? Icons.build_outlined : Icons.campaign_outlined),
+                    title: Text(item['title'] ?? 'Society update'),
+                    subtitle: Text(item['body'] ?? ''),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      final target = item['type'] == 'complaint' ? 'Complaints' : 'Notices';
+                      final tab = labels.indexOf(target);
+                      if (tab >= 0 && mounted) setState(() => index = tab);
+                    },
+                  ),
+                const Divider(),
+              ],
+              const Text('Recent notices', style: TextStyle(fontWeight: FontWeight.w600)),
+              if (notices.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text('No published notices available.'),
+                ),
+              for (final notice in notices)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: Text(notice['title']?.toString() ?? 'Notice'),
+                  subtitle: Text(
+                    notice['body']?.toString() ?? '',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    final tab = labels.indexOf('Notices');
+                    if (tab >= 0 && mounted) setState(() => index = tab);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && pushItems.isNotEmpty) {
+      setState(() {
+        _pushUpdates.removeWhere((item) => pushItems.contains(item));
+      });
+      await _saveUpdates();
+    }
+  }
+
+
   @override
   void initState() {
     super.initState();
+    unawaited(_loadSavedUpdates());
     try {
       subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
       subs.add(FirebaseMessaging.onMessageOpenedApp.listen((m) => _handle(m, foreground: false)));
@@ -66,6 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final id = m.data['id'];
     // Whatever it was about (bill, payment, complaint, notice), open lists reload.
     dataChanged.value++;
+    _rememberPushUpdate(m);
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
     if (foreground && type == 'visitor') Push.ring();
     if (widget.membership.isGuard) {
@@ -134,37 +276,82 @@ class _HomeScreenState extends State<HomeScreen> {
         titleSpacing: 12,
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.societyName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(m.societyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           Text(m.isGuard ? tr(context, 'Guard') : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member'))),
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            onPressed: () async {
-              await showDialog<void>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: Text(tr(dialogContext, 'Choose language')),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final locale in supportedAppLocales)
-                        ListTile(
-                          title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
-                          trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
-                          onTap: () async {
-                            await setAppLocale(locale);
-                            if (dialogContext.mounted) Navigator.pop(dialogContext);
-                          },
-                        ),
-                    ],
+          if (MediaQuery.sizeOf(context).width < 520)
+            IconButton(
+              tooltip: 'Society Updates',
+              onPressed: _updatesLoading ? null : _openSocietyUpdates,
+              icon: _updatesLoading
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Badge(isLabelVisible: _hasNewUpdates, child: const Icon(Icons.notifications_outlined)),
+            )
+          else
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: _updatesLoading ? null : _openSocietyUpdates,
+              icon: _updatesLoading
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Badge(isLabelVisible: _hasNewUpdates, child: const Icon(Icons.notifications_outlined, size: 18)),
+              label: const Text('Society Updates'),
+            ),
+          if (MediaQuery.sizeOf(context).width < 520)
+            IconButton(
+              tooltip: tr(context, 'Language'),
+              onPressed: () async {
+                await showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(tr(dialogContext, 'Choose language')),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final locale in supportedAppLocales)
+                          ListTile(
+                            title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
+                            trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
+                            onTap: () async {
+                              await setAppLocale(locale);
+                              if (dialogContext.mounted) Navigator.pop(dialogContext);
+                            },
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-            child: Text(tr(context, 'Language')),
-          ),
+                );
+              },
+              icon: const Icon(Icons.translate),
+            )
+          else
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () async {
+                await showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(tr(dialogContext, 'Choose language')),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final locale in supportedAppLocales)
+                          ListTile(
+                            title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
+                            trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
+                            onTap: () async {
+                              await setAppLocale(locale);
+                              if (dialogContext.mounted) Navigator.pop(dialogContext);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              child: Text(tr(context, 'Language')),
+            ),
           IconButton(
             tooltip: 'App build information',
             icon: const Icon(Icons.info_outline),
@@ -199,7 +386,9 @@ class _HomeScreenState extends State<HomeScreen> {
       // Large phone font settings made tab labels wrap ("Complaint / s"), so cap scaling here only.
       bottomNavigationBar: SafeArea(
         top: false,
-        child: NavigationBar(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0)),
+          child: NavigationBar(
           height: 80,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
@@ -214,6 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: tr(context, t.$1),
               ),
           ],
+          ),
         ),
       ),
     );
