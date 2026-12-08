@@ -120,8 +120,15 @@ jobs:
           echo "Permanent signing key in use."
 
       - run: flutter pub get
-      - name: Generate app launcher icon (DigiNest)
-        run: dart run flutter_launcher_icons
+      - name: Apply DigiNest launcher icon
+        run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp "branding/launcher/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            cp "branding/launcher/mipmap-$d/ic_launcher_round.png" "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
+          done
+          # Remove adaptive-icon XML so our PNG icon is used on Android 8+ too.
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          echo "DigiNest launcher icon applied."
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 
