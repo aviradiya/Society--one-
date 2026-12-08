@@ -302,27 +302,26 @@ class _HomeScreenState extends State<HomeScreen> {
             IconButton(
               tooltip: tr(context, 'Language'),
               onPressed: () async {
-              await showDialog<void>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: Text(tr(dialogContext, 'Choose language')),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final locale in supportedAppLocales)
-                        ListTile(
-                          title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
-                          trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
-                          onTap: () async {
-                            await setAppLocale(locale);
-                            if (dialogContext.mounted) Navigator.pop(dialogContext);
-                          },
-                        ),
-                    ],
+                await showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(tr(dialogContext, 'Choose language')),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final locale in supportedAppLocales)
+                          ListTile(
+                            title: Text(appLanguageNames[locale.languageCode] ?? locale.languageCode),
+                            trailing: appLocale.value.languageCode == locale.languageCode ? const Icon(Icons.check, color: Colors.green) : null,
+                            onTap: () async {
+                              await setAppLocale(locale);
+                              if (dialogContext.mounted) Navigator.pop(dialogContext);
+                            },
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
               },
               icon: const Icon(Icons.translate),
             )
