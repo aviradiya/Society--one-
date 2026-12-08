@@ -6,7 +6,7 @@ import '../../widgets.dart';
 import 'office_widgets.dart';
 import 'expense_checklist.dart';
 
-/// Office dashboard: this month's money and the UPI payments waiting to be checked.
+/// Office dashboard: expense checklist and any legacy payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
   const OfficeHomeScreen({super.key, required this.membership});
   final Membership membership;
@@ -66,7 +66,6 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = summary;
     final children = <Widget>[];
     if (loading) {
       children.add(const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())));
