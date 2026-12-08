@@ -179,18 +179,13 @@ export class ComplaintsService {
       await writeAudit(client, ctx.societyId, ctx.membership.userId, 'complaint.created', 'complaint', created.complaintId, { priority, anonymous: isAnonymous });
       return created;
     });
-    if (isAnonymous) {
-      // The message never says who complained or which flat it is about.
-      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['society_admin'] }, {
-        title: 'Anonymous complaint to review', body: 'Open Complaints to approve or reject it.', data: { type: 'complaint', id: row.complaintId },
-      }, ctx.membership.userId);
-    } else {
-      // A normal complaint goes straight to the society office.
-      const prefix = priority === 'urgent' ? '🚨 ' : '';
-      void this.notifications?.notify(ctx.societyId, { kind: 'roles', roles: ['society_admin', 'committee_member'] }, {
-        title: `${prefix}New complaint`, body: title, data: { type: 'complaint', id: row.complaintId },
-      }, ctx.membership.userId);
-    }
+    // Every active member of this society is notified for every complaint type.
+    // Keep the push generic: never expose the complainant, target flat, or complaint text.
+    void this.notifications?.notify(ctx.societyId, { kind: 'society' }, {
+      title: isAnonymous ? 'New anonymous complaint' : 'New complaint',
+      body: 'A new complaint has been submitted. Open DigiNest for updates.',
+      data: { type: 'complaint', id: row.complaintId },
+    });
     return row;
   }
 
