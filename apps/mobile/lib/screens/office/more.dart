@@ -383,11 +383,7 @@ class _ChargesScreenState extends State<ChargesScreen> {
       children: [
         TextField(controller: name, decoration: box('Name', hint: 'e.g. Maintenance, Sinking fund')),
         fieldGap,
-        Wrap(spacing: 8, children: [
-          ChoiceChip(label: const Text('Same for every flat'), selected: method == 'fixed', onSelected: (_) => setSheet(() => method = 'fixed')),
-          ChoiceChip(label: const Text('Per sq.ft.'), selected: method == 'per_sqft', onSelected: (_) => setSheet(() => method = 'per_sqft')),
-        ]),
-        fieldGap,
+        // Every flat pays the same amount, so there is no per-sq.ft. choice here.
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: box(method == 'per_sqft' ? 'Rupees per sq.ft.' : 'Amount per flat', prefix: '₹ ')),
         fieldGap,

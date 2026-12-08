@@ -180,8 +180,6 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         fieldGap,
         TextField(controller: floor, keyboardType: TextInputType.number, decoration: box(tr(context, 'Floor (optional)'))),
         fieldGap,
-        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(context, 'Area in sq.ft. (needed for per-sq.ft. charges)'))),
-        fieldGap,
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(context, 'Add flat'))),
       ],
     ));
@@ -244,9 +242,6 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         ] else
           TextField(controller: pasted, minLines: 4, maxLines: 8, onChanged: (_) => setSheet(() {}),
               decoration: box(tr(context, 'Flat numbers'), hint: 'One per line or separated by commas\nA-101, A-102, Shop 1')),
-        fieldGap,
-        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: box(tr(context, 'Area sq.ft. for all (optional)'), hint: 'Edit single flats later if different')),
         fieldGap,
         Card(
           color: Theme.of(ctx).colorScheme.primaryContainer,
@@ -341,7 +336,6 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
                 title: Text('${u['unitNumber']}', style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
                 subtitle: Text([
                   if (u['floorNumber'] != null) '${tr(context, 'Floor')} ${u['floorNumber']}',
-                  u['areaSqft'] != null ? '${u['areaSqft']} sq.ft.' : tr(context, 'Area missing'),
                   '${u['activeMembers'] ?? 0} ${tr(context, 'members')}',
                 ].join(' · ')),
                 trailing: Switch(value: active, onChanged: (_) => toggleFlat(u)),
