@@ -206,13 +206,10 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
             const SizedBox(height: 6),
             Text('⏳ ${tr(context, 'Waiting for the office to verify your payment')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
           ],
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: () => widget.goTo('Bills'),
-            icon: const Icon(Icons.currency_rupee),
-            label: Text(tr(context, 'Pay now')),
-          ),
+          if (waiting == 0) ...[
+            const SizedBox(height: 8),
+            Text(tr(context, 'Please pay at the society office.'), style: TextStyle(color: tone.shade800, fontWeight: FontWeight.w600)),
+          ],
         ],
       ],
     );

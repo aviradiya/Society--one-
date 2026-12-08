@@ -127,7 +127,8 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(context, 'Amount received'), prefix: '₹ ')),
         fieldGap,
         Wrap(spacing: 8, children: [
-          for (final e in paymentMethods.entries)
+          // Online UPI / bank transfer removed: the society collects cash or cheque.
+          for (final e in paymentMethods.entries.where((e) => e.key != 'upi' && e.key != 'bank_transfer'))
             ChoiceChip(label: Text(tr(context, e.value)), selected: method == e.key, onSelected: (_) => setSheet(() => method = e.key)),
         ]),
         fieldGap,

@@ -79,20 +79,12 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
   Future<void> pay(_Row row) async {
     final e = row.last;
     final amount = TextEditingController(text: (((e['amountPaise'] as num?) ?? 0) / 100).toStringAsFixed(0));
-    final utr = TextEditingController();
-    var method = 'cash';
     final ok = await showFormSheet<bool>(context, title: '${e['vendorName']}', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('${tr(ctx, e['category'] as String? ?? '')} · ${e['description'] ?? ''}'),
         fieldGap,
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(ctx, 'Amount'), prefix: '₹ ')),
-        fieldGap,
-        Wrap(spacing: 8, children: [
-          ChoiceChip(label: Text(tr(ctx, 'Cash')), selected: method == 'cash', onSelected: (_) => setSheet(() => method = 'cash')),
-          ChoiceChip(label: const Text('UPI'), selected: method == 'upi', onSelected: (_) => setSheet(() => method = 'upi')),
-        ]),
-        if (method == 'upi') ...[fieldGap, TextField(controller: utr, decoration: box(tr(ctx, 'UTR / reference')))],
         fieldGap,
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size.fromHeight(48)),
@@ -108,14 +100,9 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
       showMessage(context, tr(context, 'Enter a valid amount'));
       return;
     }
-    if (method == 'upi' && utr.text.trim().isEmpty) {
-      showMessage(context, tr(context, 'UTR / reference is needed for UPI and bank transfer'));
-      return;
-    }
     final saved = await attempt(context, () => Api.instance.post('/society/expenses', {
           'vendorName': e['vendorName'], 'category': e['category'], 'description': e['description'] ?? e['category'],
-          'amountPaise': paise, 'expenseDate': isoDay(DateTime.now()), 'paymentMethod': method,
-          'utrReference': utr.text.trim().isEmpty ? null : utr.text.trim(),
+          'amountPaise': paise, 'expenseDate': isoDay(DateTime.now()), 'paymentMethod': 'cash',
         }));
     if (saved) dataChanged.value++;
   }

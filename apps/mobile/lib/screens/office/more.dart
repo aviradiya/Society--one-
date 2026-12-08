@@ -53,7 +53,6 @@ class OfficeMoreScreen extends StatelessWidget {
       if (isAdmin) ...[
         SectionTitle(tr(context, 'Settings')),
         tile(Icons.request_quote_outlined, tr(context, 'Monthly charges'), tr(context, 'Maintenance and other charges'), const ChargesScreen()),
-        tile(Icons.qr_code_2, tr(context, 'Society UPI ID'), tr(context, 'Where residents pay'), const UpiSettingsScreen()),
         tile(Icons.visibility_off_outlined, tr(context, 'Anonymous complaints'), tr(context, 'Allow residents to hide their name'), const ComplaintSettingsScreen()),
       ],
     ]);

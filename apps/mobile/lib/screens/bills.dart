@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../widgets.dart';
 import '../localization.dart';
 import 'resident_home.dart' show billMonth;
 
-/// Resident pays the society directly by UPI (no gateway):
-/// 1. "Pay via UPI" opens GPay / PhonePe / Paytm / BHIM with the society's UPI ID and exact amount.
-/// 2. After paying, the resident enters the 12-digit UTR from the UPI app.
-/// 3. The office checks the bank statement and marks it verified; the bill then shows Paid.
+/// Resident's bills: red = to pay, green = paid. Payment is made at the society office,
+/// which records it in the app; there is no online payment.
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key, required this.membership, this.mine = false});
   final Membership membership;
@@ -21,67 +18,6 @@ class BillsScreen extends StatefulWidget {
 
 class _BillsScreenState extends State<BillsScreen> {
   final listKey = GlobalKey<LoadingListState>();
-  bool _upiConfigured = false;
-  bool _checkingUpi = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUpiSettings();
-  }
-
-  Future<void> _loadUpiSettings() async {
-    try {
-      final settings = await Api.instance.get('/society/billing/upi-settings') as Map;
-      if (!mounted) return;
-      setState(() {
-        _upiConfigured = (settings['upiId'] as String?)?.trim().isNotEmpty == true;
-        _checkingUpi = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() { _upiConfigured = false; _checkingUpi = false; });
-    }
-  }
-
-  Future<void> payByUpi(Map<String, dynamic> invoice) async {
-    Map link;
-    try {
-      link = await Api.instance.get('/society/billing/invoices/${invoice['invoiceId']}/upi') as Map;
-    } catch (e) {
-      if (mounted) showMessage(context, e.toString());
-      return;
-    }
-    final opened = await launchUrl(Uri.parse(link['upiUri'] as String), mode: LaunchMode.externalApplication).catchError((_) => false);
-    if (!mounted) return;
-    if (!opened) {
-      showMessage(context, '${tr(context, 'No UPI app found. Pay this amount to the UPI ID, then tap I have paid:')} ${rupees(link['amountPaise'])} → ${link['upiId']}');
-    }
-    // Give the resident time to finish in the UPI app, then ask for the reference.
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (mounted) await reportPaid(invoice, upiId: link['upiId'] as String?);
-  }
-
-  Future<void> reportPaid(Map<String, dynamic> invoice, {String? upiId}) async {
-    final utr = await askText(
-      context,
-      tr(context, 'Enter the UTR / UPI reference'),
-      hint: '${tr(context, '12-digit number from your UPI app')}${upiId != null ? ' ($upiId)' : ''}',
-      keyboard: TextInputType.number,
-    );
-    if (utr == null || utr.isEmpty || !mounted) return;
-    if (!RegExp(r'^\d{12}$').hasMatch(utr)) {
-      showMessage(context, tr(context, 'The UTR is 12 digits. You can find it in the payment details in your UPI app.'));
-      return;
-    }
-    await attempt(context, () async {
-      await Api.instance.post('/society/billing/payments', {
-        'invoiceId': invoice['invoiceId'], 'amountPaise': invoice['payablePaise'] ?? invoice['balancePaise'], 'method': 'upi',
-        'utrReference': utr, 'idempotencyKey': '${invoice['invoiceId']}-$utr',
-      });
-    }, success: tr(context, 'Thank you. The office will verify your payment and mark the bill paid.'));
-    listKey.currentState?.refresh();
-  }
-
   @override
   Widget build(BuildContext context) {
     return LoadingList(
@@ -117,21 +53,10 @@ class _BillsScreenState extends State<BillsScreen> {
                 const SizedBox(height: 6),
                 Text('⏳ ${rupees(waiting)} ${tr(context, 'paid, waiting for the office to verify')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
               ],
-              if (open) ...[
+              if (open && waiting == 0) ...[
                 const SizedBox(height: 10),
-                if (_checkingUpi)
-                  const LinearProgressIndicator()
-                else if (_upiConfigured) ...[
-                  Row(children: [
-                    Expanded(child: FilledButton.icon(onPressed: () => payByUpi(inv), icon: const Icon(Icons.currency_rupee), label: Text('${tr(context, 'Pay')} ${rupees(payable)} ${tr(context, 'via UPI')}'))),
-                  ]),
-                  TextButton(onPressed: () => reportPaid(inv), child: Text(tr(context, 'Already paid? Enter UTR'))),
-                ] else ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(tr(context, 'Online UPI payments are not set up by the society yet. Please contact the office.')),
-                  ),
-                ],
+                // No online payment in the app: members pay the society office (cash / cheque).
+                Text(tr(context, 'Please pay at the society office.'), style: TextStyle(color: color.shade800, fontWeight: FontWeight.w600)),
               ],
             ]),
           ),
