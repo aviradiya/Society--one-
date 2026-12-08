@@ -81,7 +81,7 @@ class _JoinScreenState extends State<JoinScreen> {
           ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text(tr(context, 'Finding your society…')),
+              Text('Finding your society…'),
             ]))
           : ListView(padding: EdgeInsets.zero, children: [
         BrandHeader(
