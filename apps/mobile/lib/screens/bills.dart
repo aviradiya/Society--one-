@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../widgets.dart';
 import '../localization.dart';
+import 'resident_home.dart' show billMonth;
 
 /// Resident pays the society directly by UPI (no gateway):
 /// 1. "Pay via UPI" opens GPay / PhonePe / Paytm / BHIM with the society's UPI ID and exact amount.
@@ -93,19 +94,21 @@ class _BillsScreenState extends State<BillsScreen> {
         final waiting = (inv['claimedPaise'] as num?) ?? 0;
         final payable = (inv['payablePaise'] as num?) ?? balance;
         final open = payable > 0 && inv['status'] != 'void';
-        final period = (inv['billingPeriod'] as String? ?? '').split('T').first;
         return Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(period.length >= 7 ? '${tr(context, 'Maintenance')} ${period.substring(0, 7)}' : tr(context, 'Bill'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                Expanded(child: Text('${tr(context, 'Maintenance')} · ${billMonth(context, inv['billingPeriod'] as String?)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                 StatusChip(inv['status'] as String),
               ]),
               const SizedBox(height: 6),
               Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
-              Text('${tr(context, 'Due date:')} ${shortDate(inv['dueDate'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+              Text([
+                '${tr(context, 'Due date:')} ${shortDate(inv['dueDate'] as String?)}',
+                if (inv['invoiceNumber'] != null) '${tr(context, 'Bill no.')} ${inv['invoiceNumber']}',
+              ].join(' · '), style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void') ...[
                 const SizedBox(height: 6),
                 Text('⏳ ${rupees(waiting)} ${tr(context, 'paid, waiting for the office to verify')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
