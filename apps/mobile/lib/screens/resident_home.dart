@@ -189,15 +189,17 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     final payable = ((b['payablePaise'] ?? b['balancePaise'] ?? 0) as num);
     final waiting = ((b['claimedPaise'] ?? 0) as num);
     final paid = payable <= 0;
+    final MaterialColor tone = paid ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
     return _card(
-      icon: Icons.receipt_long_outlined,
-      color: paid ? Colors.green : Colors.blue,
+      icon: paid ? Icons.check_circle : Icons.receipt_long_outlined,
+      color: tone,
+      background: tone.shade50,
       title: '${tr(context, 'Maintenance')} · ${billMonth(context, b['billingPeriod'] as String?)}',
       children: [
         if (paid)
           Text('${tr(context, 'Paid')} ✓ ${rupees(b['totalPaise'])}', style: const TextStyle(color: Colors.green, fontSize: 20, fontWeight: FontWeight.bold))
         else ...[
-          Text('${tr(context, 'Due')} ${rupees(payable)}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          Text('${tr(context, 'Due')} ${rupees(payable)}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: tone.shade800)),
           const SizedBox(height: 2),
           Text('${tr(context, 'Last date')}: ${shortDate(b['dueDate'] as String?)}'),
           if (waiting > 0) ...[

@@ -164,13 +164,18 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = invoices;
-    var total = 0, paid = 0, due = 0;
+    var total = 0, paid = 0, due = 0, paidFlats = 0, dueFlats = 0;
     for (final raw in list ?? const []) {
       final i = raw as Map;
       if (i['status'] == 'void') continue;
       total += ((i['totalPaise'] as num?) ?? 0).toInt();
       paid += ((i['paidPaise'] as num?) ?? 0).toInt();
       due += ((i['balancePaise'] as num?) ?? 0).toInt();
+      if ((((i['payablePaise'] ?? i['balancePaise']) as num?) ?? 0) > 0) {
+        dueFlats++;
+      } else {
+        paidFlats++;
+      }
     }
     final children = <Widget>[
       Padding(
@@ -185,6 +190,16 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text('${tr(context, 'Billed')} ${rupees(total)} · ${tr(context, 'Paid')} ${rupees(paid)} · ${tr(context, 'Due')} ${rupees(due)}', textAlign: TextAlign.center),
+        ),
+      if (list != null && list.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.check_circle, color: Colors.green.shade700, size: 20),
+            Text(' $paidFlats ${tr(context, 'paid')}   ', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.bold)),
+            Icon(Icons.error, color: Colors.red.shade700, size: 20),
+            Text(' $dueFlats ${tr(context, 'not paid')}', style: TextStyle(color: Colors.red.shade800, fontWeight: FontWeight.bold)),
+          ]),
         ),
       if (isAdmin)
         Padding(
@@ -223,14 +238,24 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         final waiting = (inv['claimedPaise'] as num?) ?? 0;
         final payable = (inv['payablePaise'] as num?) ?? balance;
         final open = payable > 0 && inv['status'] != 'void';
+        // Red = not paid, green = paid, orange = paid by UPI and waiting to be checked, grey = cancelled.
+        final voided = inv['status'] == 'void';
+        final MaterialColor color = voided ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          child: Padding(
+          color: color.shade50,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: isAdmin && open ? () => recordPayment(inv) : null,
+            child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('${tr(context, 'Flat')} ${inv['unitNumber']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-                StatusChip(inv['status'] as String? ?? 'issued'),
+                Icon(voided ? Icons.block : !open ? Icons.check_circle : waiting > 0 ? Icons.hourglass_top : Icons.error, color: color.shade700, size: 28),
+                const SizedBox(width: 10),
+                Expanded(child: Text(inv['unitNumber'] as String? ?? '—', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+                Text(rupees(open ? payable : inv['totalPaise']), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: color.shade800)),
               ]),
               const SizedBox(height: 4),
               Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
@@ -247,6 +272,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
                   if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red), onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
                 ]),
             ]),
+          ),
           ),
         ));
       }

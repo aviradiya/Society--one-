@@ -4,6 +4,7 @@ import '../../localization.dart';
 import '../../api.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
+import 'expense_checklist.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -91,6 +92,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
         ]));
       }
+      children.add(const ExpenseChecklist());
       children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
       if (payments.isEmpty) {
         children.add(Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr(context, 'No payments waiting. 👍'))));
