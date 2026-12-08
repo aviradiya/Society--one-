@@ -208,7 +208,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
           // Once this month's bills exist, a big button invited making them again by mistake.
           // It stays (as a light button) for flats added later; the server never bills a flat twice.
           child: list != null && list.isNotEmpty
-              ? OutlinedButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text(tr(context, 'Bill newly added flats')))
+              ? OutlinedButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'Bill newly added flats'), maxLines: 1)))
               : FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}')),
         ),
       if (list != null && list.isNotEmpty)
@@ -259,7 +259,9 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
                 Text(rupees(open ? payable : inv['totalPaise']), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: color.shade800)),
               ]),
               const SizedBox(height: 4),
-              Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
+              // The big amount above says it all; the breakdown only matters for a part payment.
+              if (open && ((inv['paidPaise'] as num?) ?? 0) > 0)
+                Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
               Text('${tr(context, 'Due date')} ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void')
                 Padding(

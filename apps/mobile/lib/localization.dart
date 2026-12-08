@@ -776,7 +776,7 @@ const _translations = <String, Map<String, String>>{
     'not paid': 'બાકી',
     'Add salaries, electricity and other payments in More → Society Accounts. From next month they will appear here by themselves.': 'સફાઈ/ગાર્ડનો પગાર, લાઇટ બિલ વગેરે વધુ → સોસાયટીનો હિસાબમાં ઉમેરો. આવતા મહિનાથી અહીં આપમેળે દેખાશે.',
     'Amount': 'રકમ',
-    'Bill newly added flats': 'નવા ઉમેરેલા ફ્લેટનાં બિલ બનાવો',
+    'Bill newly added flats': 'નવા ફ્લેટનું બિલ બનાવો',
     'Last date': 'છેલ્લી તારીખ',
     'Waiting for the office to verify your payment': 'ઓફિસ તમારું પેમેન્ટ ચેક કરી રહી છે',
     'Latest notice': 'નવી નોટિસ',
