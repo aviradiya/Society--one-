@@ -1,0 +1,80 @@
+workflows:
+  diginest-android:
+    name: DigiNest Android APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    working_directory: apps/mobile
+    environment:
+      flutter: stable
+      java: 17
+      android_signing:
+        - diginest_keystore
+    scripts:
+      - name: Generate Android project and apply DigiNest settings
+        script: |
+          set -euo pipefail
+          flutter create --platforms=android --org com.societyone --project-name society_one .
+          rm -f test/widget_test.dart
+          ACTIVITY=$(find android/app/src/main -name 'MainActivity.kt' | head -1)
+          test -n "$ACTIVITY"
+          cp android_overrides/MainActivity.kt "$ACTIVITY"
+          GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
+          sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
+          if [[ "$GRADLE" == *.kts ]]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> "$GRADLE"
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              signingConfigs {
+                  create("diginest") {
+                      storeFile = file(System.getenv("CM_KEYSTORE_PATH"))
+                      storePassword = System.getenv("CM_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("CM_KEY_ALIAS")
+                      keyPassword = System.getenv("CM_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") { signingConfig = signingConfigs.getByName("diginest") }
+              }
+          }
+          EOF
+          else
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> "$GRADLE"
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              signingConfigs {
+                  diginest {
+                      storeFile file(System.getenv("CM_KEYSTORE_PATH"))
+                      storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("CM_KEY_ALIAS")
+                      keyPassword System.getenv("CM_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.diginest }
+              }
+          }
+          EOF
+          fi
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          grep -q 'android:scheme="upi"' "$MANIFEST" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="upi"/>\n        </intent>\n    </queries>\n</manifest>#' "$MANIFEST"
+          sed -i 's/android:label="society_one"/android:label="DigiNest"/' "$MANIFEST"
+      - name: Install Flutter dependencies
+        script: flutter pub get
+      - name: Analyze and test
+        script: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+      - name: Build signed APKs
+        script: |
+          flutter build apk --release --split-per-abi \
+            --build-number="$PROJECT_BUILD_NUMBER" \
+            --dart-define-from-file=config/prod.json \
+            --dart-define=BUILD_COMMIT="$CM_COMMIT" \
+            --dart-define=BUILD_NUMBER="$PROJECT_BUILD_NUMBER" \
+            --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+      - /tmp/xcodebuild_logs/*.log
