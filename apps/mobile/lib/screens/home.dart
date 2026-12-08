@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../push.dart';
 import 'bills.dart';
-import 'complaints.dart';
 import 'gate.dart';
 import 'resident_home.dart';
 import 'visitors.dart';
@@ -80,13 +79,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _rememberPushUpdate(RemoteMessage message) {
     final type = message.data['type'];
-    if (type != 'notice' && type != 'complaint') return;
-    final title = type == 'complaint'
-        ? 'New complaint'
-        : (message.notification?.title ?? 'New notice');
-    final body = type == 'complaint'
-        ? 'A new complaint has been submitted. Open DigiNest for updates.'
-        : (message.notification?.body ?? 'A new society notice is available.');
+    if (type != 'notice') return;
+    final title = message.notification?.title ?? 'New notice';
+    final body = message.notification?.body ?? 'A new society notice is available.';
     setState(() {
       _pushUpdates.insert(0, {'title': title, 'body': body, 'type': type});
       if (_pushUpdates.length > 10) _pushUpdates.removeLast();
@@ -129,13 +124,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 for (final item in pushItems)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(item['type'] == 'complaint' ? Icons.build_outlined : Icons.campaign_outlined),
+                    leading: const Icon(Icons.campaign_outlined),
                     title: Text(item['title'] ?? 'Society update'),
                     subtitle: Text(item['body'] ?? ''),
                     onTap: () {
                       Navigator.pop(sheetContext);
-                      final target = item['type'] == 'complaint' ? 'Complaints' : 'Notices';
-                      final tab = labels.indexOf(target);
+                      final tab = labels.indexOf('Notices');
                       if (tab >= 0 && mounted) setState(() => index = tab);
                     },
                   ),
@@ -205,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final type = m.data['type'];
     final id = m.data['id'];
-    // Whatever it was about (bill, payment, complaint, notice), open lists reload.
+    // Refresh the relevant lists when a push notification arrives.
     dataChanged.value++;
     _rememberPushUpdate(m);
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
@@ -226,7 +220,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final target = switch (type) {
         'invoice' => 'Bills',
         'payment' => 'Office',
-        'complaint' => 'Complaints',
         'notice' => 'Notices',
         _ => null,
       };
@@ -257,15 +250,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ('Office', Icons.dashboard_outlined, OfficeHomeScreen(membership: m)),
             ('Bills', Icons.receipt_long_outlined, OfficeBillsScreen(membership: m)),
             if (m.role == 'society_admin') ('Members', Icons.groups_outlined, MembersScreen(membership: m)),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
             ('More', Icons.menu, OfficeMoreScreen(membership: m)),
           ]
         // Residents: Home first (bill, visitor at the gate, notice, voting); Notices and Voting live under More.
         : <(String, IconData, Widget)>[
-            ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m, goTo: _goTo)),
+            ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m)),
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
             ('Visitors', Icons.people_outline, const VisitorsScreen()),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
             ('More', Icons.menu, ResidentMoreScreen(membership: m)),
           ];
     labels = [for (final t in tabs) t.$1];
@@ -349,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: IndexedStack(index: current, children: [for (final t in tabs) t.$3]),
-      // Large phone font settings made tab labels wrap ("Complaint / s"), so cap scaling here only.
+      // Keep navigation labels readable on phones with large text settings.
       bottomNavigationBar: SafeArea(
         top: false,
         child: NavigationBar(

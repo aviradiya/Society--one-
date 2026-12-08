@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useState } from "react";
 import { ConfirmationResult, RecaptchaVerifier, signInWithPhoneNumber, signOut } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { Unit } from "@/lib/shared";
-import ComplaintsPanel from "@/components/ComplaintsPanel";
 import NoticesPanel from "@/components/NoticesPanel";
 import VisitorsPanel from "@/components/VisitorsPanel";
 import BillingPanel from "@/components/BillingPanel";
@@ -23,7 +22,6 @@ const TABS = [
   { id: "billing", label: "Bills & UPI" },
   { id: "accounts", label: "Accounts" },
   { id: "visitors", label: "Gate" },
-  { id: "complaints", label: "Complaints" },
   { id: "notices", label: "Notices" },
 ] as const;
 type TabId = typeof TABS[number]["id"];
@@ -242,7 +240,6 @@ export default function HomePage() {
       {societyLoaded && tab === "billing" && <BillingPanel {...panelProps} />}
       {societyLoaded && tab === "accounts" && <AccountsPanel {...panelProps} />}
       {societyLoaded && tab === "visitors" && <VisitorsPanel {...panelProps} />}
-      {societyLoaded && tab === "complaints" && <ComplaintsPanel {...panelProps} />}
       {societyLoaded && tab === "notices" && <NoticesPanel {...panelProps} />}
     </>}
     {message && <p className="message" role="status">{message}</p>}

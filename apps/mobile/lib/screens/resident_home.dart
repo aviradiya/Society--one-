@@ -22,10 +22,8 @@ String billMonth(BuildContext context, String? period) {
 /// Resident's first screen: everything that needs attention in one place.
 /// Each card loads on its own, so one slow or failing part never blanks the whole screen.
 class ResidentHomeScreen extends StatefulWidget {
-  const ResidentHomeScreen({super.key, required this.membership, required this.goTo});
+  const ResidentHomeScreen({super.key, required this.membership});
   final Membership membership;
-  /// Switches the bottom tab, e.g. 'Bills' or 'Complaints'.
-  final void Function(String tab) goTo;
   @override
   State<ResidentHomeScreen> createState() => _ResidentHomeScreenState();
 }
@@ -260,33 +258,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     );
   }
 
-  Widget _complaintCard() {
-    return _card(
-      icon: Icons.build_outlined,
-      color: Colors.brown,
-      title: tr(context, 'Problem in the society?'),
-      children: [
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => widget.goTo('Complaints'),
-              child: Text(tr(context, 'My complaints')),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => widget.goTo('Complaints'),
-              icon: const Icon(Icons.add),
-              label: Text(tr(context, 'New complaint')),
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -297,7 +268,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
         _billCard(),
         if (notice != null) _noticeCard(),
         if (openPolls.isNotEmpty) _pollCard(),
-        _complaintCard(),
       ]),
     );
   }
