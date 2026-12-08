@@ -63,11 +63,14 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
               ListTile(
                 leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String) : const CircleAvatar(child: Icon(Icons.person)),
                 title: Text(v['visitorName'] as String),
-                subtitle: Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+                // Status goes under the text: beside it, it squeezed long names ("Chaturbh / ai").
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+                  if (!pending) ...[const SizedBox(height: 6), StatusChip(status)],
+                ]),
                 onTap: () async {
                   if (await showVisitorApproval(context, v['visitorId'] as String)) refresh();
                 },
-                trailing: pending ? null : StatusChip(status),
               ),
               if (pending)
                 Padding(

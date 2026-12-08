@@ -734,7 +734,7 @@ const _translations = <String, Map<String, String>>{
     'Members': 'સભ્યો',
     'Complaints': 'ફરિયાદો',
     'More': 'વધુ',
-    'Visitors': 'મુલાકાતીઓ',
+    'Visitors': 'મુલાકાતી',
     'Voting': 'મતદાન',
     'Visitor Entry': 'મુલાકાતીની નોંધ',
     'Guard': 'સિક્યુરિટી ગાર્ડ',
