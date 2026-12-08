@@ -23,28 +23,28 @@ class _PollsScreenState extends State<PollsScreen>{
   final opts=[TextEditingController(),TextEditingController()];
   DateTime end=DateTime.now().add(const Duration(days:7));
   final ok=await showFormSheet<bool>(context,title:tr(context, 'Create poll'),builder:(ctx,setSheet)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   TextField(controller:title,maxLength:180,decoration:box('Poll question',hint:'e.g. Should we install CCTV?')),
-   TextField(controller:desc,maxLines:2,decoration:box('Description (optional)')),
+   TextField(controller:title,maxLength:180,decoration:box(tr(context, 'Poll question'),hint:tr(context, 'e.g. Should we install CCTV?'))),
+   TextField(controller:desc,maxLines:2,decoration:box(tr(context, 'Description (optional)'))),
    const SizedBox(height:12),
-   for(var i=0;i<opts.length;i++) Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:opts[i],decoration:box('Option ${i+1}'))),
+   for(var i=0;i<opts.length;i++) Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:opts[i],decoration:box('${tr(context, 'Option')} ${i+1}'))),
    OutlinedButton.icon(onPressed:()=>setSheet(()=>opts.add(TextEditingController())),icon:const Icon(Icons.add),label:Text(tr(ctx, 'Add option'))),
-   OutlinedButton.icon(onPressed:()async{final now=DateTime.now();final d=await showDatePicker(context:ctx,initialDate:end,firstDate:now,lastDate:DateTime(now.year+2));if(d!=null)setSheet(()=>end=DateTime(d.year,d.month,d.day,23,59));},icon:const Icon(Icons.event),label:Text('Voting closes: ${end.day}/${end.month}/${end.year}')),
+   OutlinedButton.icon(onPressed:()async{final now=DateTime.now();final d=await showDatePicker(context:ctx,initialDate:end,firstDate:now,lastDate:DateTime(now.year+2));if(d!=null)setSheet(()=>end=DateTime(d.year,d.month,d.day,23,59));},icon:const Icon(Icons.event),label:Text('${tr(ctx, 'Voting closes:')} ${end.day}/${end.month}/${end.year}')),
    const SizedBox(height:12),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(ctx, 'Publish poll'))),
   ]));
   if(ok!=true||!mounted)return;
   final options=opts.map((e)=>e.text.trim()).where((e)=>e.isNotEmpty).toList();
-  if(title.text.trim().isEmpty||options.length<2){showMessage(context,'Enter a question and at least two options');return;}
+  if(title.text.trim().isEmpty||options.length<2){showMessage(context,tr(context, 'Enter a question and at least two options'));return;}
   await attempt(context,()=>Api.instance.post('/society/polls',{'title':title.text.trim(),'description':desc.text.trim(),'options':options,'endsAt':end.toUtc().toIso8601String()}),success:tr(context, 'Poll published.'));
   load();
  }
  Future<void> vote(Map p,String optionId) async {
-  final yes=await confirm(context,'Submit your vote?',body:'You can vote only once per flat. Your choice cannot be changed.');
+  final yes=await confirm(context,tr(context, 'Submit your vote?'),body:tr(context, 'You can vote only once per flat. Your choice cannot be changed.'));
   if(!yes||!mounted)return;
   await attempt(context,()=>Api.instance.post('/society/polls/${p['pollId']}/vote',{'optionId':optionId}),success:tr(context, 'Your vote has been recorded.'));
   load();
  }
  Future<void> cancel(Map p) async {
-  if(!await confirm(context,'Close this poll?',body:p['title'] as String?))return;
+  if(!await confirm(context,tr(context, 'Close this poll?'),body:p['title'] as String?))return;
   if(!mounted)return;
   await attempt(context,()=>Api.instance.patch('/society/polls/${p['pollId']}/cancel'),success:tr(context, 'Poll closed.'));
   load();
@@ -62,9 +62,9 @@ class _PollsScreenState extends State<PollsScreen>{
      for(final raw in options) Builder(builder:(context){
       final o=raw as Map, count=o['votes'];
       return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:results
-       ? Row(children:[Expanded(child:Text(o['label'] as String)),Text('${count??0} votes')])
+       ? Row(children:[Expanded(child:Text(o['label'] as String)),Text('${count??0} ${tr(context, 'votes')}')])
        : p['canVote']==true ? RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,title:Text(o['label'] as String),value:o['optionId'] as String,groupValue:null,onChanged:(v){if(v!=null)vote(p,v);})
-       : voted ? Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Text(o['label'] as String)) : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(open?'Voting unavailable':'Results will appear after voting closes')));
+       : voted ? Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Text(o['label'] as String)) : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(open?tr(context, 'Voting unavailable'):tr(context, 'Results will appear after voting closes'))));
      }),
      if(canManage&&open)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>cancel(p),child:Text(tr(ctx, 'Close poll')))),
      if(voted&&!results)Text(tr(ctx, 'Thank you. Your flat has voted.'),style:TextStyle(color:Colors.green)),

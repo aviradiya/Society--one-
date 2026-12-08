@@ -53,7 +53,7 @@ class _BillsScreenState extends State<BillsScreen> {
     final opened = await launchUrl(Uri.parse(link['upiUri'] as String), mode: LaunchMode.externalApplication).catchError((_) => false);
     if (!mounted) return;
     if (!opened) {
-      showMessage(context, 'No UPI app found. Pay ${rupees(link['amountPaise'])} to ${link['upiId']} and then tap "I have paid".');
+      showMessage(context, '${tr(context, 'No UPI app found. Pay this amount to the UPI ID, then tap I have paid:')} ${rupees(link['amountPaise'])} → ${link['upiId']}');
     }
     // Give the resident time to finish in the UPI app, then ask for the reference.
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -64,12 +64,12 @@ class _BillsScreenState extends State<BillsScreen> {
     final utr = await askText(
       context,
       tr(context, 'Enter the UTR / UPI reference'),
-      hint: '12-digit number from your UPI app${upiId != null ? ' (paid to $upiId)' : ''}',
+      hint: '${tr(context, '12-digit number from your UPI app')}${upiId != null ? ' ($upiId)' : ''}',
       keyboard: TextInputType.number,
     );
     if (utr == null || utr.isEmpty || !mounted) return;
     if (!RegExp(r'^\d{12}$').hasMatch(utr)) {
-      showMessage(context, 'The UTR is 12 digits. You can find it in the payment details in your UPI app.');
+      showMessage(context, tr(context, 'The UTR is 12 digits. You can find it in the payment details in your UPI app.'));
       return;
     }
     await attempt(context, () async {
@@ -77,7 +77,7 @@ class _BillsScreenState extends State<BillsScreen> {
         'invoiceId': invoice['invoiceId'], 'amountPaise': invoice['payablePaise'] ?? invoice['balancePaise'], 'method': 'upi',
         'utrReference': utr, 'idempotencyKey': '${invoice['invoiceId']}-$utr',
       });
-    }, success: 'Thank you. The office will verify your payment and mark the bill paid.');
+    }, success: tr(context, 'Thank you. The office will verify your payment and mark the bill paid.'));
     listKey.currentState?.refresh();
   }
 
@@ -108,7 +108,7 @@ class _BillsScreenState extends State<BillsScreen> {
               Text('${tr(context, 'Due date:')} ${shortDate(inv['dueDate'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void') ...[
                 const SizedBox(height: 6),
-                Text('⏳ ${rupees(waiting)} paid, waiting for the office to verify', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+                Text('⏳ ${rupees(waiting)} ${tr(context, 'paid, waiting for the office to verify')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
               ],
               if (open) ...[
                 const SizedBox(height: 10),
