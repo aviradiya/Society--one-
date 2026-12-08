@@ -178,13 +178,10 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = invoices;
-    var total = 0, paid = 0, due = 0, paidFlats = 0, dueFlats = 0;
+    var paidFlats = 0, dueFlats = 0;
     for (final raw in list ?? const []) {
       final i = raw as Map;
       if (i['status'] == 'void') continue;
-      total += ((i['totalPaise'] as num?) ?? 0).toInt();
-      paid += ((i['paidPaise'] as num?) ?? 0).toInt();
-      due += ((i['balancePaise'] as num?) ?? 0).toInt();
       if ((((i['payablePaise'] ?? i['balancePaise']) as num?) ?? 0) > 0) {
         dueFlats++;
       } else {
