@@ -57,6 +57,7 @@ class _PollsScreenState extends State<PollsScreen>{
     final open=p['isOpen']==true, voted=p['hasVoted']==true, results=p['resultsVisible']==true;
     return Card(margin:const EdgeInsets.fromLTRB(12,8,12,0),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(p['title'] as String? ?? '',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17))),Text(results?tr(ctx, 'Closed'):open?tr(ctx, 'Open'):tr(ctx, 'Upcoming'),style:TextStyle(color:results?Colors.blueGrey:open?Colors.green:Colors.orange))]),
+     if(!results&&p['endsAt']!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text('${tr(ctx, 'Voting closes:')} ${shortDate(p['endsAt'] as String?)}',style:Theme.of(ctx).textTheme.bodySmall)),
      if((p['description'] as String? ?? '').isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(p['description'] as String)),
      const SizedBox(height:8),
      for(final raw in options) Builder(builder:(context){
@@ -64,7 +65,10 @@ class _PollsScreenState extends State<PollsScreen>{
       return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:results
        ? Row(children:[Expanded(child:Text(o['label'] as String)),Text('${count??0} ${tr(context, 'votes')}')])
        : p['canVote']==true ? RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,title:Text(o['label'] as String),value:o['optionId'] as String,groupValue:null,onChanged:(v){if(v!=null)vote(p,v);})
-       : voted ? Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Text(o['label'] as String)) : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(open?tr(context, 'Voting unavailable'):tr(context, 'Results will appear after voting closes'))));
+       : voted ? Padding(padding:const EdgeInsets.symmetric(vertical:7),child:o['optionId']==p['myOptionId']
+         // The flat's own choice, so they can see what they voted.
+         ? Row(children:[const Icon(Icons.check_circle,color:Colors.green,size:20),const SizedBox(width:8),Expanded(child:Text(o['label'] as String,style:const TextStyle(fontWeight:FontWeight.bold)))])
+         : Text(o['label'] as String)) : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(open?tr(context, 'Voting unavailable'):tr(context, 'Results will appear after voting closes'))));
      }),
      if(canManage&&open)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>cancel(p),child:Text(tr(ctx, 'Close poll')))),
      if(voted&&!results)Text(tr(ctx, 'Thank you. Your flat has voted.'),style:TextStyle(color:Colors.green)),
