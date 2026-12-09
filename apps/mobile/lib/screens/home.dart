@@ -28,9 +28,10 @@ const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local
 const _buildDate = String.fromEnvironment('BUILD_DATE', defaultValue: 'unknown');
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.membership, required this.onLogout});
+  const HomeScreen({super.key, required this.membership, required this.onLogout, required this.onSocietyChanged});
   final Membership membership;
   final VoidCallback onLogout;
+  final Future<void> Function(String societyId) onSocietyChanged;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -92,6 +93,65 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_pushUpdates.length > 10) _pushUpdates.removeLast();
     });
     unawaited(_saveUpdates());
+  }
+
+  Future<void> _chooseSociety() async {
+    try {
+      final response = await Api.instance.get('/me/societies') as Map;
+      final societies = (response['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      if (!mounted) return;
+      if (societies.length < 2) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No other societies are linked to this account yet.')),
+        );
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('Switch society', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              for (final society in societies)
+                ListTile(
+                  leading: const Icon(Icons.apartment_outlined),
+                  title: Text(society['societyName']?.toString() ?? 'Society'),
+                  subtitle: Text([
+                    if ((society['city']?.toString() ?? '').isNotEmpty) society['city'].toString(),
+                    society['role']?.toString() ?? '',
+                  ].where((value) => value.isNotEmpty).join(' · ')),
+                  trailing: society['societyId'] == widget.membership.societyId
+                      ? const Icon(Icons.check_circle, color: Colors.green)
+                      : const Icon(Icons.chevron_right),
+                  selected: society['societyId'] == widget.membership.societyId,
+                  onTap: society['societyId'] == widget.membership.societyId
+                      ? null
+                      : () {
+                          final id = society['societyId']?.toString();
+                          Navigator.pop(sheetContext);
+                          if (id != null && id.isNotEmpty) widget.onSocietyChanged(id);
+                        },
+                ),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load your societies: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _openSocietyUpdates() async {
@@ -275,11 +335,20 @@ class _HomeScreenState extends State<HomeScreen> {
         flexibleSpace: Container(decoration: const BoxDecoration(gradient: brandGradient)),
         titleSpacing: 12,
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.societyName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(m.isGuard ? tr(context, 'Guard') : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member'))),
-              style: const TextStyle(fontSize: 13)),
-        ]),
+        title: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: _chooseSociety,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(child: Text(m.societyName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+              const SizedBox(width: 3),
+              const Icon(Icons.arrow_drop_down, color: Colors.white, size: 20),
+            ]),
+            Text(m.isGuard ? tr(context, 'Guard') : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member'))),
+                style: const TextStyle(fontSize: 13)),
+          ]),
+        ),
         actions: [
           IconButton(
             tooltip: 'Society Updates',
