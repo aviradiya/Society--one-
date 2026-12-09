@@ -10,11 +10,13 @@ import { SocietyUnitsService } from './society-units.service';
 import { SocietyUnitsController } from './society-units.controller';
 import { SocietyMeController } from './society-me.controller';
 import { MySocietiesController } from './my-societies.controller';
+import { PlatformAdminGuard } from './platform-admin.guard';
+import { PlatformSocietiesController } from './platform-societies.controller';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController, MySocietiesController],
-  providers: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
-  exports: [FirebaseAuthGuard, SocietyMembershipGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
+  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController, MySocietiesController, PlatformSocietiesController],
+  providers: [FirebaseAuthGuard, SocietyMembershipGuard, PlatformAdminGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
+  exports: [FirebaseAuthGuard, SocietyMembershipGuard, PlatformAdminGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
 })
 export class AuthModule {}
