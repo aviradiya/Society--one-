@@ -79,7 +79,7 @@ export class PlatformSocietiesController {
       throw new BadRequestException('isDemo must be a boolean');
     }
 
-    return this.platformDb.withPlatformAccess(async (client) => {
+    const created = await this.platformDb.withPlatformAccess(async (client) => {
       const companySlug = `company-${randomUUID().slice(0, 8)}`;
       const societySlug = `${this.slugify(societyName).slice(0, 100) || 'society'}-${randomUUID().slice(0, 8)}`;
       const company = await client.query(
@@ -92,7 +92,12 @@ export class PlatformSocietiesController {
          RETURNING id AS "societyId", name AS "societyName", slug, status`,
         [company.rows[0].id, societyName, societySlug, address || null, city || null, state, body.isDemo === true],
       );
-      const societyId = society.rows[0].societyId as string;
+      return { ...society.rows[0], companyId: company.rows[0].id };
+    });
+
+    // The platform transaction must commit before tenant-scoped inserts so the
+    // societies/units foreign keys are visible to the tenant DB connection.
+    try {
       const platformUser = await this.tenantDb.withoutTenant(async (db) => {
         const found = await db.query(
           "SELECT id FROM users WHERE firebase_uid = $1 AND status = 'active' LIMIT 1",
@@ -104,37 +109,41 @@ export class PlatformSocietiesController {
 
       const secret = randomBytes(32).toString('base64url');
       const tokenHash = createHash('sha256').update(secret, 'utf8').digest('hex');
-      const onboarding = await this.tenantDb.withSociety(societyId, async (db) => {
+      const onboarding = await this.tenantDb.withSociety(created.societyId, async (db) => {
         const roleRows = await db.query("SELECT id FROM roles WHERE code = 'society_admin' LIMIT 1");
         if (!roleRows.rows[0]) throw new BadRequestException('Society Admin role is not configured');
         const unit = await db.query(
           "INSERT INTO units (society_id, unit_number) VALUES ($1, $2) RETURNING id",
-          [societyId, flatNumber],
+          [created.societyId, flatNumber],
         );
         await db.query(
           `INSERT INTO society_invitations
             (society_id, unit_id, phone_e164, role_id, token_hash, expires_at, invited_by)
            VALUES ($1, $2, $3, $4, $5, now() + interval '7 days', $6)`,
-          [societyId, unit.rows[0].id, adminPhone, roleRows.rows[0].id, tokenHash, platformUser],
+          [created.societyId, unit.rows[0].id, adminPhone, roleRows.rows[0].id, tokenHash, platformUser],
         );
-        // Give the platform Super Admin an explicit society_admin membership so the new
-        // society can be opened immediately; the invited admin is added on redemption.
         await db.query(
           `INSERT INTO memberships (society_id, user_id, unit_id, role_id, member_type, status, joined_at)
            VALUES ($1, $2, NULL, $3, 'staff', 'active', now())
            ON CONFLICT (society_id, user_id, role_id) DO UPDATE SET status = 'active'`,
-          [societyId, platformUser, roleRows.rows[0].id],
+          [created.societyId, platformUser, roleRows.rows[0].id],
         );
         return { unitId: unit.rows[0].id };
       });
       return {
-        ...society.rows[0],
-        companyId: company.rows[0].id,
+        ...created,
         initialAdmin: { phone: adminPhone, flatNumber, unitId: onboarding.unitId },
         invitationSecret: secret,
         invitationExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       };
-    });
+    } catch (error) {
+      // Prevent a partially provisioned society from being used until its admin setup is repaired.
+      await this.platformDb.withPlatformAccess((client) => client.query(
+        "UPDATE societies SET status = 'suspended' WHERE id = $1",
+        [created.societyId],
+      ));
+      throw error;
+    }
   }
 
   @Patch(':societyId')
