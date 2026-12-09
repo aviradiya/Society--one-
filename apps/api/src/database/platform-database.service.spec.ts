@@ -1,4 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
+import { Pool, PoolClient } from 'pg';
 import { PlatformDatabaseService } from './platform-database.service';
 
 describe('PlatformDatabaseService', () => {
@@ -6,5 +7,40 @@ describe('PlatformDatabaseService', () => {
     const service = new PlatformDatabaseService(null);
     await expect(service.withPlatformAccess(async () => 'ok'))
       .rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('commits successful work and releases the client', async () => {
+    const query = jest.fn().mockResolvedValue({});
+    const release = jest.fn();
+    const pool = { connect: jest.fn().mockResolvedValue({ query, release }) };
+    const service = new PlatformDatabaseService(pool as unknown as Pool);
+
+    await expect(service.withPlatformAccess(async () => 'created')).resolves.toBe('created');
+    expect(query.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN', 'COMMIT']);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the original failure if rollback also fails and releases the client', async () => {
+    const originalError = new Error('insert failed');
+    const query = jest.fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(originalError)
+      .mockRejectedValueOnce(new Error('rollback failed'));
+    const release = jest.fn();
+    const pool = { connect: jest.fn().mockResolvedValue({ query, release }) };
+    const service = new PlatformDatabaseService(pool as unknown as Pool);
+
+    await expect(service.withPlatformAccess(async () => {
+      throw originalError;
+    })).rejects.toBe(originalError);
+    expect(query.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN', 'ROLLBACK']);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the isolated pool during module shutdown', async () => {
+    const end = jest.fn().mockResolvedValue(undefined);
+    const service = new PlatformDatabaseService({ end } as unknown as Pool);
+    await service.onModuleDestroy();
+    expect(end).toHaveBeenCalledTimes(1);
   });
 });
