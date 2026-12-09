@@ -100,8 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         response = await Api.instance.get('/platform/societies') as Map;
         isSuperAdmin = true;
-      } on ApiException catch (e) {
-        if (e.status != 403 && e.status != 401) rethrow;
+      } catch (_) {
         response = await Api.instance.get('/me/societies') as Map;
       }
       final societies = (response['items'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
@@ -128,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             if (isSuperAdmin) ...[
               const Divider(height: 24),
-              FilledButton.icon(icon: const Icon(Icons.add), label: const Text('Create New Society'), onPressed: () { Navigator.pop(sheetContext); _createSociety(); }),
+              FilledButton.icon(icon: const Icon(Icons.add), label: const Text('+ Create New Society'), onPressed: () { Navigator.pop(sheetContext); _createSociety(); }),
             ],
           ],
         )),
