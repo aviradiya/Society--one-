@@ -4,11 +4,12 @@ typedef PlatformCreate = Future<void> Function(Map<String, dynamic> body);
 typedef PlatformUpdate = Future<void> Function(String societyId, Map<String, dynamic> body);
 
 class PlatformAdminScreen extends StatefulWidget {
-  const PlatformAdminScreen({super.key, required this.societies, required this.onRefresh, required this.onCreate, required this.onUpdate, required this.onLogout});
+  const PlatformAdminScreen({super.key, required this.societies, required this.onRefresh, required this.onCreate, required this.onUpdate, required this.onOpenSociety, required this.onLogout});
   final List<Map<String, dynamic>> societies;
   final Future<void> Function() onRefresh;
   final PlatformCreate onCreate;
   final PlatformUpdate onUpdate;
+  final Future<void> Function(String societyId) onOpenSociety;
   final Future<void> Function() onLogout;
   @override
   State<PlatformAdminScreen> createState() => _PlatformAdminScreenState();
@@ -40,7 +41,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
       content: SizedBox(width: 420, child: Form(key: formKey, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextFormField(controller: company, decoration: const InputDecoration(labelText: 'Company name'), validator: _required),
         TextFormField(controller: society, decoration: const InputDecoration(labelText: 'Society name'), validator: _required),
-        TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address')),
+        TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address'), validator: _required),
         TextFormField(controller: city, decoration: const InputDecoration(labelText: 'City')),
         TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Initial admin phone (+91...)'), validator: (v) => (v != null && RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(v.trim())) ? null : 'Enter phone with country code'),
         TextFormField(controller: flat, decoration: const InputDecoration(labelText: 'Admin flat number'), validator: _required),
@@ -94,6 +95,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         else ...widget.societies.map((item) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
           title: Text((item['societyName'] ?? 'Unnamed society').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+          onTap: busy ? null : () { final id = item['societyId']?.toString(); if (id != null && id.isNotEmpty) _run(() => widget.onOpenSociety(id)); },
           subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • ')),
           isThreeLine: true,
           trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (_) => _changeStatus(item), itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change status'))]),
