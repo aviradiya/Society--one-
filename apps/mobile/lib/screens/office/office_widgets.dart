@@ -247,7 +247,8 @@ class WhatsAppShareButton extends StatelessWidget {
             style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C4A), side: const BorderSide(color: Color(0xFF25D366))),
             onPressed: () => shareToWhatsApp(context, text()),
             icon: const Icon(Icons.share),
-            label: Text(label),
+            // One line even with big phone fonts: shrink the text instead of wrapping it.
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
           );
   }
 }

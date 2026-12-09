@@ -8,8 +8,7 @@ import '../push.dart';
 import 'bills.dart';
 import 'complaints.dart';
 import 'gate.dart';
-import 'notices.dart';
-import 'polls.dart';
+import 'resident_home.dart';
 import 'visitors.dart';
 import 'office/members.dart';
 import 'office/more.dart';
@@ -77,8 +76,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (type == 'visitor' && id is String) {
-      // Residents: Visitors is tab 1. Office members keep their tab (tab 1 is Bills for them).
-      if (!widget.membership.isOffice) setState(() => index = 1);
+      // Residents jump to Visitors. Office members keep their tab (they have no Visitors tab).
+      if (!widget.membership.isOffice) _goTo('Visitors');
       showVisitorApproval(context, id);
     } else if (!foreground) {
       // Opened from the notification: go to the page it is about.
@@ -89,11 +88,18 @@ class _HomeScreenState extends State<HomeScreen> {
         'notice' => 'Notices',
         _ => null,
       };
-      final i = target == null ? -1 : labels.indexOf(target);
+      var i = target == null ? -1 : labels.indexOf(target);
+      // Residents have no Notices tab: their Home shows the latest notice.
+      if (i < 0 && target != null) i = labels.indexOf('Home');
       if (i >= 0) setState(() => index = i);
     } else if (m.notification != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.notification!.title ?? '')));
     }
+  }
+
+  void _goTo(String tab) {
+    final i = labels.indexOf(tab);
+    if (i >= 0) setState(() => index = i);
   }
 
   @override
@@ -112,12 +118,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
             ('More', Icons.menu, OfficeMoreScreen(membership: m)),
           ]
+        // Residents: Home first (bill, visitor at the gate, notice, voting); Notices and Voting live under More.
         : <(String, IconData, Widget)>[
+            ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m, goTo: _goTo)),
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
             ('Visitors', Icons.people_outline, const VisitorsScreen()),
             ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
-            ('Voting', Icons.how_to_vote_outlined, PollsScreen(membership: m)),
+            ('More', Icons.menu, ResidentMoreScreen(membership: m)),
           ];
     labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
@@ -132,9 +139,8 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          IconButton(
-            tooltip: tr(context, 'Language'),
-            icon: const Icon(Icons.translate),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: () async {
               await showDialog<void>(
                 context: context,
@@ -157,13 +163,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
+            child: Text(tr(context, 'Language')),
           ),
           IconButton(
             tooltip: 'App build information',
             icon: const Icon(Icons.info_outline),
             onPressed: () => showAboutDialog(
               context: context,
-              applicationName: 'Society One',
+              applicationName: 'DigiNest',
               applicationVersion: '0.1.0+$_buildNumber',
               children: [
                 const SizedBox(height: 8),

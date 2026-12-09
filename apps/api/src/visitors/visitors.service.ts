@@ -33,7 +33,8 @@ export function hashPassCode(societyId: string, code: string) {
 const VISITOR_COLUMNS = `v.id AS "visitorId", v.visitor_name AS "visitorName", v.phone_e164 AS "phone",
   v.visitor_type AS "visitorType", v.purpose, v.unit_id AS "unitId", un.unit_number AS "unitNumber",
   v.approval_status AS "approvalStatus", v.entry_at AS "entryAt", v.exit_at AS "exitAt",
-  v.decided_at AS "decidedAt", gu.display_name AS "enteredByName", (v.photo_object_key IS NOT NULL) AS "hasPhoto"`;
+  v.decided_at AS "decidedAt", gu.display_name AS "enteredByName", (v.photo_object_key IS NOT NULL) AS "hasPhoto",
+  CASE WHEN v.photo_object_key IS NOT NULL THEN '/society/visitors/' || v.id || '/photo' ELSE NULL END AS "photoUrl"`;
 
 @Injectable()
 export class VisitorsService {
@@ -121,7 +122,7 @@ export class VisitorsService {
       body: `${typeLabels[visitorType]} · ${purpose} · ${phone}. Tap to approve or deny.`,
       data: { type: 'visitor', id: visitorId },
     });
-    return { ...saved, photoSaved: Boolean(photoKey) };
+    return { ...saved, photoSaved: Boolean(photoKey), photoUrl: photoKey ? `/society/visitors/${visitorId}/photo` : null };
   }
 
   /** One visitor's details, for the approval screen. */

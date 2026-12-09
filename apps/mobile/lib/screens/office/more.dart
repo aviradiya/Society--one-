@@ -53,7 +53,6 @@ class OfficeMoreScreen extends StatelessWidget {
       if (isAdmin) ...[
         SectionTitle(tr(context, 'Settings')),
         tile(Icons.request_quote_outlined, tr(context, 'Monthly charges'), tr(context, 'Maintenance and other charges'), const ChargesScreen()),
-        tile(Icons.qr_code_2, tr(context, 'Society UPI ID'), tr(context, 'Where residents pay'), const UpiSettingsScreen()),
         tile(Icons.visibility_off_outlined, tr(context, 'Anonymous complaints'), tr(context, 'Allow residents to hide their name'), const ComplaintSettingsScreen()),
       ],
     ]);
@@ -126,7 +125,7 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
 
   String noticeMessage(Map<String, dynamic> n) {
     final icon = n['priority'] == 'emergency' ? '🚨' : n['priority'] == 'important' ? '📌' : '📢';
-    return '$icon *${n['title']}*\n\n${n['body']}\n\n— Society office (also in the Society One app)';
+    return '$icon *${n['title']}*\n\n${n['body']}\n\n— Society office (also in the DigiNest app)';
   }
 
   Future<void> withdraw(Map<String, dynamic> n) async {
@@ -383,11 +382,7 @@ class _ChargesScreenState extends State<ChargesScreen> {
       children: [
         TextField(controller: name, decoration: box('Name', hint: 'e.g. Maintenance, Sinking fund')),
         fieldGap,
-        Wrap(spacing: 8, children: [
-          ChoiceChip(label: const Text('Same for every flat'), selected: method == 'fixed', onSelected: (_) => setSheet(() => method = 'fixed')),
-          ChoiceChip(label: const Text('Per sq.ft.'), selected: method == 'per_sqft', onSelected: (_) => setSheet(() => method = 'per_sqft')),
-        ]),
-        fieldGap,
+        // Every flat pays the same amount, so there is no per-sq.ft. choice here.
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: box(method == 'per_sqft' ? 'Rupees per sq.ft.' : 'Amount per flat', prefix: '₹ ')),
         fieldGap,

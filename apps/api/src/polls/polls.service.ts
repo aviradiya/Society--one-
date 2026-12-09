@@ -9,7 +9,8 @@ export class PollsService {
   return this.db.withSociety(ctx.societyId, async client => {
    const q=await client.query(`SELECT p.id AS "pollId",p.title,p.description,p.starts_at AS "startsAt",p.ends_at AS "endsAt",p.status,p.created_at AS "createdAt",
     (p.starts_at<=now() AND p.ends_at>now() AND p.status='open') AS "isOpen",
-    EXISTS(SELECT 1 FROM society_poll_votes v WHERE v.poll_id=p.id AND v.unit_id=$2) AS "hasVoted"
+    EXISTS(SELECT 1 FROM society_poll_votes v WHERE v.poll_id=p.id AND v.unit_id=$2) AS "hasVoted",
+    (SELECT v.option_id FROM society_poll_votes v WHERE v.poll_id=p.id AND v.unit_id=$2) AS "myOptionId"
     FROM society_polls p WHERE p.society_id=$1 ORDER BY p.created_at DESC LIMIT 100`,
     [ctx.societyId,ctx.membership.unitId ?? '00000000-0000-0000-0000-000000000000']);
    const items=[];

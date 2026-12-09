@@ -4,6 +4,7 @@ import '../../localization.dart';
 import '../../api.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
+import 'expense_checklist.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -88,13 +89,14 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
               accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
           StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
-          StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
+          // Online UPI was removed; this only shows if old UPI payments are still waiting.
+          if (((s['pendingVerificationCount'] as num?) ?? 0) > 0)
+            StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
         ]));
       }
-      children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
-      if (payments.isEmpty) {
-        children.add(Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr(context, 'No payments waiting. 👍'))));
-      }
+      children.add(const ExpenseChecklist());
+      // Online UPI was removed; the list only appears if old UPI payments are still waiting.
+      if (payments.isNotEmpty) children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
       for (final raw in payments) {
         final p = Map<String, dynamic>.from(raw as Map);
         children.add(Card(
