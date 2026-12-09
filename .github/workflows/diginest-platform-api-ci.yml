@@ -41,3 +41,5 @@ jobs:
 
       - name: Run Jest tests
         run: npm test -- --runInBand
+
+# CI trigger: run platform API build, lint, and Jest after workflow setup.
