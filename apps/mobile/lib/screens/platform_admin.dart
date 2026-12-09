@@ -79,7 +79,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
       appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('DigiNest Platform'), Text('Super Admin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal))]),
         actions: [IconButton(tooltip: 'Refresh', onPressed: busy ? null : () => _run(widget.onRefresh), icon: const Icon(Icons.refresh)), IconButton(tooltip: 'Logout', onPressed: busy ? null : widget.onLogout, icon: const Icon(Icons.logout))]),
       floatingActionButton: FloatingActionButton.extended(onPressed: busy ? null : _createSociety, icon: const Icon(Icons.add_business), label: const Text('Add society')),
-      body: RefreshIndicator(onRefresh: widget.onRefresh, child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
+      body: RefreshIndicator(onRefresh: widget.onRefresh, child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 128), children: [
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Platform overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), const SizedBox(height: 14),
           Row(children: [
@@ -94,10 +94,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         if (widget.societies.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24), child: Text('No societies found. Use Add society to onboard the first one.')))
         else ...widget.societies.map((item) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
-          title: Text((item['societyName'] ?? 'Unnamed society').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Text((item['societyName'] ?? 'Unnamed society').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
           onTap: null,
-          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • ')),
-          isThreeLine: true,
+          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis),
+          isThreeLine: false,
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -2),
           trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (_) => _changeStatus(item), itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change status'))]),
         ))),
       ])),
