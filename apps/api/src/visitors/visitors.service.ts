@@ -116,7 +116,6 @@ export class VisitorsService {
       if (photoKey) await this.photos?.remove(photoKey);
       throw error;
     }
-    const typeLabels: Record<string, string> = { guest: 'Guest', delivery: 'Delivery', cab: 'Cab', service: 'Service / worker', other: 'Other' };
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
       title: 'Visitor at the Gate',
       body: `${visitorName} (${purpose}) is waiting at the gate for Flat ${saved.unitNumber ?? unitId}.`,
