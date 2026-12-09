@@ -171,9 +171,12 @@ class _HomeScreenState extends State<HomeScreen> {
       final secret = result['invitationSecret']?.toString() ?? '';
       await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
         title: const Text('Society created'),
-        content: SelectableText('Share this one-time invitation code with the initial Society Admin (' + (payload['adminPhone'] ?? '') + '). It expires in 7 days.\n\n' + secret),
+        content: SelectableText(secret.isEmpty
+            ? 'Society created. The initial Society Admin (' + (payload['adminPhone'] ?? '') + ') already has an active DigiNest account and has been assigned to flat ' + (payload['flatNumber'] ?? '') + '.'
+            : 'Share this one-time invitation code with the initial Society Admin (' + (payload['adminPhone'] ?? '') + '). It expires in 7 days.\\n\\n' + secret),
         actions: [
-          TextButton(onPressed: () async { await Clipboard.setData(ClipboardData(text: secret)); if (dialogContext.mounted) Navigator.pop(dialogContext); }, child: const Text('Copy code')),
+          if (secret.isNotEmpty)
+            TextButton(onPressed: () async { await Clipboard.setData(ClipboardData(text: secret)); if (dialogContext.mounted) Navigator.pop(dialogContext); }, child: const Text('Copy code')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         ],
       ));
