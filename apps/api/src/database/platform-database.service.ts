@@ -1,10 +1,14 @@
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 import { PLATFORM_PG_POOL } from './database.constants';
 
 @Injectable()
-export class PlatformDatabaseService {
+export class PlatformDatabaseService implements OnModuleDestroy {
   constructor(@Inject(PLATFORM_PG_POOL) private readonly pool: Pool | null) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await this.pool?.end();
+  }
 
   async withPlatformAccess<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     if (!this.pool) {
@@ -17,7 +21,12 @@ export class PlatformDatabaseService {
       await client.query('COMMIT');
       return result;
     } catch (error) {
-      await client.query('ROLLBACK');
+      // Preserve the original query/commit error even if PostgreSQL also rejects ROLLBACK.
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // The connection is released below; the original failure remains the useful error.
+      }
       throw error;
     } finally {
       client.release();
