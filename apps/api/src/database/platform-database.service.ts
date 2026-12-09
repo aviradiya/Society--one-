@@ -15,6 +15,7 @@ export class PlatformDatabaseService implements OnModuleDestroy {
       throw new ServiceUnavailableException('Platform database access is not configured');
     }
     const client = await this.pool.connect();
+    let releaseError: Error | undefined;
     try {
       await client.query('BEGIN');
       const result = await work(client);
@@ -24,12 +25,13 @@ export class PlatformDatabaseService implements OnModuleDestroy {
       // Preserve the original query/commit error even if PostgreSQL also rejects ROLLBACK.
       try {
         await client.query('ROLLBACK');
-      } catch {
-        // The connection is released below; the original failure remains the useful error.
+      } catch (rollbackError) {
+        // Discard a connection whose transaction state could not be reset.
+        releaseError = rollbackError instanceof Error ? rollbackError : new Error('Rollback failed');
       }
       throw error;
     } finally {
-      client.release();
+      client.release(releaseError);
     }
   }
 }
