@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, BadRequestException, ForbiddenException, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import { Request } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
 import { TenantDatabaseService } from '../database/tenant-database.service';
@@ -49,13 +49,18 @@ export class SocietyMembershipGuard implements CanActivate {
     if (!membership) {
       // A platform Super Admin can open any active society. The synthetic tenant role is
       // deliberately scoped to this request's X-Society-Id; platform endpoints remain separate.
-      const isPlatformAdmin = await this.platformDb.withPlatformAccess(async (client) => {
-        const result = await client.query(
-          "SELECT 1 FROM platform_admins WHERE firebase_uid = $1 AND status = 'active' LIMIT 1",
-          [uid],
-        );
-        return result.rowCount === 1;
-      });
+      let isPlatformAdmin = false;
+      try {
+        isPlatformAdmin = await this.platformDb.withPlatformAccess(async (client) => {
+          const result = await client.query(
+            "SELECT 1 FROM platform_admins WHERE firebase_uid = $1 AND status = 'active' LIMIT 1",
+            [uid],
+          );
+          return result.rowCount === 1;
+        });
+      } catch (error) {
+        if (!(error instanceof ServiceUnavailableException)) throw error;
+      }
       if (isPlatformAdmin) {
         const userId = await this.tenantDb.withoutTenant(async (client) => {
           const result = await client.query(
