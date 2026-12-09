@@ -3,12 +3,18 @@ import { PlatformSocietiesController } from './platform-societies.controller';
 
 describe('PlatformSocietiesController input validation', () => {
   const platformDb = { withPlatformAccess: jest.fn() };
-  const controller = new PlatformSocietiesController(platformDb as any);
+  const tenantDb = { withoutTenant: jest.fn(), withSociety: jest.fn() };
+  const controller = new PlatformSocietiesController(platformDb as any, tenantDb as any);
 
   beforeEach(() => platformDb.withPlatformAccess.mockReset());
 
   it('rejects a non-object create body', async () => {
     await expect(controller.create(null as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
+  });
+
+  it('requires the initial Society Admin phone and flat number', async () => {
+    await expect(controller.create({ companyName: 'Company', societyName: 'Society' } as any)).rejects.toBeInstanceOf(BadRequestException);
     expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
