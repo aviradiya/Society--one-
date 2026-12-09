@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, BadRequestException, Forbidd
 import { Request } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
 import { TenantDatabaseService } from '../database/tenant-database.service';
+import { PlatformDatabaseService } from '../database/platform-database.service';
 import { claimPendingAccount } from './claim-pending-account';
 
 interface TenantRequest extends Request {
@@ -12,7 +13,7 @@ interface TenantRequest extends Request {
 
 @Injectable()
 export class SocietyMembershipGuard implements CanActivate {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(private readonly tenantDb: TenantDatabaseService, private readonly platformDb: PlatformDatabaseService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<TenantRequest>();
@@ -45,6 +46,35 @@ export class SocietyMembershipGuard implements CanActivate {
       );
       return result.rows[0] as { userId: string; role: string; unitId: string | null } | undefined;
     });
+    if (!membership) {
+      // A platform Super Admin can open any active society. The synthetic tenant role is
+      // deliberately scoped to this request's X-Society-Id; platform endpoints remain separate.
+      const isPlatformAdmin = await this.platformDb.withPlatformAccess(async (client) => {
+        const result = await client.query(
+          "SELECT 1 FROM platform_admins WHERE firebase_uid = $1 AND status = 'active' LIMIT 1",
+          [uid],
+        );
+        return result.rowCount === 1;
+      });
+      if (isPlatformAdmin) {
+        const userId = await this.tenantDb.withoutTenant(async (client) => {
+          const result = await client.query(
+            "SELECT id FROM users WHERE firebase_uid = $1 AND status = 'active' LIMIT 1",
+            [uid],
+          );
+          return result.rows[0]?.id as string | undefined;
+        });
+        if (userId) {
+          membership = await this.tenantDb.withSociety(societyId, async (client) => {
+            const result = await client.query(
+              "SELECT id FROM societies WHERE id = $1 AND status IN ('pilot', 'active')",
+              [societyId],
+            );
+            return result.rowCount ? { userId, role: 'society_admin', unitId: null } : undefined;
+          });
+        }
+      }
+    }
     if (!membership) throw new ForbiddenException('No active membership in this society, or the society account is paused. Please contact the society office.');
     req.societyId = societyId;
     req.membership = membership;
