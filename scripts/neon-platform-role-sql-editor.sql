@@ -1,5 +1,6 @@
 -- DigiNest platform database role setup for the Neon SQL Editor.
--- Run on the production branch, database neondb, connected as neondb_owner.
+-- Run on a dedicated Neon STAGING branch only, database neondb, connected as neondb_owner.
+-- Never run this setup against production. Validate the role and API behavior in staging first.
 -- This creates a passwordless LOGIN role with NO BYPASSRLS and no elevated role membership.
 -- After this script succeeds, set/reset the role password in Neon Console > Roles.
 -- Never put the generated password or connection string in GitHub or chat.
