@@ -7,3 +7,12 @@
 - The database schema currently has no Firebase user provisioning/onboarding endpoint. A user must already exist in `users` and have an active `memberships` row before this guard grants access.
 - Do not use the postgres superuser for API runtime. RLS policies are not a substitute for role authorization or input validation.
 - These services are code foundations only; integration tests against a real PostgreSQL instance are still required.
+
+## Platform administration database access
+
+- Keep `DATABASE_URL` on the normal `society_app` role with `NOBYPASSRLS`; it remains the only connection used by society-scoped application services.
+- Platform-admin endpoints use a separate `PLATFORM_DATABASE_URL` connection and `PlatformDatabaseService`. Configure it with the dedicated `diginest_platform_app` login created by `scripts/neon-platform-role.sql`.
+- That dedicated login has `BYPASSRLS` only because the deployed `companies` and `societies` tables may have forced RLS without a platform policy. Its table grants are restricted to `SELECT/INSERT/UPDATE` on `companies` and `societies`, and `SELECT` on `platform_admins`; do not grant it access to tenant data tables.
+- Only `FirebaseAuthGuard` + `PlatformAdminGuard`-protected controller paths may use this pool. Never inject `PlatformDatabaseService` into tenant-facing services.
+- Apply `database/migrations/011_platform_admins.sql` as the database owner, then run `scripts/neon-platform-role.sql` as a role administrator, and configure `PLATFORM_DATABASE_URL` as a server-side secret. Do not paste connection strings or passwords into chat or source control.
+- Verify the role grants and RLS behavior in staging before production deployment. The separate role is a narrow operational exception, not a replacement for tenant RLS.
