@@ -120,6 +120,20 @@ class Api {
   }
 
   Future<Membership> me() async => Membership(Map<String, dynamic>.from(await get('/society/me') as Map));
+
+  /// Platform-level society directory. The server verifies Firebase identity and active platform-admin status.
+  Future<List<Map<String, dynamic>>> platformSocieties() async {
+    final data = await get('/platform/societies') as Map;
+    final items = data['items'];
+    if (items is! List) throw ApiException('Invalid platform society response.');
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> createPlatformSociety(Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await post('/platform/societies', body) as Map);
+
+  Future<Map<String, dynamic>> updatePlatformSociety(String societyId, Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await patch('/platform/societies/$societyId', body) as Map);
 }
 
 /// Accepts how people type an Indian mobile number: 9876543210, 98765 43210, 919876543210, +91 98765-43210.
