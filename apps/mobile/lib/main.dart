@@ -10,6 +10,7 @@ import 'push.dart';
 import 'screens/home.dart';
 import 'screens/join.dart';
 import 'screens/login.dart';
+import 'screens/platform_admin.dart';
 import 'theme.dart';
 import 'localization.dart';
 
@@ -85,6 +86,9 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   Membership? membership;
+  bool isPlatformAdmin = false;
+  bool platformChecked = false;
+  List<Map<String, dynamic>> platformSocieties = [];
   bool checking = false;
   String? error;
 
@@ -92,6 +96,15 @@ class _AuthGateState extends State<AuthGate> {
     if (checking) return;
     setState(() { checking = true; error = null; });
     try {
+      try {
+        final items = await Api.instance.platformSocieties();
+        if (mounted) setState(() { isPlatformAdmin = true; platformChecked = true; platformSocieties = items; });
+        return;
+      } on ApiException catch (e) {
+        if (e.status != 403) rethrow;
+        if (mounted) setState(() { isPlatformAdmin = false; platformChecked = true; });
+      }
+      if (Api.instance.societyId == null) return;
       final m = await Api.instance.me();
       // Never wait for push setup: on a slow network it can take very long and the app would sit on a spinner.
       unawaited(Push.register(m.isGuard));
@@ -119,7 +132,7 @@ class _AuthGateState extends State<AuthGate> {
     await Push.unregister();
     await Api.instance.saveSociety(null);
     await FirebaseAuth.instance.signOut();
-    setState(() => membership = null);
+    setState(() { membership = null; isPlatformAdmin = false; platformChecked = false; platformSocieties = []; });
   }
 
   @override
@@ -129,6 +142,17 @@ class _AuthGateState extends State<AuthGate> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         if (snapshot.data == null) return const LoginScreen();
+        if (isPlatformAdmin) return PlatformAdminScreen(
+          societies: platformSocieties,
+          onRefresh: () async { final items = await Api.instance.platformSocieties(); if (mounted) setState(() => platformSocieties = items); },
+          onCreate: (body) async { await Api.instance.createPlatformSociety(body); final items = await Api.instance.platformSocieties(); if (mounted) setState(() => platformSocieties = items); },
+          onUpdate: (id, body) async { await Api.instance.updatePlatformSociety(id, body); final items = await Api.instance.platformSocieties(); if (mounted) setState(() => platformSocieties = items); },
+          onLogout: _logout,
+        );
+        if (!platformChecked) {
+          if (!checking) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
         if (Api.instance.societyId == null) {
           return JoinScreen(onJoined: () { membership = null; _loadMembership(); }, onLogout: _logout);
         }
