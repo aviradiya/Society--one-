@@ -163,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
     name.dispose(); city.dispose(); address.dispose(); adminPhone.dispose(); flat.dispose();
     if (payload == null || !mounted) return;
     try {
-      final result = await Api.instance.post('/platform/societies', {'companyName': payload['name'], 'societyName': payload['name'], 'city': payload['city'], 'address': payload['address'], 'adminPhone': payload['adminPhone'], 'flatNumber': payload['flatNumber']}) as Map;
+      final result = await Api.instance.post('/platform/societies', {'societyName': payload['name'], 'city': payload['city'], 'address': payload['address'], 'adminPhone': payload['adminPhone'], 'flatNumber': payload['flatNumber']}) as Map;
       final societyId = result['societyId']?.toString();
       if (societyId == null || societyId.isEmpty) throw ApiException('Society was created but no Society ID was returned.');
       await widget.onSocietyChanged(societyId);
