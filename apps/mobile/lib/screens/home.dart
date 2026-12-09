@@ -91,7 +91,6 @@ class _HomeScreenState extends State<HomeScreen> {
     // Whatever it was about (bill, payment, complaint, notice), open lists reload.
     dataChanged.value++;
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
-    if (foreground && type == 'visitor') Push.ring();
     if (widget.membership.isGuard) {
       gateRefresh.value++;
       if (foreground && m.notification != null) {
