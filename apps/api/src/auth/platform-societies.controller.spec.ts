@@ -2,10 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 import { PlatformSocietiesController } from './platform-societies.controller';
 
 describe('PlatformSocietiesController input validation', () => {
-  const tenantDb = { withoutTenant: jest.fn() };
-  const controller = new PlatformSocietiesController(tenantDb as any);
+  const platformDb = { withPlatformAccess: jest.fn() };
+  const controller = new PlatformSocietiesController(platformDb as any);
 
-  beforeEach(() => tenantDb.withoutTenant.mockReset());
+  beforeEach(() => platformDb.withPlatformAccess.mockReset());
 
   it('rejects a non-object create body', async () => {
     await expect(controller.create(null as any)).rejects.toBeInstanceOf(BadRequestException);
