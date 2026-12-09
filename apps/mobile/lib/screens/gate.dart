@@ -110,6 +110,12 @@ class _GateScreenState extends State<GateScreen> {
                     : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo!, fit: BoxFit.cover, width: double.infinity)),
               ),
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: sending ? null : takePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: Text(photo == null ? 'Take Photo' : 'Retake Photo'),
+            ),
             TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name *')),
             TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number *')),
             DropdownButtonFormField<String>(
