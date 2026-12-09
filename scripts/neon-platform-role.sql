@@ -17,7 +17,10 @@ GRANT CONNECT ON DATABASE neondb TO diginest_platform_app;
 GRANT USAGE ON SCHEMA public TO diginest_platform_app;
 REVOKE CREATE ON SCHEMA public FROM diginest_platform_app;
 GRANT SELECT ON TABLE platform_admins TO diginest_platform_app;
-GRANT SELECT, INSERT, UPDATE ON TABLE companies, societies TO diginest_platform_app;
+GRANT SELECT ON TABLE companies, societies TO diginest_platform_app;
+GRANT INSERT (name, slug, status) ON TABLE companies TO diginest_platform_app;
+GRANT INSERT (company_id, name, slug, address, city, state, status, is_demo) ON TABLE societies TO diginest_platform_app;
+GRANT UPDATE (name, address, city, state, status, is_demo) ON TABLE societies TO diginest_platform_app;
 COMMIT;
 
 SELECT rolname, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolcanlogin
