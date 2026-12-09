@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS platform_admins (
   status varchar(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- Keep an existing admin's status unchanged if this migration is safely re-run.
+-- In particular, do not silently re-enable an administrator that was disabled.
 INSERT INTO platform_admins (firebase_uid, status)
 VALUES ('YXbgxquZ5FbGRB5AZfMfLeuJQsE3', 'active')
-ON CONFLICT (firebase_uid) DO UPDATE SET status = 'active';
+ON CONFLICT (firebase_uid) DO NOTHING;
 COMMIT;
