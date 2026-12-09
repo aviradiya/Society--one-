@@ -39,7 +39,12 @@ export function withPassword(databaseUrl?: string, password?: string): string | 
       provide: PLATFORM_PG_POOL,
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const connectionString = config.get<string>('PLATFORM_DATABASE_URL');
+        // Prefer a dedicated platform database when configured. Otherwise use the
+        // application's primary database so platform endpoints do not silently fail
+        // when only DATABASE_URL / DB_PASSWORD are present in the hosting environment.
+        const platformUrl = config.get<string>('PLATFORM_DATABASE_URL') ?? config.get<string>('DATABASE_URL');
+        const platformPassword = config.get<string>('PLATFORM_DB_PASSWORD') ?? config.get<string>('DB_PASSWORD');
+        const connectionString = withPassword(platformUrl, platformPassword);
         if (!connectionString) return null;
         return new Pool({ connectionString, max: 2, connectionTimeoutMillis: 5000 });
       },
