@@ -64,9 +64,10 @@ export class PlatformSocietiesController {
     adminPhone?: string; flatNumber?: string;
   }) {
     assertObjectBody(body);
-    const companyName = optionalText(body.companyName, 'companyName', 160);
     const societyName = optionalText(body.societyName, 'societyName', 180);
-    if (!companyName || !societyName) throw new BadRequestException('companyName and societyName are required');
+    if (!societyName) throw new BadRequestException('societyName is required');
+    // Company is an internal grouping required by the current schema; users do not need to provide it.
+    const companyName = optionalText(body.companyName, 'companyName', 160) ?? societyName;
     const address = optionalText(body.address, 'address', 500);
     const city = optionalText(body.city, 'city', 100);
     const state = optionalText(body.state, 'state', 100) ?? 'Gujarat';
