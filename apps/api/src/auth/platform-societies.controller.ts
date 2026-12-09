@@ -4,7 +4,7 @@ import {
 import { randomUUID } from 'crypto';
 import { FirebaseAuthGuard } from './firebase-auth.guard';
 import { PlatformAdminGuard } from './platform-admin.guard';
-import { TenantDatabaseService } from '../database/tenant-database.service';
+import { PlatformDatabaseService } from '../database/platform-database.service';
 
 type SocietyStatus = 'pilot' | 'active' | 'suspended' | 'archived';
 
@@ -32,14 +32,14 @@ function assertObjectBody(body: unknown): asserts body is Record<string, unknown
 @Controller('platform/societies')
 @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
 export class PlatformSocietiesController {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(private readonly platformDb: PlatformDatabaseService) {}
 
   @Get()
   async list(@Query('q') q?: string) {
     if (q !== undefined && (typeof q !== 'string' || q.trim().length > 120)) {
       throw new BadRequestException('Search query must be at most 120 characters');
     }
-    return this.tenantDb.withoutTenant(async (client) => {
+    return this.platformDb.withPlatformAccess(async (client) => {
       const result = await client.query(
         `SELECT s.id AS "societyId", s.name AS "societyName", s.slug, s.address, s.city,
                 s.state, s.status, s.is_demo AS "isDemo", c.id AS "companyId",
