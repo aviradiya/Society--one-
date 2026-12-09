@@ -11,7 +11,7 @@ describe('VisitorsService', () => {
 
   it('records a pending visitor for an active flat', async () => {
     const { db, calls } = fakeDb([
-      [/SELECT 1 FROM units/, { rows: [{}] }],
+      [/SELECT unit_number AS "unitNumber" FROM units/, { rows: [{ unitNumber: 'A-101' }] }],
       [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, approvalStatus: 'pending' }] }],
     ]);
     const result = await new VisitorsService(db).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+91 98765 43210', purpose: 'Plumber' });

@@ -29,7 +29,7 @@ describe('visitor photos', () => {
 
   it('stores the gate photo privately under the society and links it to the visitor', async () => {
     const { service, calls, store } = setup([
-      [/SELECT 1 FROM units/, { rows: [{}] }],
+      [/SELECT unit_number AS "unitNumber" FROM units/, { rows: [{ unitNumber: 'A-101' }] }],
       [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, approvalStatus: 'pending' }] }],
     ]);
     const result = await service.recordEntry(ctx('guard', null), entry, photo());

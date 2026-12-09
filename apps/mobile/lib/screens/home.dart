@@ -41,6 +41,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Push.onVisitorTap = _openVisitorFromNotification;
+    final pendingVisitorId = Push.pendingVisitorId;
+    Push.pendingVisitorId = null;
+    if (pendingVisitorId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openVisitorFromNotification(pendingVisitorId));
+    }
     try {
       subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
       subs.add(FirebaseMessaging.onMessageOpenedApp.listen((m) => _handle(m, foreground: false)));
@@ -57,7 +63,24 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final s in subs) {
       s.cancel();
     }
+    Push.onVisitorTap = null;
     super.dispose();
+  }
+
+  void _openVisitorFromNotification(String visitorId) {
+    if (!mounted) {
+      Push.pendingVisitorId = visitorId;
+      return;
+    }
+    dataChanged.value++;
+    if (widget.membership.isGuard) {
+      gateRefresh.value++;
+      return;
+    }
+    if (!widget.membership.isOffice) setState(() => index = 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showVisitorApproval(context, visitorId);
+    });
   }
 
   /// Visitor at the gate → the flat owner sees the photo and OK / No buttons right away.
@@ -68,7 +91,6 @@ class _HomeScreenState extends State<HomeScreen> {
     // Whatever it was about (bill, payment, complaint, notice), open lists reload.
     dataChanged.value++;
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
-    if (foreground && type == 'visitor') Push.ring();
     if (widget.membership.isGuard) {
       gateRefresh.value++;
       if (foreground && m.notification != null) {

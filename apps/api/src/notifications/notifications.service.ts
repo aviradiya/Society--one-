@@ -19,7 +19,7 @@ export type Audience =
   | { kind: 'roles'; roles: string[] };
 
 export interface PushSender {
-  send(tokens: string[], message: PushMessage): Promise<{ invalidTokens: string[] }>;
+  send(tokens: string[], message: PushMessage): Promise<{ invalidTokens: string[]; sentCount?: number; failedCount?: number }>;
 }
 
 /** Android channel the app creates with a loud sound, for "someone is at the gate" and the gate's replies. */
@@ -52,6 +52,8 @@ export class FcmSender implements PushSender {
     const app = firebaseApp(this.projectId);
     const messaging = getMessaging(app);
     const invalidTokens: string[] = [];
+    let sentCount = 0;
+    let failedCount = 0;
     for (let i = 0; i < tokens.length; i += 500) {
       const batch = tokens.slice(i, i + 500);
       const result = await messaging.sendEachForMulticast({
@@ -60,11 +62,16 @@ export class FcmSender implements PushSender {
         data: message.data,
         android: androidConfig(message),
       });
-      result.responses.forEach((r, index) => {
-        if (!r.success && r.error && INVALID_TOKEN_CODES.has(r.error.code)) invalidTokens.push(batch[index]);
+      result.responses.forEach((response, index) => {
+        if (response.success) {
+          sentCount += 1;
+        } else {
+          failedCount += 1;
+          if (response.error && INVALID_TOKEN_CODES.has(response.error.code)) invalidTokens.push(batch[index]);
+        }
       });
     }
-    return { invalidTokens };
+    return { invalidTokens, sentCount, failedCount };
   }
 }
 
@@ -80,9 +87,18 @@ export class NotificationsService {
 
   constructor(private readonly tenantDb: TenantDatabaseService, config: ConfigService) {
     // 'true' = on; 'auto' = on once a service account (FIREBASE_SERVICE_ACCOUNT) is configured.
-    const setting = config.get<string>('PUSH_NOTIFICATIONS_ENABLED');
-    const enabled = setting === 'true' || (setting === 'auto' && Boolean(process.env.FIREBASE_SERVICE_ACCOUNT?.trim()));
+    const setting = config.get<string>('PUSH_NOTIFICATIONS_ENABLED') ?? 'auto';
+    const serviceAccount = config.get<string>('FIREBASE_SERVICE_ACCOUNT') ?? process.env.FIREBASE_SERVICE_ACCOUNT;
+    const hasCredentials = Boolean(serviceAccount?.trim());
+    const enabled = setting === 'true' || (setting === 'auto' && hasCredentials);
     this.sender = enabled ? new FcmSender(config.get<string>('FIREBASE_PROJECT_ID')) : null;
+    if (!enabled) {
+      this.logger.warn(`Push notifications are disabled (PUSH_NOTIFICATIONS_ENABLED=${setting}; FIREBASE_SERVICE_ACCOUNT ${hasCredentials ? 'present' : 'MISSING'}).`);
+    } else if (!hasCredentials) {
+      this.logger.warn('Push sender enabled without FIREBASE_SERVICE_ACCOUNT; FCM Admin credentials may be unavailable.');
+    } else {
+      this.logger.log(`Push notifications enabled for Firebase project ${config.get<string>('FIREBASE_PROJECT_ID') ?? '(project ID inferred from service account)'}.`);
+    }
   }
 
   /** For tests. */
@@ -91,15 +107,22 @@ export class NotificationsService {
   }
 
   async notify(societyId: string, audience: Audience, message: PushMessage, excludeUserId?: string): Promise<number> {
-    if (!this.sender) return 0;
+    if (!this.sender) {
+      this.logger.warn('Gate push skipped: sender is disabled. Configure FIREBASE_SERVICE_ACCOUNT and PUSH_NOTIFICATIONS_ENABLED=auto (or true).');
+      return 0;
+    }
     try {
       const tokens = await this.tokensFor(societyId, audience, excludeUserId);
-      if (!tokens.length) return 0;
-      const { invalidTokens } = await this.sender.send(tokens, message);
-      if (invalidTokens.length) await this.removeTokens(invalidTokens);
-      return tokens.length - invalidTokens.length;
+      if (!tokens.length) {
+        this.logger.warn(`Gate push skipped: no registered FCM device tokens for society ${societyId} and audience ${audience.kind}.`);
+        return 0;
+      }
+      const result = await this.sender.send(tokens, message);
+      if (result.invalidTokens.length) await this.removeTokens(result.invalidTokens);
+      this.logger.log(`FCM delivery attempt: ${result.sentCount ?? (tokens.length - result.invalidTokens.length)} sent, ${result.failedCount ?? 0} failed, ${result.invalidTokens.length} stale tokens removed (audience=${audience.kind}).`);
+      return result.sentCount ?? (tokens.length - result.invalidTokens.length);
     } catch (error) {
-      this.logger.warn(`Push notification failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(`Push notification failed (audience=${audience.kind}, society=${societyId}): ${error instanceof Error ? error.message : String(error)}`);
       return 0;
     }
   }

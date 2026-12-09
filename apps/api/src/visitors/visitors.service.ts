@@ -92,9 +92,10 @@ export class VisitorsService {
       await this.photos.save(photoKey, photo.buffer, photoType);
     }
     let saved: { visitorId: string; approvalStatus: string; entryAt: string };
+    let unitNumber = unitId;
     try {
       saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
-        await this.assertActiveUnit(client, ctx.societyId, unitId);
+        unitNumber = await this.getActiveUnitNumber(client, ctx.societyId, unitId);
         const result = await client.query(
           `INSERT INTO visitors (id, society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, photo_object_key, approval_status, entered_by)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9)
@@ -115,12 +116,16 @@ export class VisitorsService {
       if (photoKey) await this.photos?.remove(photoKey);
       throw error;
     }
-    const typeLabels: Record<string, string> = { guest: 'Guest', delivery: 'Delivery', cab: 'Cab', service: 'Service / worker', other: 'Other' };
-    void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
-      title: `${visitorName} is at the gate`,
-      body: `${typeLabels[visitorType]} · ${purpose} · ${phone}. Tap to approve or deny.`,
-      data: { type: 'visitor', id: visitorId },
-    });
+    if (saved.approvalStatus === 'pending' && this.notifications) {
+      void this.notifications.notify(ctx.societyId, { kind: 'unit', unitId }, {
+        title: 'Visitor at the Gate',
+        body: `${visitorName} (${purpose}) is waiting at the gate for Flat ${unitNumber}.`,
+        data: { type: 'visitor', id: visitorId },
+      }).catch((error) => {
+        // Notification delivery must never roll back a successfully recorded gate entry.
+        console.error(`[GatePush] Failed to queue visitor ${visitorId}: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
     return { ...saved, photoSaved: Boolean(photoKey) };
   }
 
@@ -279,8 +284,12 @@ export class VisitorsService {
     return entered;
   }
 
-  private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string) {
-    const unit = await client.query(`SELECT 1 FROM units WHERE society_id = $1 AND id = $2 AND status = 'active'`, [societyId, unitId]);
+  private async getActiveUnitNumber(client: PoolClient, societyId: string, unitId: string): Promise<string> {
+    const unit = await client.query(
+      `SELECT unit_number AS "unitNumber" FROM units WHERE society_id = $1 AND id = $2 AND status = 'active'`,
+      [societyId, unitId],
+    );
     if (!unit.rowCount) throw new BadRequestException('Flat is not active in this society');
+    return String(unit.rows[0].unitNumber ?? unitId);
   }
 }
