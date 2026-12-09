@@ -30,6 +30,7 @@ Future<void> main() async {
   } else {
     try {
       await Firebase.initializeApp(options: _firebaseOptions);
+      await Push.initialize();
       await Api.instance.loadSociety();
     } catch (e) {
       setupError = 'Firebase could not start: $e';
