@@ -94,12 +94,13 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         if (widget.societies.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24), child: Text('No societies found. Use Add society to onboard the first one.')))
         else ...widget.societies.map((item) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
-          title: Text((item['societyName'] ?? 'Unnamed society').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Text((item['societyName'] ?? 'Unnamed society').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
           onTap: null,
-          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis),
-          isThreeLine: false,
-          dense: true,
-          visualDensity: const VisualDensity(vertical: -2),
+          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 3, overflow: TextOverflow.ellipsis),
+          isThreeLine: true,
+          dense: false,
+          visualDensity: VisualDensity.standard,
+          minVerticalPadding: 12,
           trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (_) => _changeStatus(item), itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change status'))]),
         ))),
       ])),
