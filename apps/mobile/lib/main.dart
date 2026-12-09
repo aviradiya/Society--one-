@@ -60,6 +60,14 @@ class SocietyOneApp extends StatelessWidget {
         ],
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          final scale = media.textScaler.scale(1).clamp(1.0, 1.15);
+          return MediaQuery(
+            data: media.copyWith(textScaler: TextScaler.linear(scale)),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
         home: setupError != null
             ? Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center))))
             : const AuthGate(),
