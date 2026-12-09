@@ -5,6 +5,9 @@ import '../../api.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
 import 'expense_checklist.dart';
+import 'office_bills.dart';
+import 'accounts.dart';
+import 'more.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -69,6 +72,35 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     load();
   }
 
+  void _openQuickAction(Widget screen, String title) {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: screen),
+    ));
+  }
+
+  Widget _quickAction(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+            minimumSize: const Size(0, 58),
+            foregroundColor: const Color(0xFF244E9A),
+            side: const BorderSide(color: Color(0xFFD5DCE8)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 19),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = summary;
@@ -78,7 +110,52 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     } else if (error != null) {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
-      children.add(OfficeBanner(title: '', subtitle: '${widget.membership.societyName} · ${monthLabelTr(context, DateTime.now())}'));
+      final billed = ((s?['billedPaise'] as num?) ?? 0).toDouble();
+      final collected = ((s?['collectedPaise'] as num?) ?? 0).toDouble();
+      final collectionRatio = billed <= 0 ? 0.0 : (collected / billed).clamp(0.0, 1.0);
+      children.add(Container(
+        margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF16336B), Color(0xFF244E9A), Color(0xFF3A6FD0)]),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.membership.societyName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 3),
+          Text(monthLabelTr(context, DateTime.now()), style: TextStyle(color: Colors.white.withValues(alpha: 0.85))),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: Text('${tr(context, 'Collected')}  ${rupees(s?['collectedPaise'])}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+            Text('${collectionRatio == 0 ? 0 : (collectionRatio * 100).round()}%',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(value: collectionRatio, minHeight: 9,
+                backgroundColor: Colors.white.withValues(alpha: 0.25), valueColor: const AlwaysStoppedAnimation<Color>(Colors.white)),
+          ),
+          const SizedBox(height: 6),
+          Text('${tr(context, 'Billed')}  ${rupees(s?['billedPaise'])}',
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
+        ]),
+      ));
+      children.add(Padding(
+        padding: const EdgeInsets.fromLTRB(9, 8, 9, 4),
+        child: Row(children: [
+          _quickAction(context, Icons.add_card_outlined, '+ Bill',
+              () => _openQuickAction(OfficeBillsScreen(membership: widget.membership), 'Bills')),
+          _quickAction(context, Icons.account_balance_wallet_outlined, '+ Expense',
+              () => _openQuickAction(const SocietyAccountsScreen(), 'Society Accounts')),
+          _quickAction(context, Icons.campaign_outlined, 'Notice',
+              () => _openQuickAction(const NoticesManageScreen(), 'Notices')),
+          _quickAction(context, Icons.notifications_active_outlined, 'Remind',
+              () => _openQuickAction(OfficeBillsScreen(membership: widget.membership), 'Bills & reminders')),
+        ]),
+      ));
       children.add(SectionTitle(tr(context, 'This month')));
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;
