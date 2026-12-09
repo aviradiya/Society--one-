@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/diginest-platform-db-isolation
+      - feature/diginest-society-no-company-input
     paths:
       - "apps/api/**"
       - "database/migrations/**"
