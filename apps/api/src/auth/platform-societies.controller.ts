@@ -68,7 +68,7 @@ export class PlatformSocietiesController {
       throw new BadRequestException('isDemo must be a boolean');
     }
 
-    return this.tenantDb.withoutTenant(async (client) => {
+    return this.platformDb.withPlatformAccess(async (client) => {
       const companySlug = `company-${randomUUID().slice(0, 8)}`;
       const societySlug = `${this.slugify(societyName).slice(0, 100) || 'society'}-${randomUUID().slice(0, 8)}`;
       const company = await client.query(
@@ -108,7 +108,7 @@ export class PlatformSocietiesController {
     if (body.isDemo !== undefined && typeof body.isDemo !== 'boolean') {
       throw new BadRequestException('isDemo must be a boolean');
     }
-    return this.tenantDb.withoutTenant(async (client) => {
+    return this.platformDb.withPlatformAccess(async (client) => {
       const result = await client.query(
         `UPDATE societies SET
            name = COALESCE($2, name),
