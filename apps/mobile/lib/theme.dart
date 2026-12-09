@@ -44,7 +44,7 @@ ThemeData buildAppTheme() {
       indicatorColor: brandBlue.withValues(alpha: 0.14),
       elevation: 3,
       labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-            fontSize: 12,
+            fontSize: 10,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
             color: states.contains(WidgetState.selected) ? brandBlue : const Color(0xFF5B6475),
           )),
