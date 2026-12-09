@@ -325,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
-            child: Text(appLanguageNames[appLocale.value.languageCode] ?? 'Language', maxLines: 1),
+            child: Text(appLocale.value.languageCode.toUpperCase(), maxLines: 1),
           ),
           ),
           IconButton(
