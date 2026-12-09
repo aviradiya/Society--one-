@@ -26,7 +26,7 @@ export class SocietyMembershipGuard implements CanActivate {
 
     await claimPendingAccount(this.tenantDb, uid, req.firebaseUser?.phone_number);
 
-    const membership = await this.tenantDb.withSociety(societyId, async (client) => {
+    let membership = await this.tenantDb.withSociety(societyId, async (client) => {
       const result = await client.query(
         `SELECT u.id AS "userId", r.code AS role,
                 -- A Society Admin who also has a resident membership keeps their flat.
