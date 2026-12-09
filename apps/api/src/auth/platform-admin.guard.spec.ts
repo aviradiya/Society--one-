@@ -37,7 +37,7 @@ describe('PlatformAdminGuard', () => {
 
   it('rejects requests without a verified Firebase UID before querying the database', async () => {
     await expect(guard.canActivate(context())).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
   });
 });
