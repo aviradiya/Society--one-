@@ -93,6 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_saveUpdates());
   }
 
+  // Platform Super Admins receive the global list; other users see only their memberships.
   Future<void> _chooseSociety() async {
     var isSuperAdmin = false;
     try {
