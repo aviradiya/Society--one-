@@ -67,8 +67,8 @@ export class PlatformSocietiesController {
     const companyName = optionalText(body.companyName, 'companyName', 160);
     const societyName = optionalText(body.societyName, 'societyName', 180);
     if (!companyName || !societyName) throw new BadRequestException('companyName and societyName are required');
-    const address = optionalText(body.address, 'address', 500);
-    const city = optionalText(body.city, 'city', 100);
+    const address = optionalText(body.address, 'address', 500, true);
+    const city = optionalText(body.city, 'city', 100, true);
     const state = optionalText(body.state, 'state', 100) ?? 'Gujarat';
     const adminPhone = optionalText(body.adminPhone, 'adminPhone', 20);
     const flatNumber = optionalText(body.flatNumber, 'flatNumber', 40);

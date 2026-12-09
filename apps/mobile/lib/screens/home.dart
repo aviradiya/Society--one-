@@ -26,10 +26,11 @@ import '../theme.dart';
 import '../localization.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.membership, required this.onLogout, required this.onSocietyChanged});
+  const HomeScreen({super.key, required this.membership, required this.onLogout, required this.onSocietyChanged, this.onReturnToPlatform});
   final Membership membership;
   final VoidCallback onLogout;
   final Future<void> Function(String societyId) onSocietyChanged;
+  final Future<void> Function()? onReturnToPlatform;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -112,6 +113,19 @@ class _HomeScreenState extends State<HomeScreen> {
           shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           children: [
             const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Switch society', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            if (isSuperAdmin && widget.onReturnToPlatform != null) ...[
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Super Admin Dashboard'),
+                subtitle: const Text('Return to platform management'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  widget.onReturnToPlatform!();
+                },
+              ),
+              const Divider(),
+            ],
             if (societies.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No societies are linked to this account yet.')),
             for (final society in societies)
               ListTile(
