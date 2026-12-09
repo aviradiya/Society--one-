@@ -1,7 +1,10 @@
 import {
-  BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, UseGuards,
+  BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHash, randomBytes } from 'crypto';
+import { Request } from 'express';
+import { DecodedIdToken } from 'firebase-admin/auth';
+import { TenantDatabaseService } from '../database/tenant-database.service';
 import { FirebaseAuthGuard } from './firebase-auth.guard';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformDatabaseService } from '../database/platform-database.service';
@@ -29,10 +32,12 @@ function assertObjectBody(body: unknown): asserts body is Record<string, unknown
   }
 }
 
+interface PlatformRequest extends Request { firebaseUser?: DecodedIdToken; }
+
 @Controller('platform/societies')
 @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
 export class PlatformSocietiesController {
-  constructor(private readonly platformDb: PlatformDatabaseService) {}
+  constructor(private readonly platformDb: PlatformDatabaseService, private readonly tenantDb: TenantDatabaseService) {}
 
   @Get()
   async list(@Query('q') q?: string) {
@@ -54,8 +59,9 @@ export class PlatformSocietiesController {
   }
 
   @Post()
-  async create(@Body() body: {
+  async create(@Req() req: PlatformRequest, @Body() body: {
     companyName?: string; societyName?: string; address?: string; city?: string; state?: string; isDemo?: boolean;
+    adminPhone?: string; flatNumber?: string;
   }) {
     assertObjectBody(body);
     const companyName = optionalText(body.companyName, 'companyName', 160);
@@ -64,6 +70,11 @@ export class PlatformSocietiesController {
     const address = optionalText(body.address, 'address', 500);
     const city = optionalText(body.city, 'city', 100);
     const state = optionalText(body.state, 'state', 100) ?? 'Gujarat';
+    const adminPhone = optionalText(body.adminPhone, 'adminPhone', 20);
+    const flatNumber = optionalText(body.flatNumber, 'flatNumber', 40);
+    if (!adminPhone || !/^\\+[1-9][0-9]{7,14}$/.test(adminPhone)) throw new BadRequestException('Initial Society Admin phone must be in E.164 format');
+    if (!flatNumber) throw new BadRequestException('Initial Society Admin flatNumber is required');
+    if (!req.firebaseUser?.uid) throw new BadRequestException('Verified Firebase identity is required');
     if (body.isDemo !== undefined && typeof body.isDemo !== 'boolean') {
       throw new BadRequestException('isDemo must be a boolean');
     }
@@ -81,10 +92,47 @@ export class PlatformSocietiesController {
          RETURNING id AS "societyId", name AS "societyName", slug, status`,
         [company.rows[0].id, societyName, societySlug, address || null, city || null, state, body.isDemo === true],
       );
+      const societyId = society.rows[0].societyId as string;
+      const platformUser = await this.tenantDb.withoutTenant(async (db) => {
+        const found = await db.query(
+          "SELECT id FROM users WHERE firebase_uid = $1 AND status = 'active' LIMIT 1",
+          [req.firebaseUser!.uid],
+        );
+        return found.rows[0]?.id as string | undefined;
+      });
+      if (!platformUser) throw new BadRequestException('Your Super Admin account must sign in to DigiNest once before creating societies.');
+
+      const secret = randomBytes(32).toString('base64url');
+      const tokenHash = createHash('sha256').update(secret, 'utf8').digest('hex');
+      const onboarding = await this.tenantDb.withSociety(societyId, async (db) => {
+        const roleRows = await db.query("SELECT id FROM roles WHERE code = 'society_admin' LIMIT 1");
+        if (!roleRows.rows[0]) throw new BadRequestException('Society Admin role is not configured');
+        const unit = await db.query(
+          "INSERT INTO units (society_id, unit_number) VALUES ($1, $2) RETURNING id",
+          [societyId, flatNumber],
+        );
+        await db.query(
+          `INSERT INTO society_invitations
+            (society_id, unit_id, phone_e164, role_id, token_hash, expires_at, invited_by)
+           VALUES ($1, $2, $3, $4, $5, now() + interval '7 days', $6)`,
+          [societyId, unit.rows[0].id, adminPhone, roleRows.rows[0].id, tokenHash, platformUser],
+        );
+        // Give the platform Super Admin an explicit society_admin membership so the new
+        // society can be opened immediately; the invited admin is added on redemption.
+        await db.query(
+          `INSERT INTO memberships (society_id, user_id, unit_id, role_id, member_type, status, joined_at)
+           VALUES ($1, $2, NULL, $3, 'staff', 'active', now())
+           ON CONFLICT (society_id, user_id, role_id) DO UPDATE SET status = 'active'`,
+          [societyId, platformUser, roleRows.rows[0].id],
+        );
+        return { unitId: unit.rows[0].id };
+      });
       return {
         ...society.rows[0],
         companyId: company.rows[0].id,
-        note: 'Society created in pilot status. Add its first Society Admin through the invitation/onboarding flow.',
+        initialAdmin: { phone: adminPhone, flatNumber, unitId: onboarding.unitId },
+        invitationSecret: secret,
+        invitationExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       };
     });
   }
