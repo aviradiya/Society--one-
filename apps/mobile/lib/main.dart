@@ -107,6 +107,14 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
+  Future<void> _switchSociety(String societyId) async {
+    if (societyId == Api.instance.societyId) return;
+    await Api.instance.saveSociety(societyId);
+    if (!mounted) return;
+    setState(() { membership = null; error = null; });
+    await _loadMembership();
+  }
+
   Future<void> _logout() async {
     await Push.unregister();
     await Api.instance.saveSociety(null);
@@ -124,7 +132,7 @@ class _AuthGateState extends State<AuthGate> {
         if (Api.instance.societyId == null) {
           return JoinScreen(onJoined: () { membership = null; _loadMembership(); }, onLogout: _logout);
         }
-        if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
+        if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout, onSocietyChanged: _switchSociety);
         if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
         return Scaffold(
           body: Center(
