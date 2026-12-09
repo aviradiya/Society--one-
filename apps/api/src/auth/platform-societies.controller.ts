@@ -95,15 +95,6 @@ export class PlatformSocietiesController {
 
     try {
       await this.tenantDb.withoutTenant(async (client) => {
-        const actor = await client.query(
-          `INSERT INTO users(firebase_uid, phone_e164, display_name, email)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (firebase_uid) DO UPDATE
-             SET display_name = COALESCE(EXCLUDED.display_name, users.display_name),
-                 email = COALESCE(EXCLUDED.email, users.email)
-           RETURNING id`,
-          [uid, req.firebaseUser?.phone_number ?? `+1000000${uid.slice(-7)}`, req.firebaseUser?.name ?? null, req.firebaseUser?.email ?? null],
-        );
         const existingAdmin = await client.query('SELECT id FROM users WHERE phone_e164 = $1', [adminPhone]);
         let adminUserId = existingAdmin.rows[0]?.id as string | undefined;
         if (!adminUserId) {
@@ -116,7 +107,7 @@ export class PlatformSocietiesController {
         } else if (adminName) {
           await client.query('UPDATE users SET display_name = COALESCE(display_name, $2) WHERE id = $1', [adminUserId, adminName]);
         }
-        return { actorUserId: actor.rows[0].id as string, adminUserId };
+        return { adminUserId };
       });
 
       await this.tenantDb.withSociety(created.societyId, async (client) => {
