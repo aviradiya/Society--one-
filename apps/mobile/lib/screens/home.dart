@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,64 +94,91 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _chooseSociety() async {
+    var isSuperAdmin = false;
     try {
-      final response = await Api.instance.get('/me/societies') as Map;
-      final societies = (response['items'] as List? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+      Map response;
+      try {
+        response = await Api.instance.get('/platform/societies') as Map;
+        isSuperAdmin = true;
+      } on ApiException catch (e) {
+        if (e.status != 403 && e.status != 401) rethrow;
+        response = await Api.instance.get('/me/societies') as Map;
+      }
+      final societies = (response['items'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
       if (!mounted) return;
-      if (societies.length < 2) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No other societies are linked to this account yet.')),
-        );
-        return;
-      }
       await showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (sheetContext) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text('Switch society', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        context: context, showDragHandle: true, isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(child: ListView(
+          shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          children: [
+            const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Switch society', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            if (societies.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No societies are linked to this account yet.')),
+            for (final society in societies)
+              ListTile(
+                leading: const Icon(Icons.apartment_outlined),
+                title: Text(society['societyName']?.toString() ?? society['name']?.toString() ?? 'Society'),
+                subtitle: Text([if ((society['city']?.toString() ?? '').isNotEmpty) society['city'].toString(), if ((society['role']?.toString() ?? '').isNotEmpty) society['role'].toString()].join(' · ')),
+                trailing: society['societyId'] == widget.membership.societyId ? const Icon(Icons.check_circle, color: Colors.green) : const Icon(Icons.chevron_right),
+                selected: society['societyId'] == widget.membership.societyId,
+                onTap: society['societyId'] == widget.membership.societyId ? null : () {
+                  final id = (society['societyId'] ?? society['id'])?.toString();
+                  Navigator.pop(sheetContext);
+                  if (id != null && id.isNotEmpty) widget.onSocietyChanged(id);
+                },
               ),
-              for (final society in societies)
-                ListTile(
-                  leading: const Icon(Icons.apartment_outlined),
-                  title: Text(society['societyName']?.toString() ?? 'Society'),
-                  subtitle: Text([
-                    if ((society['city']?.toString() ?? '').isNotEmpty) society['city'].toString(),
-                    society['role']?.toString() ?? '',
-                  ].where((value) => value.isNotEmpty).join(' · ')),
-                  trailing: society['societyId'] == widget.membership.societyId
-                      ? const Icon(Icons.check_circle, color: Colors.green)
-                      : const Icon(Icons.chevron_right),
-                  selected: society['societyId'] == widget.membership.societyId,
-                  onTap: society['societyId'] == widget.membership.societyId
-                      ? null
-                      : () {
-                          final id = society['societyId']?.toString();
-                          Navigator.pop(sheetContext);
-                          if (id != null && id.isNotEmpty) widget.onSocietyChanged(id);
-                        },
-                ),
+            if (isSuperAdmin) ...[
+              const Divider(height: 24),
+              FilledButton.icon(icon: const Icon(Icons.add), label: const Text('Create New Society'), onPressed: () { Navigator.pop(sheetContext); _createSociety(); }),
             ],
-          ),
-        ),
+          ],
+        )),
       );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not load your societies: $e')),
-        );
-      }
-    }
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load your societies: $e'))); }
   }
 
+  Future<void> _createSociety() async {
+    final name = TextEditingController(), city = TextEditingController(), address = TextEditingController(), adminPhone = TextEditingController(), flat = TextEditingController();
+    final payload = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Create New Society'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Society name')),
+          TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'City')),
+          TextField(controller: address, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Address')),
+          TextField(controller: adminPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Initial Society Admin phone')),
+          TextField(controller: flat, decoration: const InputDecoration(labelText: 'Admin flat number')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (name.text.trim().isEmpty || city.text.trim().isEmpty || adminPhone.text.trim().isEmpty || flat.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please complete all required fields.'))); return;
+            }
+            Navigator.pop(dialogContext, {'name': name.text.trim(), 'city': city.text.trim(), 'address': address.text.trim(), 'adminPhone': normalizePhone(adminPhone.text.trim()), 'flatNumber': flat.text.trim()});
+          }, child: const Text('Create')),
+        ],
+      ),
+    );
+    name.dispose(); city.dispose(); address.dispose(); adminPhone.dispose(); flat.dispose();
+    if (payload == null || !mounted) return;
+    try {
+      final result = await Api.instance.post('/platform/societies', {'companyName': payload['name'], 'societyName': payload['name'], 'city': payload['city'], 'address': payload['address'], 'adminPhone': payload['adminPhone'], 'flatNumber': payload['flatNumber']}) as Map;
+      final societyId = result['societyId']?.toString();
+      if (societyId == null || societyId.isEmpty) throw ApiException('Society was created but no Society ID was returned.');
+      await widget.onSocietyChanged(societyId);
+      if (!mounted) return;
+      final secret = result['invitationSecret']?.toString() ?? '';
+      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+        title: const Text('Society created'),
+        content: SelectableText('Share this one-time invitation code with the initial Society Admin (' + (payload['adminPhone'] ?? '') + '). It expires in 7 days.\n\n' + secret),
+        actions: [
+          TextButton(onPressed: () async { await Clipboard.setData(ClipboardData(text: secret)); if (dialogContext.mounted) Navigator.pop(dialogContext); }, child: const Text('Copy code')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+        ],
+      ));
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not create society: $e'))); }
+  }
   Future<void> _openSocietyUpdates() async {
     if (_updatesLoading) return;
     setState(() => _updatesLoading = true);
