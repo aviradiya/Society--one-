@@ -5,34 +5,35 @@ describe('PlatformSocietiesController input validation', () => {
   const platformDb = { withPlatformAccess: jest.fn() };
   const tenantDb = { withoutTenant: jest.fn(), withSociety: jest.fn() };
   const controller = new PlatformSocietiesController(platformDb as any, tenantDb as any);
+  const platformRequest = { firebaseUser: { uid: 'platform-uid' } } as any;
 
   beforeEach(() => platformDb.withPlatformAccess.mockReset());
 
   it('rejects a non-object create body', async () => {
-    await expect(controller.create(null as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.create(platformRequest, null as any)).rejects.toBeInstanceOf(BadRequestException);
     expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('requires the initial Society Admin phone and flat number', async () => {
-    await expect(controller.create({ companyName: 'Company', societyName: 'Society' } as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.create(platformRequest, { companyName: 'Company', societyName: 'Society' } as any)).rejects.toBeInstanceOf(BadRequestException);
     expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects non-text names', async () => {
-    await expect(controller.create({ companyName: 123, societyName: 'Test' } as any))
+    await expect(controller.create(platformRequest, { companyName: 123, societyName: 'Test' } as any))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects overlong address values', async () => {
-    await expect(controller.create({
+    await expect(controller.create(platformRequest, {
       companyName: 'Company', societyName: 'Society', address: 'x'.repeat(501),
     })).rejects.toBeInstanceOf(BadRequestException);
     expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects non-boolean isDemo values', async () => {
-    await expect(controller.create({
+    await expect(controller.create(platformRequest, {
       companyName: 'Company', societyName: 'Society', isDemo: 'true',
     } as any)).rejects.toBeInstanceOf(BadRequestException);
     expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
