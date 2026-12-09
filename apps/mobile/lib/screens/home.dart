@@ -13,6 +13,7 @@ import 'bills.dart';
 import 'complaints.dart';
 import 'gate.dart';
 import 'resident_home.dart';
+import 'about.dart';
 import 'visitors.dart';
 import 'office/members.dart';
 import 'office/more.dart';
@@ -22,10 +23,6 @@ import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
 import '../localization.dart';
-
-const _buildCommit = String.fromEnvironment('BUILD_COMMIT', defaultValue: 'unknown');
-const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local');
-const _buildDate = String.fromEnvironment('BUILD_DATE', defaultValue: 'unknown');
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.membership, required this.onLogout, required this.onSocietyChanged});
@@ -333,7 +330,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: Container(decoration: const BoxDecoration(gradient: brandGradient)),
-        titleSpacing: 12,
+        titleSpacing: 4,
+        actionsPadding: EdgeInsets.zero,
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -351,6 +349,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
             tooltip: 'Society Updates',
             onPressed: _updatesLoading ? null : _openSocietyUpdates,
             icon: _updatesLoading
@@ -361,12 +362,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 0),
             child: OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               minimumSize: const Size(0, 34),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
@@ -398,20 +399,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           ),
           IconButton(
-            tooltip: 'App build information',
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showAboutDialog(
-              context: context,
-              applicationName: 'DigiNest',
-              applicationVersion: '0.1.0+$_buildNumber',
-              children: [
-                const SizedBox(height: 8),
-                SelectableText('Commit: $_buildCommit'),
-                Text('Built: $_buildDate'),
-              ],
-            ),
-          ),
-          IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
             tooltip: tr(context, 'Logout'),
             icon: const Icon(Icons.logout),
             onPressed: () async {
