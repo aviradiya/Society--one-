@@ -1,6 +1,7 @@
 -- Run with psql as a Neon role administrator AFTER 011_platform_admins.sql.
--- Creates a separate login for Firebase-guarded platform endpoints.
--- BYPASSRLS is required only for the three explicitly granted platform tables.
+-- Creates a separate least-privilege login for Firebase-guarded platform endpoints.
+-- companies, societies, and platform_admins are global platform tables; tenant tables
+-- retain FORCE RLS. This role does not need BYPASSRLS.
 -- Use a fresh role; if it already exists, stop and inspect it.
 \set ON_ERROR_STOP on
 SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'diginest_platform_app') AS role_exists \gset
@@ -9,7 +10,7 @@ SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'diginest_platform_app') A
   \quit
 \endif
 
-CREATE ROLE diginest_platform_app LOGIN BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION CONNECTION LIMIT 3;
+CREATE ROLE diginest_platform_app LOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION CONNECTION LIMIT 3;
 \password diginest_platform_app
 
 BEGIN;
