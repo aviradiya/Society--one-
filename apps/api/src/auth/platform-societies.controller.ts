@@ -107,8 +107,6 @@ export class PlatformSocietiesController {
       });
       if (!platformUser) throw new BadRequestException('Your Super Admin account must sign in to DigiNest once before creating societies.');
 
-      const secret = randomBytes(32).toString('base64url');
-      const tokenHash = createHash('sha256').update(secret, 'utf8').digest('hex');
       const onboarding = await this.tenantDb.withSociety(created.societyId, async (db) => {
         const roleRows = await db.query("SELECT id FROM roles WHERE code = 'society_admin' LIMIT 1");
         if (!roleRows.rows[0]) throw new BadRequestException('Society Admin role is not configured');
@@ -116,25 +114,49 @@ export class PlatformSocietiesController {
           "INSERT INTO units (society_id, unit_number) VALUES ($1, $2) RETURNING id",
           [created.societyId, flatNumber],
         );
-        await db.query(
-          `INSERT INTO society_invitations
-            (society_id, unit_id, phone_e164, role_id, token_hash, expires_at, invited_by)
-           VALUES ($1, $2, $3, $4, $5, now() + interval '7 days', $6)`,
-          [created.societyId, unit.rows[0].id, adminPhone, roleRows.rows[0].id, tokenHash, platformUser],
+        const existingAdmin = await db.query(
+          "SELECT id FROM users WHERE phone_e164 = $1 AND status = 'active' LIMIT 1",
+          [adminPhone],
         );
+        let invitationSecret: string | null = null;
+        let adminAssigned = false;
+        if (existingAdmin.rows[0]) {
+          await db.query(
+            `INSERT INTO memberships (society_id, user_id, unit_id, role_id, member_type, status, joined_at)
+             VALUES ($1, $2, $3, $4, 'staff', 'active', now())
+             ON CONFLICT (society_id, user_id, role_id) DO UPDATE
+               SET unit_id = EXCLUDED.unit_id, status = 'active', joined_at = now()`,
+            [created.societyId, existingAdmin.rows[0].id, unit.rows[0].id, roleRows.rows[0].id],
+          );
+          adminAssigned = true;
+        } else {
+          invitationSecret = randomBytes(32).toString('base64url');
+          const tokenHash = createHash('sha256').update(invitationSecret, 'utf8').digest('hex');
+          await db.query(
+            `INSERT INTO society_invitations
+              (society_id, unit_id, phone_e164, role_id, token_hash, expires_at, invited_by)
+             VALUES ($1, $2, $3, $4, $5, now() + interval '7 days', $6)`,
+            [created.societyId, unit.rows[0].id, adminPhone, roleRows.rows[0].id, tokenHash, platformUser],
+          );
+        }
         await db.query(
           `INSERT INTO memberships (society_id, user_id, unit_id, role_id, member_type, status, joined_at)
            VALUES ($1, $2, NULL, $3, 'staff', 'active', now())
            ON CONFLICT (society_id, user_id, role_id) DO UPDATE SET status = 'active'`,
           [created.societyId, platformUser, roleRows.rows[0].id],
         );
-        return { unitId: unit.rows[0].id };
+        return { unitId: unit.rows[0].id, adminAssigned, invitationSecret };
       });
       return {
         ...created,
-        initialAdmin: { phone: adminPhone, flatNumber, unitId: onboarding.unitId },
-        invitationSecret: secret,
-        invitationExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        initialAdmin: {
+          phone: adminPhone, flatNumber, unitId: onboarding.unitId,
+          status: onboarding.adminAssigned ? 'active' : 'invited',
+        },
+        ...(onboarding.invitationSecret ? {
+          invitationSecret: onboarding.invitationSecret,
+          invitationExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        } : {}),
       };
     } catch (error) {
       // Prevent a partially provisioned society from being used until its admin setup is repaired.
