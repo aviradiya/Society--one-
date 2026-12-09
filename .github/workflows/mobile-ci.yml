@@ -56,6 +56,8 @@ jobs:
           # Release builds need internet permission explicitly.
           MANIFEST=android/app/src/main/AndroidManifest.xml
           grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          # Android 13+ requires runtime notification permission; Flutter local notifications requests it at login.
+          grep -q "android.permission.POST_NOTIFICATIONS" "$MANIFEST" || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' "$MANIFEST"
           # Let the app open UPI apps (GPay, PhonePe, Paytm, BHIM) on Android 11+.
           grep -q 'android:scheme="upi"' "$MANIFEST" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="upi"/>\n        </intent>\n    </queries>\n</manifest>#' "$MANIFEST"
           grep -n "upi\|INTERNET" "$MANIFEST"
