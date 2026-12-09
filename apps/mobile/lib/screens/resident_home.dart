@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -36,17 +38,21 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   bool billsLoaded = false;
   Map<String, dynamic>? notice;
   List<Map<String, dynamic>> openPolls = const [];
+  Timer? _visitorPoll;
 
   @override
   void initState() {
     super.initState();
     dataChanged.addListener(refresh);
     refresh();
+    // Keep the gate card live even when push notifications are delayed or unavailable.
+    _visitorPoll = Timer.periodic(const Duration(seconds: 10), (_) => _loadVisitors());
   }
 
   @override
   void dispose() {
     dataChanged.removeListener(refresh);
+    _visitorPoll?.cancel();
     super.dispose();
   }
 
@@ -156,10 +162,10 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size.fromHeight(48)),
               onPressed: () => decide(id, 'rejected'),
-              icon: const Icon(Icons.close, color: Colors.red),
-              label: Text(tr(context, 'Deny'), style: const TextStyle(color: Colors.red)),
+              icon: const Icon(Icons.close),
+              label: Text(tr(context, 'Deny')),
             ),
           ),
           const SizedBox(width: 12),
@@ -255,33 +261,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     );
   }
 
-  Widget _complaintCard() {
-    return _card(
-      icon: Icons.build_outlined,
-      color: Colors.brown,
-      title: tr(context, 'Problem in the society?'),
-      children: [
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => widget.goTo('Complaints'),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'My complaints'), maxLines: 1)),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => widget.goTo('Complaints'),
-              icon: const Icon(Icons.add),
-              label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'New complaint'), maxLines: 1)),
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +271,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
         _billCard(),
         if (notice != null) _noticeCard(),
         if (openPolls.isNotEmpty) _pollCard(),
-        _complaintCard(),
       ]),
     );
   }
