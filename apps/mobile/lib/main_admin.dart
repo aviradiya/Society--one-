@@ -1,10 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'screens/login.dart';
 import 'screens/platform_admin.dart';
 import 'theme.dart';
+import 'localization.dart';
 
 const _firebaseOptions = FirebaseOptions(
   apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
@@ -15,6 +17,7 @@ const _firebaseOptions = FirebaseOptions(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadAppLocale();
   String? setupError;
   if (_firebaseOptions.apiKey.isEmpty || _firebaseOptions.appId.isEmpty || apiBaseUrl.isEmpty) {
     setupError = 'DigiNest Admin is not configured. Firebase and API build settings are required.';
@@ -29,11 +32,16 @@ class DigiNestAdminApp extends StatelessWidget {
   const DigiNestAdminApp({super.key, this.setupError});
   final String? setupError;
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'DigiNest Admin', debugShowCheckedModeBanner: false, theme: buildAppTheme(),
-    home: setupError == null
-      ? const PlatformAuthGate()
-      : Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center)))),
+  Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
+    valueListenable: appLocale,
+    builder: (context, locale, _) => MaterialApp(
+      title: 'DigiNest Admin', locale: locale, supportedLocales: supportedAppLocales,
+      localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+      debugShowCheckedModeBanner: false, theme: buildAppTheme(),
+      home: setupError == null
+        ? const PlatformAuthGate()
+        : Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center)))),
+    ),
   );
 }
 
