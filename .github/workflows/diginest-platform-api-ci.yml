@@ -1,6 +1,7 @@
 name: DigiNest Platform API CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/diginest-platform-db-isolation
