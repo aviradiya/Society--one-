@@ -14,9 +14,9 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Current database role is missing from pg_roles';
   END IF;
-  IF NOT role_row.rolcanlogin OR role_row.rolsuper OR NOT role_row.rolbypassrls
+  IF NOT role_row.rolcanlogin OR role_row.rolsuper OR role_row.rolbypassrls
      OR role_row.rolcreatedb OR role_row.rolcreaterole OR role_row.rolinherit THEN
-    RAISE EXCEPTION 'Platform role attributes do not match the least-privilege profile';
+    RAISE EXCEPTION 'Platform role must LOGIN, NOBYPASSRLS, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT';
   END IF;
 
   IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user)) THEN
@@ -58,20 +58,17 @@ BEGIN
     RAISE EXCEPTION 'Platform role can read tenant data tables';
   END IF;
 
-  IF NOT EXISTS (
+  -- companies and societies are global metadata tables in migration 001;
+  -- tenant-owned tables are the ones protected by FORCE RLS in migration 002.
+  IF EXISTS (
     SELECT 1 FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relname = 'companies'
-      AND c.relrowsecurity AND c.relforcerowsecurity
-  ) OR NOT EXISTS (
-    SELECT 1 FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relname = 'societies'
-      AND c.relrowsecurity AND c.relforcerowsecurity
+    WHERE n.nspname = 'public' AND c.relname IN ('companies', 'societies')
+      AND (c.relrowsecurity OR c.relforcerowsecurity)
   ) THEN
-    RAISE EXCEPTION 'Expected forced RLS is not enabled on companies and societies';
+    RAISE EXCEPTION 'Global companies/societies RLS state differs from the reviewed schema';
   END IF;
 END $$;
 
 SELECT current_database() AS database_name, current_user AS verified_role,
-       'PASS: isolated platform role attributes and grants' AS result;
+       'PASS: isolated platform role grants and NOBYPASSRLS profile' AS result;
