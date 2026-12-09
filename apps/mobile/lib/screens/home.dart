@@ -333,7 +333,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: Container(decoration: const BoxDecoration(gradient: brandGradient)),
-        titleSpacing: 12,
+        titleSpacing: 8,
+        actionsPadding: const EdgeInsets.only(right: 4),
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -351,6 +352,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
             tooltip: 'Society Updates',
             onPressed: _updatesLoading ? null : _openSocietyUpdates,
             icon: _updatesLoading
@@ -361,12 +365,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 0),
             child: OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 7),
               minimumSize: const Size(0, 34),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
@@ -398,6 +402,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           ),
           IconButton(
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
             tooltip: 'App build information',
             icon: const Icon(Icons.info_outline),
             onPressed: () => showAboutDialog(
@@ -412,6 +419,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           IconButton(
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
             tooltip: tr(context, 'Logout'),
             icon: const Icon(Icons.logout),
             onPressed: () async {
