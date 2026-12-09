@@ -9,50 +9,50 @@ describe('PlatformSocietiesController input validation', () => {
 
   it('rejects a non-object create body', async () => {
     await expect(controller.create(null as any)).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects non-text names', async () => {
     await expect(controller.create({ companyName: 123, societyName: 'Test' } as any))
       .rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects overlong address values', async () => {
     await expect(controller.create({
       companyName: 'Company', societyName: 'Society', address: 'x'.repeat(501),
     })).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects non-boolean isDemo values', async () => {
     await expect(controller.create({
       companyName: 'Company', societyName: 'Society', isDemo: 'true',
     } as any)).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects invalid society ids before database access', async () => {
     await expect(controller.update('not-a-uuid', {})).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects unsupported society statuses', async () => {
     await expect(controller.update('123e4567-e89b-42d3-a456-426614174000', {
       status: 'deleted' as any,
     })).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects overlong city values', async () => {
     await expect(controller.update('123e4567-e89b-42d3-a456-426614174000', {
       city: 'x'.repeat(101),
     })).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 
   it('rejects overlong search queries', async () => {
     await expect(controller.list('x'.repeat(121))).rejects.toBeInstanceOf(BadRequestException);
-    expect(tenantDb.withoutTenant).not.toHaveBeenCalled();
+    expect(platformDb.withPlatformAccess).not.toHaveBeenCalled();
   });
 });
