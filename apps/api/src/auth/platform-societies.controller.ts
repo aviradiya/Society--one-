@@ -41,7 +41,6 @@ export class PlatformSocietiesController {
     return this.tenantDb.withoutTenant(async (client) => {
       const companySlug = `company-${randomUUID().slice(0, 8)}`;
       const societySlug = `${this.slugify(societyName).slice(0, 100) || 'society'}-${randomUUID().slice(0, 8)}`;
-      await client.query('BEGIN');
       try {
         const company = await client.query(
           `INSERT INTO companies (name, slug, status) VALUES ($1, $2, 'active') RETURNING id`,
@@ -54,10 +53,8 @@ export class PlatformSocietiesController {
           [company.rows[0].id, societyName, societySlug, body.address?.trim() || null,
             body.city?.trim() || null, body.state?.trim() || 'Gujarat', body.isDemo === true],
         );
-        await client.query('COMMIT');
         return { ...society.rows[0], companyId: company.rows[0].id, note: 'Society created in pilot status. Add its first Society Admin through the invitation/onboarding flow.' };
       } catch (error) {
-        await client.query('ROLLBACK');
         throw error;
       }
     });
