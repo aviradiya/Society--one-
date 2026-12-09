@@ -95,7 +95,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         else ...widget.societies.map((item) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
           title: Text((item['societyName'] ?? 'Unnamed society').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-          onTap: busy ? null : () { final id = item['societyId']?.toString(); if (id != null && id.isNotEmpty) _run(() => widget.onOpenSociety(id)); },
+          onTap: null,
           subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • ')),
           isThreeLine: true,
           trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (_) => _changeStatus(item), itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change status'))]),
