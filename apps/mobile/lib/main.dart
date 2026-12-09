@@ -23,7 +23,7 @@ Future<void> main() async {
   await loadAppLocale();
   String? setupError;
   if (_firebaseOptions.apiKey.isEmpty || _firebaseOptions.appId.isEmpty || apiBaseUrl.isEmpty) {
-    setupError = 'This app is not set up yet.\\nFirebase and API details must be added when building it.';
+    setupError = 'This app is not set up yet.\nFirebase and API details must be added when building it.';
   } else {
     try {
       await Firebase.initializeApp(options: _firebaseOptions);
