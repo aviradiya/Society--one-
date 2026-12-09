@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -33,6 +35,7 @@ class ResidentHomeScreen extends StatefulWidget {
 
 class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   List<Map<String, dynamic>> waitingVisitors = const [];
+  Timer? _visitorPoll;
   Map<String, dynamic>? bill;
   bool billsLoaded = false;
   Map<String, dynamic>? notice;
@@ -43,10 +46,13 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     super.initState();
     dataChanged.addListener(refresh);
     refresh();
+    // Refresh pending gate approvals even when a push notification is delayed.
+    _visitorPoll = Timer.periodic(const Duration(seconds: 10), (_) => _loadVisitors());
   }
 
   @override
   void dispose() {
+    _visitorPoll?.cancel();
     dataChanged.removeListener(refresh);
     super.dispose();
   }
@@ -261,34 +267,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     );
   }
 
-  Widget _complaintCard() {
-    return _card(
-      icon: Icons.build_outlined,
-      color: Colors.brown,
-      title: tr(context, 'Problem in the society?'),
-      children: [
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => widget.goTo('Complaints'),
-              child: Text(tr(context, 'My complaints')),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => widget.goTo('Complaints'),
-              icon: const Icon(Icons.add),
-              label: Text(tr(context, 'New complaint')),
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -298,7 +276,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
         _billCard(),
         if (notice != null) _noticeCard(),
         if (openPolls.isNotEmpty) _pollCard(),
-        _complaintCard(),
       ]),
     );
   }
