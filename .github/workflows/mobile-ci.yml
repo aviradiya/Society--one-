@@ -147,6 +147,27 @@ jobs:
             --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
           ls -la build/app/outputs/flutter-apk/
 
+      - name: Build DigiNest Admin APK
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then CONFIG_FILE=config/staging.json; else CONFIG_FILE=config/prod.json; fi
+          flutter build apk --release -t lib/main_admin.dart --split-per-abi \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define-from-file="$CONFIG_FILE" \
+            --dart-define=BUILD_COMMIT="$GITHUB_SHA" \
+            --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
+            --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
+          mkdir -p build/admin-apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/admin-apk/diginest-admin-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/admin-apk/diginest-admin-arm32.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diginest-admin-android-apk
+          path: |
+            apps/mobile/build/admin-apk/diginest-admin-arm64.apk
+            apps/mobile/build/admin-apk/diginest-admin-arm32.apk
+          retention-days: 30
+
       - uses: actions/upload-artifact@v4
         with:
           name: society-one-android-apk
