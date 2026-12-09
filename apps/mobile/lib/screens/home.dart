@@ -281,19 +281,28 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
+          IconButton(
+            tooltip: 'Society Updates',
             onPressed: _updatesLoading ? null : _openSocietyUpdates,
             icon: _updatesLoading
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : Badge(
                     isLabelVisible: _hasNewUpdates,
-                    child: const Icon(Icons.notifications_outlined, size: 18),
+                    child: const Icon(Icons.notifications_outlined),
                   ),
-            label: const Text('Society Updates'),
           ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+            child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              shape: const StadiumBorder(),
+            ),
             onPressed: () async {
               await showDialog<void>(
                 context: context,
@@ -316,7 +325,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
-            child: Text(tr(context, 'Language')),
+            child: Text(appLanguageNames[appLocale.value.languageCode] ?? 'Language', maxLines: 1),
+          ),
           ),
           IconButton(
             tooltip: 'App build information',
@@ -353,7 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: NavigationBar(
-          height: 80,
+          height: 72,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
