@@ -97,7 +97,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
       if (snapshot.data == null) return const LoginScreen();
-      if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout, onSocietyChanged: (_) {});
+      if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
       if (Api.instance.societyId == null && !checking && error == null) return JoinScreen(onJoined: () { setState(() { membership = null; error = null; }); _loadMembership(); }, onLogout: _logout);
       if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
       return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
