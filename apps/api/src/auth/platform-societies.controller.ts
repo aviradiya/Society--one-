@@ -72,7 +72,7 @@ export class PlatformSocietiesController {
     const state = optionalText(body.state, 'state', 100) ?? 'Gujarat';
     const adminPhone = optionalText(body.adminPhone, 'adminPhone', 20);
     const flatNumber = optionalText(body.flatNumber, 'flatNumber', 40);
-    if (!adminPhone || !/^\\+[1-9][0-9]{7,14}$/.test(adminPhone)) throw new BadRequestException('Initial Society Admin phone must be in E.164 format');
+    if (!adminPhone || !/^\+[1-9][0-9]{7,14}$/.test(adminPhone)) throw new BadRequestException('Initial Society Admin phone must be in E.164 format');
     if (!flatNumber) throw new BadRequestException('Initial Society Admin flatNumber is required');
     if (!req.firebaseUser?.uid) throw new BadRequestException('Verified Firebase identity is required');
     if (body.isDemo !== undefined && typeof body.isDemo !== 'boolean') {
