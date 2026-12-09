@@ -4,10 +4,10 @@ import { PlatformAdminGuard } from './platform-admin.guard';
 describe('PlatformAdminGuard', () => {
   const query = jest.fn();
   const client = { query };
-  const tenantDb = {
-    withoutTenant: jest.fn((work: (db: typeof client) => Promise<unknown>) => work(client)),
+  const platformDb = {
+    withPlatformAccess: jest.fn((work: (db: typeof client) => Promise<unknown>) => work(client)),
   };
-  const guard = new PlatformAdminGuard(tenantDb as any);
+  const guard = new PlatformAdminGuard(platformDb as any);
 
   function context(uid?: string): ExecutionContext {
     const request = uid ? { firebaseUser: { uid } } : { firebaseUser: undefined };
@@ -18,7 +18,7 @@ describe('PlatformAdminGuard', () => {
 
   beforeEach(() => {
     query.mockReset();
-    tenantDb.withoutTenant.mockClear();
+    platformDb.withPlatformAccess.mockClear();
   });
 
   it('allows an active platform administrator UID', async () => {
