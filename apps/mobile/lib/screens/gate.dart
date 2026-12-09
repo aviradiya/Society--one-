@@ -60,7 +60,6 @@ class _GateScreenState extends State<GateScreen> {
     String type = 'guest';
     Uint8List? photo;
     bool sending = false;
-    bool photoSaved = true;
 
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, useSafeArea: true,
@@ -78,15 +77,17 @@ class _GateScreenState extends State<GateScreen> {
           if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, 'Enter a 10-digit mobile number');
           if (purpose.text.trim().isEmpty) return showMessage(ctx, 'Enter the purpose');
           if (unitId == null) return showMessage(ctx, 'Choose the flat / house number');
-          if (photo == null) return showMessage(ctx, 'Take a photo');
           setSheet(() => sending = true);
           final ok = await attempt(ctx, () async {
-            final saved = await Api.instance.postWithPhoto('/society/visitors', {
+            final body = {
               'visitorName': name.text.trim(), 'phone': number, 'purpose': purpose.text.trim(),
               'unitId': unitId!, 'visitorType': type,
-            }, photo!);
-            // The server skips the photo when photo storage is not set up; say so instead of hiding it.
-            photoSaved = !(saved is Map && saved['photoSaved'] == false);
+            };
+            if (photo == null) {
+              await Api.instance.post('/society/visitors', body);
+            } else {
+              await Api.instance.postWithPhoto('/society/visitors', body, photo!);
+            }
           });
           if (ok && ctx.mounted) {
             Navigator.pop(ctx, true);
@@ -106,7 +107,7 @@ class _GateScreenState extends State<GateScreen> {
                 height: 160,
                 decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
                 child: photo == null
-                    ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_camera, size: 48), Text('Tap to take a photo')])
+                    ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_camera, size: 48), Text('Tap to add a photo (optional)')])
                     : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo!, fit: BoxFit.cover, width: double.infinity)),
               ),
             ),
@@ -140,9 +141,7 @@ class _GateScreenState extends State<GateScreen> {
       }),
     );
     if (saved == true && mounted) {
-      showMessage(context, photoSaved
-          ? 'Sent to the flat owner. Let them in only after approval.'
-          : 'Sent to the flat owner, but WITHOUT the photo (photo storage is not set up yet). Let them in only after approval.');
+      showMessage(context, 'Sent to the flat owner. Let them in only after approval.');
       _refresh();
     }
   }
