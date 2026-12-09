@@ -35,7 +35,7 @@ describe('SocietyMembershipGuard', () => {
 
   it('rejects a user without an active membership', async () => {
     const db = { withSociety: jest.fn().mockResolvedValue(undefined), withoutTenant: jest.fn() } as unknown as TenantDatabaseService;
-    const guard = new SocietyMembershipGuard(db);
+    const guard = new SocietyMembershipGuard(db, platform());
     const { context } = makeContext('firebase-uid', societyId);
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
   });
@@ -43,7 +43,7 @@ describe('SocietyMembershipGuard', () => {
   it('allows an active membership and attaches the verified tenant context', async () => {
     const membership = { userId: 'user-1', role: 'resident', unitId: 'unit-1' };
     const db = { withSociety: jest.fn().mockResolvedValue(membership) } as unknown as TenantDatabaseService;
-    const guard = new SocietyMembershipGuard(db);
+    const guard = new SocietyMembershipGuard(db, platform());
     const { context, request } = makeContext('firebase-uid', societyId);
     expect(await guard.canActivate(context)).toBe(true);
     expect(request.societyId).toBe(societyId);
@@ -74,7 +74,7 @@ describe('SocietyMembershipGuard', () => {
       withSociety: jest.fn().mockResolvedValue(membership),
       withoutTenant: jest.fn(async (work: any) => work({ query })),
     } as unknown as TenantDatabaseService;
-    const guard = new SocietyMembershipGuard(db);
+    const guard = new SocietyMembershipGuard(db, platform());
     const { context, request } = makeContext('firebase-uid', societyId);
     request.firebaseUser.phone_number = '+919999900001';
     expect(await guard.canActivate(context)).toBe(true);
