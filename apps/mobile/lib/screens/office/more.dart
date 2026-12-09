@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../localization.dart';
+import '../about.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
@@ -50,6 +51,21 @@ class OfficeMoreScreen extends StatelessWidget {
       tile(Icons.account_balance_wallet_outlined, tr(context, 'Society Accounts'), tr(context, 'Income and Expenses'), const SocietyAccountsScreen()),
       tile(Icons.people_alt_outlined, tr(context, 'Visitor log'), tr(context, 'Who came to the society'), const VisitorLogScreen()),
       tile(Icons.shield_outlined, tr(context, 'Gate entry'), tr(context, 'Record a visitor yourself'), const GateScreen()),
+      Card(
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          leading: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+            child: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
+          ),
+          title: const Text('App information', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('DigiNest version and build details'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showDigiNestAbout(context),
+        ),
+      ),
       if (isAdmin) ...[
         SectionTitle(tr(context, 'Settings')),
         tile(Icons.request_quote_outlined, tr(context, 'Monthly charges'), tr(context, 'Maintenance and other charges'), const ChargesScreen()),
