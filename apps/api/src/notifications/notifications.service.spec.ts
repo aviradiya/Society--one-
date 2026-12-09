@@ -39,7 +39,10 @@ describe('NotificationsService', () => {
     ]);
     const notifications = { notify: jest.fn(async () => 1) } as unknown as NotificationsService;
     await new VisitorsService(db, notifications).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+919876543210', purpose: 'Courier' });
-    expect(notifications.notify).toHaveBeenCalledWith(SOCIETY_ID, { kind: 'unit', unitId: UNIT_ID }, expect.objectContaining({ title: 'Ravi is at the gate' }));
+    expect(notifications.notify).toHaveBeenCalledWith(SOCIETY_ID, { kind: 'unit', unitId: UNIT_ID }, expect.objectContaining({
+      title: 'Visitor at the Gate',
+      body: expect.stringContaining('Ravi (Courier) is waiting at the gate for Flat'),
+    }));
   });
 });
 
