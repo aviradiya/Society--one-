@@ -178,6 +178,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Push.onVisitorTap = _openVisitorFromNotification;
+    final pendingVisitorId = Push.pendingVisitorId;
+    Push.pendingVisitorId = null;
+    if (pendingVisitorId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openVisitorFromNotification(pendingVisitorId));
+    }
     unawaited(_loadSavedUpdates());
     try {
       subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
@@ -195,7 +201,24 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final s in subs) {
       s.cancel();
     }
+    Push.onVisitorTap = null;
     super.dispose();
+  }
+
+  void _openVisitorFromNotification(String visitorId) {
+    if (!mounted) {
+      Push.pendingVisitorId = visitorId;
+      return;
+    }
+    dataChanged.value++;
+    if (widget.membership.isGuard) {
+      gateRefresh.value++;
+      return;
+    }
+    if (!widget.membership.isOffice) _goTo('Visitors');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showVisitorApproval(context, visitorId);
+    });
   }
 
   /// Visitor at the gate → the flat owner sees the photo and OK / No buttons right away.
