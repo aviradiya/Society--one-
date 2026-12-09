@@ -24,7 +24,6 @@ describe('PlatformDatabaseService', () => {
     const originalError = new Error('insert failed');
     const query = jest.fn()
       .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(originalError)
       .mockRejectedValueOnce(new Error('rollback failed'));
     const release = jest.fn();
     const pool = { connect: jest.fn().mockResolvedValue({ query, release }) };
