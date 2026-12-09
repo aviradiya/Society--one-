@@ -66,8 +66,15 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
 
   Future<void> _loadVisitors() async {
     try {
-      final items = _items(await Api.instance.get('/society/visitors?pageSize=20'));
-      if (mounted) setState(() => waitingVisitors = items.where(canDecide).toList());
+      final all = <Map<String, dynamic>>[];
+      var page = 1;
+      while (true) {
+        final items = _items(await Api.instance.get('/society/visitors?mine=true&status=pending&pageSize=100&page=$page'));
+        all.addAll(items);
+        if (items.length < 100) break;
+        page++;
+      }
+      if (mounted) setState(() => waitingVisitors = all.where(canDecide).toList());
     } catch (_) {}
   }
 
@@ -139,51 +146,79 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   Widget _visitorCard(Map<String, dynamic> v) {
     final id = v['visitorId'] as String;
     final type = visitorTypeLabels[v['visitorType']];
-    return _card(
-      icon: Icons.doorbell_outlined,
-      color: Colors.orange,
-      background: Colors.amber.shade50,
-      title: tr(context, 'Visitor at the gate'),
-      children: [
-        InkWell(
-          onTap: () async {
-            if (await showVisitorApproval(context, id)) _loadVisitors();
-          },
-          child: Row(children: [
-            v['hasPhoto'] == true ? VisitorPhoto(visitorId: id) : const CircleAvatar(radius: 28, child: Icon(Icons.person)),
+    const royalBlue = Color(0xFF1E40AF);
+    const iconBlue = Color(0xFF1D4ED8);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      color: Colors.white,
+      elevation: 3,
+      shadowColor: royalBlue.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: royalBlue, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.doorbell_outlined, color: iconBlue),
+            ),
             const SizedBox(width: 12),
+            Expanded(child: Text(tr(context, 'Visitor at the gate'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
+          ]),
+          const SizedBox(height: 14),
+          InkWell(
+            onTap: () async {
+              if (await showVisitorApproval(context, id)) _loadVisitors();
+            },
+            child: Row(children: [
+              v['hasPhoto'] == true ? VisitorPhoto(visitorId: id) : const CircleAvatar(radius: 28, child: Icon(Icons.person)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(v['visitorName'] as String? ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  Text([if (type != null) tr(context, type), v['purpose'], shortDateTime(v['entryAt'] as String?).split(' ').last]
+                      .whereType<String>()
+                      .where((s) => s.isNotEmpty)
+                      .join(' · ')),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(v['visitorName'] as String? ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                Text([if (type != null) tr(context, type), v['purpose'], shortDateTime(v['entryAt'] as String?).split(' ').last]
-                    .whereType<String>()
-                    .where((s) => s.isNotEmpty)
-                    .join(' · ')),
-              ]),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  minimumSize: const Size.fromHeight(46),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                ),
+                onPressed: () => decide(id, 'approved'),
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(tr(context, 'Approve'), maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  side: BorderSide(color: Colors.red.shade700),
+                  minimumSize: const Size.fromHeight(46),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                ),
+                onPressed: () => decide(id, 'rejected'),
+                icon: const Icon(Icons.close, size: 18),
+                label: Text(tr(context, 'Deny'), maxLines: 1, softWrap: false, overflow: TextOverflow.visible),
+              ),
             ),
           ]),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => decide(id, 'rejected'),
-              icon: const Icon(Icons.close, color: Colors.red),
-              label: Text(tr(context, 'Deny'), style: const TextStyle(color: Colors.red)),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size.fromHeight(48)),
-              onPressed: () => decide(id, 'approved'),
-              icon: const Icon(Icons.check),
-              label: Text(tr(context, 'Approve')),
-            ),
-          ),
         ]),
-      ],
+      ),
     );
   }
 
