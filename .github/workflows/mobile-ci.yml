@@ -159,7 +159,7 @@ jobs:
           sed -i 's/android:label="DigiNest"/android:label="DigiNest Admin"/' "$MANIFEST"
           GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
           if [[ "$GRADLE" == *.kts ]]; then
-            printf '\\nandroid {\\n    buildTypes { getByName("release") { applicationIdSuffix = ".admin" } }\\n}\\n' >> "$GRADLE"
+            printf '\nandroid {\n    buildTypes { getByName("release") { applicationIdSuffix = ".admin" } }\n}\n' >> "$GRADLE"
           else
             printf '\\nandroid {\\n    buildTypes { release { applicationIdSuffix ".admin" } }\\n}\\n' >> "$GRADLE"
           fi
