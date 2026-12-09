@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import 'about.dart';
 import '../localization.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
@@ -328,6 +329,21 @@ class ResidentMoreScreen extends StatelessWidget {
     return ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
       tile(Icons.campaign_outlined, tr(context, 'Notices'), tr(context, 'Read society news'), const NoticesScreen()),
       tile(Icons.how_to_vote_outlined, tr(context, 'Voting & Polls'), tr(context, 'Vote on society decisions'), PollsScreen(membership: membership)),
+      Card(
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          leading: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+            child: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
+          ),
+          title: const Text('App information', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('DigiNest version and build details'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showDigiNestAbout(context),
+        ),
+      ),
     ]);
   }
 }
