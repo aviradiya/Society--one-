@@ -22,9 +22,10 @@ describe('PlatformDatabaseService', () => {
 
   it('preserves the original failure if rollback also fails and releases the client', async () => {
     const originalError = new Error('insert failed');
+    const rollbackError = new Error('rollback failed');
     const query = jest.fn()
       .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error('rollback failed'));
+      .mockRejectedValueOnce(rollbackError);
     const release = jest.fn();
     const pool = { connect: jest.fn().mockResolvedValue({ query, release }) };
     const service = new PlatformDatabaseService(pool as unknown as Pool);
@@ -34,6 +35,7 @@ describe('PlatformDatabaseService', () => {
     })).rejects.toBe(originalError);
     expect(query.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN', 'ROLLBACK']);
     expect(release).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith(rollbackError);
   });
 
   it('closes the isolated pool during module shutdown', async () => {
