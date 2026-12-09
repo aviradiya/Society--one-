@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Request } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
-import { TenantDatabaseService } from '../database/tenant-database.service';
+import { PlatformDatabaseService } from '../database/platform-database.service';
 
 interface PlatformAdminRequest extends Request {
   firebaseUser?: DecodedIdToken;
@@ -9,14 +9,14 @@ interface PlatformAdminRequest extends Request {
 
 @Injectable()
 export class PlatformAdminGuard implements CanActivate {
-  constructor(private readonly tenantDb: TenantDatabaseService) {}
+  constructor(private readonly platformDb: PlatformDatabaseService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<PlatformAdminRequest>();
     const uid = request.firebaseUser?.uid;
     if (!uid) throw new UnauthorizedException('Firebase identity is required');
 
-    const allowed = await this.tenantDb.withoutTenant(async (client) => {
+    const allowed = await this.platformDb.withPlatformAccess(async (client) => {
       const result = await client.query(
         `SELECT 1 FROM platform_admins WHERE firebase_uid = $1 AND status = 'active' LIMIT 1`,
         [uid],
