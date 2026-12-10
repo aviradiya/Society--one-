@@ -20,7 +20,8 @@ export class SocietyMembershipGuard implements CanActivate {
     const uid = req.firebaseUser?.uid;
     if (!uid) throw new UnauthorizedException('Firebase identity is required');
     const societyId = req.header('x-society-id');
-    const subscriptionAccess = req.path.endsWith('/society/subscription') || req.path.endsWith('/society/subscription/renewal-request');
+    const requestPath = req.path ?? req.url ?? '';
+    const subscriptionAccess = requestPath.endsWith('/society/subscription') || requestPath.endsWith('/society/subscription/renewal-request');
     if (!societyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(societyId)) {
       throw new BadRequestException('A valid X-Society-Id is required');
     }
