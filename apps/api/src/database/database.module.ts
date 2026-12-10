@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
-import { PG_POOL, PLATFORM_PG_POOL } from './database.constants';
+import { PG_POOL } from './database.constants';
 import { PlatformDatabaseService } from './platform-database.service';
 import { TenantDatabaseService } from './tenant-database.service';
 
@@ -35,15 +35,6 @@ export function withPassword(databaseUrl?: string, password?: string): string | 
       },
     },
     TenantDatabaseService,
-    {
-      provide: PLATFORM_PG_POOL,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const connectionString = config.get<string>('PLATFORM_DATABASE_URL');
-        if (!connectionString) return null;
-        return new Pool({ connectionString, max: 2, connectionTimeoutMillis: 5000 });
-      },
-    },
     PlatformDatabaseService,
   ],
   exports: [PG_POOL, TenantDatabaseService, PlatformDatabaseService],
