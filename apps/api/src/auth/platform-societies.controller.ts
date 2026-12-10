@@ -88,8 +88,8 @@ export class PlatformSocietiesController {
         [companyName, companySlug],
       );
       const society = await client.query(
-        `INSERT INTO societies (company_id, name, slug, address, city, state, status, is_demo)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pilot', $7)
+        `INSERT INTO societies (company_id, name, slug, address, city, state, status, is_demo, subscription_status, trial_ends_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pilot', $7, 'TRIAL', now() + interval '30 days')
          RETURNING id AS "societyId", name AS "societyName", slug, status`,
         [company.rows[0].id, societyName, societySlug, address || null, city || null, state, body.isDemo === true],
       );
@@ -140,12 +140,6 @@ export class PlatformSocietiesController {
             [created.societyId, unit.rows[0].id, adminPhone, roleRows.rows[0].id, tokenHash, platformUser],
           );
         }
-        await db.query(
-          `INSERT INTO memberships (society_id, user_id, unit_id, role_id, member_type, status, joined_at)
-           VALUES ($1, $2, NULL, $3, 'staff', 'active', now())
-           ON CONFLICT (society_id, user_id, role_id) DO UPDATE SET status = 'active'`,
-          [created.societyId, platformUser, roleRows.rows[0].id],
-        );
         return { unitId: unit.rows[0].id, adminAssigned, invitationSecret };
       });
       return {
