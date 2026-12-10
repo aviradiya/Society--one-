@@ -7,19 +7,19 @@ import '../../widgets.dart';
 import '../vehicles.dart';
 import 'office_widgets.dart';
 import 'accounts.dart';
+import '../amenity_bookings.dart';
 
 
-/// Office "More" tab: notices, accounts, charges, UPI ID, visitor log, gate entry.
+/// Office More tab: one canonical entry per feature.
 class OfficeMoreScreen extends StatelessWidget {
   const OfficeMoreScreen({super.key, required this.membership});
   final Membership membership;
-
   bool get isAdmin => membership.role == 'society_admin';
+  bool get isSuperAdmin => membership.role.toUpperCase() == 'SUPER_ADMIN';
 
   void open(BuildContext context, String title, Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: screen)));
   }
-
   @override
   Widget build(BuildContext context) {
     Widget tile(IconData icon, String title, String subtitle, Widget screen) => Card(
@@ -38,27 +38,22 @@ class OfficeMoreScreen extends StatelessWidget {
       ),
     );
     return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-      tile(Icons.directions_car_outlined, tr(context, 'Vehicles'), tr(context, 'Society-wide vehicle directory'), VehiclesScreen(membership: membership)),
-      tile(Icons.account_balance_wallet_outlined, tr(context, 'Accounts'), tr(context, 'Income vs Expense summary'), const SocietyAccountsScreen()),
-      Card(
+      tile(Icons.directions_car_outlined, 'Vehicles', 'Society-wide vehicle directory', VehiclesScreen(membership: membership)),
+      tile(Icons.account_balance_wallet_outlined, 'Accounts', 'Income vs Expense summary', const SocietyAccountsScreen()),
+      tile(Icons.event_available_outlined, 'Amenity Booking', 'Common plot & club house booking', AmenityBookingsScreen(membership: membership)),
+      if (isSuperAdmin) Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
-            child: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
-          ),
+          leading: const Icon(Icons.info_outline),
           title: const Text('App information', style: TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: const Text('DigiNest version and build details'),
+          subtitle: const Text('DigiNest version, commit hash and build details'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => showDigiNestAbout(context),
         ),
       ),
       if (isAdmin) ...[
-        SectionTitle(tr(context, 'Settings')),
-        tile(Icons.request_quote_outlined, tr(context, 'Monthly charges'), tr(context, 'Maintenance and other charges'), const ChargesScreen()),
-        tile(Icons.account_balance_outlined, tr(context, 'UPI settings'), tr(context, 'Society payment details'), const UpiSettingsScreen()),
+        SectionTitle('Settings'),
+        tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
       ],
     ]);
   }
