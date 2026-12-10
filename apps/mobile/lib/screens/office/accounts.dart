@@ -8,14 +8,15 @@ const _categories = ['Security', 'Housekeeping', 'Electricity', 'Water', 'Lift',
 
 /// Simple society cashbook: flat-wise income and agency-wise expenses.
 class SocietyAccountsScreen extends StatefulWidget {
-  const SocietyAccountsScreen({super.key});
+  const SocietyAccountsScreen({super.key, this.initialTab = 0});
+  final int initialTab;
   @override
   State<SocietyAccountsScreen> createState() => _SocietyAccountsScreenState();
 }
 
 class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
-  int selected = 0;
+  late int selected = widget.initialTab;
   bool loading = true;
   String? error;
   Map<String, dynamic>? summary;

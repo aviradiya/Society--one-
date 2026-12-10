@@ -4,12 +4,10 @@ import '../about.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
-import '../bills.dart';
-import '../gate.dart';
-import '../visitors.dart';
+import '../vehicles.dart';
 import 'office_widgets.dart';
 import 'accounts.dart';
-import '../polls.dart';
+
 
 /// Office "More" tab: notices, accounts, charges, UPI ID, visitor log, gate entry.
 class OfficeMoreScreen extends StatelessWidget {
@@ -25,32 +23,23 @@ class OfficeMoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tile(IconData icon, String title, String subtitle, Widget screen) => Card(
-          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: Theme.of(context).colorScheme.primary),
-            ),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => open(context, title, screen),
-          ),
-        );
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => open(context, title, screen),
+      ),
+    );
     return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-      if (membership.unitNumber != null) ...[
-        SectionTitle('${tr(context, 'My flat')} · ${membership.unitNumber}'),
-        tile(Icons.receipt_long_outlined, tr(context, 'My bills'), tr(context, 'Pay your own maintenance'), BillsScreen(membership: membership, mine: true)),
-        tile(Icons.door_front_door_outlined, tr(context, 'My visitors'), tr(context, 'Allow or deny visitors at your door'), const VisitorsScreen(mine: true)),
-        SectionTitle(tr(context, 'Society')),
-      ],
-      tile(Icons.campaign_outlined, tr(context, 'Notices'), tr(context, 'Post news for all members'), const NoticesManageScreen()),
-      tile(Icons.how_to_vote_outlined, tr(context, 'Voting & Polls'), tr(context, 'Vote on society decisions'), PollsScreen(membership: membership)),
-      tile(Icons.account_balance_wallet_outlined, tr(context, 'Society Accounts'), tr(context, 'Income and Expenses'), const SocietyAccountsScreen()),
-      tile(Icons.people_alt_outlined, tr(context, 'Visitor log'), tr(context, 'Who came to the society'), const VisitorLogScreen()),
-      tile(Icons.shield_outlined, tr(context, 'Gate entry'), tr(context, 'Record a visitor yourself'), const GateScreen()),
+      tile(Icons.directions_car_outlined, tr(context, 'Vehicles'), tr(context, 'Society-wide vehicle directory'), VehiclesScreen(membership: membership)),
+      tile(Icons.account_balance_wallet_outlined, tr(context, 'Accounts'), tr(context, 'Income vs Expense summary'), const SocietyAccountsScreen()),
       Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(
@@ -69,7 +58,7 @@ class OfficeMoreScreen extends StatelessWidget {
       if (isAdmin) ...[
         SectionTitle(tr(context, 'Settings')),
         tile(Icons.request_quote_outlined, tr(context, 'Monthly charges'), tr(context, 'Maintenance and other charges'), const ChargesScreen()),
-        tile(Icons.visibility_off_outlined, tr(context, 'Anonymous complaints'), tr(context, 'Allow residents to hide their name'), const ComplaintSettingsScreen()),
+        tile(Icons.account_balance_outlined, tr(context, 'UPI settings'), tr(context, 'Society payment details'), const UpiSettingsScreen()),
       ],
     ]);
   }

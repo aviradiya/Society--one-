@@ -4,12 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import 'about.dart';
+import 'vehicles.dart';
 import '../localization.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
-import 'notices.dart';
 import 'office/office_widgets.dart' show monthLabelTr;
-import 'polls.dart';
 
 /// Opens a screen with its own top bar (used for Notices and Voting, which live under "More").
 void openResidentPage(BuildContext context, String title, Widget screen) {
@@ -38,8 +37,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   Timer? _visitorPoll;
   Map<String, dynamic>? bill;
   bool billsLoaded = false;
-  Map<String, dynamic>? notice;
-  List<Map<String, dynamic>> openPolls = const [];
 
   @override
   void initState() {
@@ -61,7 +58,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       [for (final i in ((data as Map?)?['items'] as List?) ?? const []) Map<String, dynamic>.from(i as Map)];
 
   Future<void> refresh() async {
-    await Future.wait([_loadVisitors(), _loadBill(), _loadNotice(), _loadPolls()]);
+    await Future.wait([_loadVisitors(), _loadBill()]);
   }
 
   Future<void> _loadVisitors() async {
@@ -94,20 +91,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     } catch (_) {
       if (mounted) setState(() => billsLoaded = true);
     }
-  }
-
-  Future<void> _loadNotice() async {
-    try {
-      final items = _items(await Api.instance.get('/society/notices?pageSize=1'));
-      if (mounted) setState(() => notice = items.isEmpty ? null : items.first);
-    } catch (_) {}
-  }
-
-  Future<void> _loadPolls() async {
-    try {
-      final items = _items(await Api.instance.get('/society/polls'));
-      if (mounted) setState(() => openPolls = items.where((p) => p['canVote'] == true).toList());
-    } catch (_) {}
   }
 
   Future<void> decide(String id, String decision) async {
@@ -261,47 +244,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     );
   }
 
-  Widget _noticeCard() {
-    final n = notice!;
-    return _card(
-      icon: Icons.campaign_outlined,
-      color: Colors.deepPurple,
-      title: tr(context, 'Latest notice'),
-      children: [
-        Text(n['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 2),
-        Text(shortDate(n['publishedAt'] as String?), style: Theme.of(context).textTheme.bodySmall),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () => openResidentPage(context, tr(context, 'Notices'), const NoticesScreen()),
-            child: Text(tr(context, 'See all')),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _pollCard() {
-    final p = openPolls.first;
-    return _card(
-      icon: Icons.how_to_vote_outlined,
-      color: Colors.teal,
-      title: tr(context, 'Voting is open'),
-      children: [
-        Text(p['title'] as String? ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 12),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: () async {
-            openResidentPage(context, tr(context, 'Voting'), PollsScreen(membership: widget.membership));
-          },
-          child: Text(tr(context, 'Vote now')),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -309,14 +251,12 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         for (final v in waitingVisitors) _visitorCard(v),
         _billCard(),
-        if (notice != null) _noticeCard(),
-        if (openPolls.isNotEmpty) _pollCard(),
       ]),
     );
   }
 }
 
-/// Resident "More" tab: Notices and Voting.
+/// Resident More: infrequent tools appear here once, never in the main tabs.
 class ResidentMoreScreen extends StatelessWidget {
   const ResidentMoreScreen({super.key, required this.membership});
   final Membership membership;
@@ -324,23 +264,22 @@ class ResidentMoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tile(IconData icon, String title, String subtitle, Widget screen) => Card(
-          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: Theme.of(context).colorScheme.primary),
-            ),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openResidentPage(context, title, screen),
-          ),
-        );
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openResidentPage(context, title, screen),
+      ),
+    );
     return ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
-      tile(Icons.campaign_outlined, tr(context, 'Notices'), tr(context, 'Read society news'), const NoticesScreen()),
-      tile(Icons.how_to_vote_outlined, tr(context, 'Voting & Polls'), tr(context, 'Vote on society decisions'), PollsScreen(membership: membership)),
+      tile(Icons.directions_car_outlined, tr(context, 'Vehicles'), tr(context, 'Society-wide vehicle directory'), VehiclesScreen(membership: membership)),
       Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(
