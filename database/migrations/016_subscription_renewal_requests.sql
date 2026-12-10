@@ -11,5 +11,4 @@ CREATE TABLE IF NOT EXISTS subscription_renewal_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_subscription_requests_status ON subscription_renewal_requests(status,created_at DESC);
 GRANT SELECT, INSERT, UPDATE ON TABLE subscription_renewal_requests TO society_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO society_app;
 COMMIT;
