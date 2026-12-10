@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../localization.dart';
 import '../about.dart';
 
 import '../../api.dart';
