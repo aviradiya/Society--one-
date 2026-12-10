@@ -23,10 +23,6 @@ import '../widgets.dart';
 import '../theme.dart';
 import '../localization.dart';
 
-const _buildCommit = String.fromEnvironment('BUILD_COMMIT', defaultValue: 'unknown');
-const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local');
-const _buildDate = String.fromEnvironment('BUILD_DATE', defaultValue: 'unknown');
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.membership, required this.onLogout});
   final Membership membership;
@@ -164,6 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
             ],
+            ),
           ),
         ),
       ),
@@ -273,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: Container(decoration: const BoxDecoration(gradient: brandGradient)),
-        titleSpacing: 12,
+        titleSpacing: 8,
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(m.societyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -353,20 +350,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(tr(context, 'Language')),
             ),
           IconButton(
-            tooltip: 'App build information',
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showAboutDialog(
-              context: context,
-              applicationName: 'DigiNest',
-              applicationVersion: '0.1.0+$_buildNumber',
-              children: [
-                const SizedBox(height: 8),
-                SelectableText('Commit: $_buildCommit'),
-                Text('Built: $_buildDate'),
-              ],
-            ),
-          ),
-          IconButton(
             tooltip: tr(context, 'Logout'),
             icon: const Icon(Icons.logout),
             onPressed: () async {
@@ -388,8 +371,14 @@ class _HomeScreenState extends State<HomeScreen> {
         top: false,
         child: MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0)),
-          child: NavigationBar(
-          height: 80,
+          child: NavigationBarTheme(
+            data: const NavigationBarThemeData(
+              labelTextStyle: WidgetStatePropertyAll(
+                TextStyle(fontSize: 11, height: 1.0, fontWeight: FontWeight.w600),
+              ),
+            ),
+            child: NavigationBar(
+          height: 76,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
