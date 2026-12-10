@@ -174,7 +174,8 @@ export class OnboardingManagementController {
         [req.societyId],
       );
       const result = await db.query(
-        `SELECT subscription_status AS "subscriptionStatus",valid_until AS "validUntil"
+        `SELECT subscription_status AS "subscriptionStatus",plan_name AS "planName",
+                annual_fee AS "annualFee",valid_until AS "validUntil"
          FROM societies WHERE id=$1`,
         [req.societyId],
       );
@@ -245,7 +246,7 @@ export class OnboardingManagementController {
       await db.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status = 'ACTIVE' AND valid_until <= now()");
       const result = await db.query(
         `SELECT id AS "societyId",name AS "societyName",city,subscription_status AS "subscriptionStatus",
-                valid_until AS "validUntil"
+                plan_name AS "planName",annual_fee AS "annualFee",valid_until AS "validUntil"
          FROM societies ORDER BY created_at DESC LIMIT 500`,
       );
       return { items: result.rows };
@@ -264,6 +265,8 @@ export class OnboardingManagementController {
       const result = await db.query(
         `UPDATE societies SET
            subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
+           plan_name = 'DigiNest Annual Plan',
+           annual_fee = 3000,
            valid_until = CASE
              WHEN $2='activate' THEN now() + interval '365 days'
              WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,now()),now()) + ($3::int * interval '1 day')
@@ -271,7 +274,7 @@ export class OnboardingManagementController {
            status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
          WHERE id=$1
          RETURNING id AS "societyId",name AS "societyName",subscription_status AS "subscriptionStatus",
-                   trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"`,
+                   plan_name AS "planName",annual_fee AS "annualFee",valid_until AS "validUntil"`,
         [societyId, body.action, body.days ?? 0],
       );
       if (!result.rowCount) throw new NotFoundException('Society not found');
