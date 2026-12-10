@@ -148,6 +148,10 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
             await Api.instance.patch('/platform/societies/$id', body);
             await _refreshPlatformSocieties();
           },
+          onResolveRequest: (id, status) async {
+            await Api.instance.patch('/platform/subscription-requests/$id', {'status': status});
+            await _refreshPlatformSocieties();
+          },
           onOpenSociety: (id) async {
             await Api.instance.saveSociety(id);
             await _loadMembership();
