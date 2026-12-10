@@ -9,12 +9,13 @@ import { VisitorsModule } from './visitors/visitors.module';
 import { BillingModule } from './billing/billing.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PollsModule } from './polls/polls.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthModule, DatabaseModule, HealthModule,
-    NotificationsModule, ComplaintsModule, NoticesModule, VisitorsModule, BillingModule, PollsModule,
+    NotificationsModule, ComplaintsModule, NoticesModule, VisitorsModule, BillingModule, PollsModule, VehiclesModule,
   ],
 })
 export class AppModule {}
