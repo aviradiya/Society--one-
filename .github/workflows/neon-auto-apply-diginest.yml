@@ -6,6 +6,7 @@ on:
       - "database/migrations/014_rules_and_amenity_bookings.sql"
       - "database/migrations/015_self_service_onboarding_subscriptions.sql"
       - "database/migrations/016_subscription_renewal_requests.sql"
+      - "database/migrations/017_annual_only_subscriptions.sql"
       - ".github/workflows/neon-auto-apply-diginest.yml"
   workflow_dispatch:
 permissions:
@@ -28,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$DATABASE_URL" ]; then echo "::warning::NEON_DATABASE_URL is not configured in GitHub Actions; migration 014 was applied directly to the linked Neon project."; exit 0; fi
-          for FILE in database/migrations/014_rules_and_amenity_bookings.sql database/migrations/015_self_service_onboarding_subscriptions.sql database/migrations/016_subscription_renewal_requests.sql; do
+          for FILE in database/migrations/014_rules_and_amenity_bookings.sql database/migrations/015_self_service_onboarding_subscriptions.sql database/migrations/016_subscription_renewal_requests.sql database/migrations/017_annual_only_subscriptions.sql; do
             psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$FILE"
           done
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.society_rules') IS NOT NULL AND to_regclass('public.amenity_bookings') IS NOT NULL AND to_regclass('public.subscription_renewal_requests') IS NOT NULL"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.society_rules') IS NOT NULL AND to_regclass('public.amenity_bookings') IS NOT NULL AND to_regclass('public.subscription_renewal_requests') IS NOT NULL AND (SELECT count(*)=0 FROM societies WHERE subscription_status='TRIAL')"
