@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException,
-  Patch, Post, Req, UseGuards,
+  Patch, Post, Req, UseGuards, Param,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
