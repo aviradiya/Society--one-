@@ -20,7 +20,7 @@ class _PollsScreenState extends State<PollsScreen>{
  }
  Future<void> createPoll() async {
   final title=TextEditingController(), desc=TextEditingController();
-  final opts=[TextEditingController(),TextEditingController()];
+  final opts=[TextEditingController(text:'Yes'),TextEditingController(text:'No')];
   DateTime end=DateTime.now().add(const Duration(days:7));
   final ok=await showFormSheet<bool>(context,title:tr(context, 'Create poll'),builder:(ctx,setSheet)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    TextField(controller:title,maxLength:180,decoration:box(tr(context, 'Poll question'),hint:tr(context, 'e.g. Should we install CCTV?'))),
