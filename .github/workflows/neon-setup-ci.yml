@@ -34,7 +34,7 @@ jobs:
           bash -n scripts/setup-neon-demo-society.sh
       - name: Validate reviewed migration set
         run: |
-          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 16
+          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 17
           test -f database/migrations/001_initial_schema.sql
           test -f database/migrations/002_tenant_rls.sql
           test -f database/migrations/003_society_invitations.sql
@@ -59,6 +59,8 @@ jobs:
           grep -q 'trial_ends_at' database/migrations/015_self_service_onboarding_subscriptions.sql
           test -f database/migrations/016_subscription_renewal_requests.sql
           grep -q 'subscription_renewal_requests' database/migrations/016_subscription_renewal_requests.sql
+          test -f database/migrations/017_annual_only_subscriptions.sql
+          grep -q 'PENDING_ACTIVATION' database/migrations/017_annual_only_subscriptions.sql
       - name: Validate guarded fresh-database behavior
         run: |
           grep -q 'sslmode=require' scripts/neon-preflight.sh
