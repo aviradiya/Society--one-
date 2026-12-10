@@ -23,10 +23,6 @@ import '../widgets.dart';
 import '../theme.dart';
 import '../localization.dart';
 
-const _buildCommit = String.fromEnvironment('BUILD_COMMIT', defaultValue: 'unknown');
-const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local');
-const _buildDate = String.fromEnvironment('BUILD_DATE', defaultValue: 'unknown');
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.membership, required this.onLogout});
   final Membership membership;
