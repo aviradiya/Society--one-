@@ -8,7 +8,7 @@ import '../../widgets.dart';
 import 'office_widgets.dart';
 
 const roleLabels = <String, String>{
-  'resident': 'Resident', 'committee_member': 'Committee', 'guard': 'Guard', 'society_admin': 'Society Admin',
+  'resident': 'Resident', 'committee_member': 'Committee', 'guard': 'Security Guard', 'society_admin': 'Society Admin',
 };
 
 /// Society Admin: members, flats and invitations — everything to bring people into the app.
@@ -85,7 +85,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: box(tr(context, 'Mobile number'), hint: '+919876543210')),
         fieldGap,
         Wrap(spacing: 8, children: [
-          for (final r in ['resident', 'committee_member', 'guard'])
+          for (final r in ['resident', 'guard'])
             ChoiceChip(label: Text(tr(context, roleLabels[r]!)), selected: role == r, onSelected: (_) => setSheet(() => role = r)),
         ]),
         fieldGap,
@@ -383,11 +383,11 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
                   onSelected: (choice) {
                     if (choice == 'flat') changeFlat(m);
                     if (choice == 'remove') setMemberActive(m, false);
-                    if (choice == 'restore') setMemberActive(m, true);
+                    if (choice == 'restore') setMemberActive(m, true);\n                    if (choice == 'admin') transferAdmin(m);
                   },
                   itemBuilder: (_) => [
                     // Admins can set a flat too (e.g. the president's own flat, so they get their bills and visitors).
-                    if (active) PopupMenuItem(value: 'flat', child: Text(tr(context, 'Change flat'))),
+                    if (active) PopupMenuItem(value: 'flat', child: Text(tr(context, 'Change flat'))),\n                    if (active && ['resident','committee_member'].contains(m['role'])) const PopupMenuItem(value: 'admin', child: Text('Make Society Admin')),
                     if (active) PopupMenuItem(value: 'remove', child: Text(tr(context, 'Remove from society'), style: const TextStyle(color: Colors.red))),
                     if (!active) PopupMenuItem(value: 'restore', child: Text(tr(context, 'Bring back'))),
                   ],
