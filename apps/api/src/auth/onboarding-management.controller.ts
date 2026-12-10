@@ -64,8 +64,8 @@ export class OnboardingManagementController {
         [societyName, 'company-' + randomUUID().slice(0, 12)],
       );
       const society = await db.query(
-        `INSERT INTO societies(company_id,name,slug,address,city,status,subscription_status,trial_ends_at)
-         VALUES($1,$2,$3,$4,$5,'pilot','TRIAL',now() + interval '30 days')
+        `INSERT INTO societies(company_id,name,slug,address,city,status,subscription_status,trial_ends_at,valid_until)
+         VALUES($1,$2,$3,$4,$5,'pilot','PENDING_ACTIVATION',NULL,NULL)
          RETURNING id,name`,
         [company.rows[0].id, societyName, societyName.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + randomUUID().slice(0, 8), cityAddress, cityAddress.slice(0, 100)],
       );
@@ -96,7 +96,7 @@ export class OnboardingManagementController {
         );
         return { unitId: unit.rows[0].id };
       });
-      return { societyId: created.id, societyName: created.name, role: 'society_admin', unitId: membership.unitId, subscriptionStatus: 'TRIAL' };
+      return { societyId: created.id, societyName: created.name, role: 'society_admin', unitId: membership.unitId, subscriptionStatus: 'PENDING_ACTIVATION' };
     } catch (error) {
       await this.platform.withPlatformAccess((db) => db.query("UPDATE societies SET status='suspended' WHERE id=$1", [created.id]));
       throw error;
@@ -153,23 +153,34 @@ export class OnboardingManagementController {
     });
   }
 
+  @Get('society/me')
+  @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
+  async currentSociety(@Req() req: AuthRequest) {
+    if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Society Admin access required');
+    return this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query('SELECT id AS "societyId",name AS "societyName" FROM societies WHERE id=$1', [req.societyId]);
+      if (!result.rows[0]) throw new NotFoundException('Society not found');
+      return result.rows[0];
+    });
+  }
+
   @Get('society/subscription')
   @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
   async subscription(@Req() req: AuthRequest) {
     if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Society Admin access required');
     return this.platform.withPlatformAccess(async (db) => {
       await db.query(
-        "UPDATE societies SET subscription_status='EXPIRED' WHERE id=$1 AND subscription_status IN ('TRIAL','ACTIVE') AND COALESCE(valid_until,trial_ends_at) <= now()",
+        "UPDATE societies SET subscription_status='EXPIRED' WHERE id=$1 AND subscription_status = 'ACTIVE' AND valid_until <= now()",
         [req.societyId],
       );
       const result = await db.query(
-        `SELECT subscription_status AS "subscriptionStatus",trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"
+        `SELECT subscription_status AS "subscriptionStatus",valid_until AS "validUntil"
          FROM societies WHERE id=$1`,
         [req.societyId],
       );
       if (!result.rows[0]) throw new NotFoundException('Society not found');
       const row = result.rows[0];
-      const end = row.validUntil ?? row.trialEndsAt;
+      const end = row.validUntil;
       return { ...row, remainingDays: end ? Math.max(0, Math.ceil((new Date(end).getTime()-Date.now())/86400000)) : 0 };
     });
   }
