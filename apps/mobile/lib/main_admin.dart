@@ -57,13 +57,15 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
   bool unauthorized = false;
   String? error;
   List<Map<String, dynamic>> societies = [];
+  List<Map<String, dynamic>> subscriptionRequests = [];
 
   Future<void> _checkPlatformRole(User user) async {
     if (checking || checkedUid == user.uid) return;
     setState(() { checking = true; checkedUid = user.uid; error = null; unauthorized = false; authorized = false; });
     try {
       final data = await Api.instance.platformSocieties();
-      if (mounted) setState(() { societies = data; authorized = true; unauthorized = false; });
+      final requests = await Api.instance.get('/platform/subscription-requests') as Map;
+      if (mounted) setState(() { societies = data; subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList(); authorized = true; unauthorized = false; });
     } on ApiException catch (e) {
       if (mounted) setState(() {
         authorized = false;
@@ -78,12 +80,16 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
 
   Future<void> _refresh() async {
     final data = await Api.instance.platformSocieties();
-    if (mounted) setState(() => societies = data);
+    final requests = await Api.instance.get('/platform/subscription-requests') as Map;
+    if (mounted) setState(() {
+      societies = data;
+      subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    });
   }
 
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
-    if (mounted) setState(() { checkedUid = null; checking = false; authorized = false; unauthorized = false; error = null; societies = []; });
+    if (mounted) setState(() { checkedUid = null; checking = false; authorized = false; unauthorized = false; error = null; societies = []; subscriptionRequests = []; });
   }
 
   @override
@@ -98,9 +104,11 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
       if (unauthorized) return _AccessMessage(title: 'Unauthorized', message: error ?? 'This account is not a DigiNest Platform Super Admin.', onLogout: _logout);
       if (authorized) return PlatformAdminScreen(
         societies: societies,
+        subscriptionRequests: subscriptionRequests,
         onRefresh: _refresh,
         onCreate: (body) async { await Api.instance.createPlatformSociety(body); await _refresh(); },
         onUpdate: (id, body) async { await Api.instance.updatePlatformSociety(id, body); await _refresh(); },
+        onResolveRequest: (id, status) async { await Api.instance.patch('/platform/subscription-requests/$id', {'status': status}); await _refresh(); },
         onOpenSociety: (_) async {},
         onLogout: _logout,
       );
