@@ -1,0 +1,41 @@
+name: Make Society Admin
+
+# Pre-registers a phone number as Society Admin (default: the demo society). The person
+# becomes admin when they first log in with that number (Firebase OTP). No secrets printed.
+on:
+  workflow_dispatch:
+    inputs:
+      phone:
+        description: "Mobile number with country code, e.g. +919876543210"
+        required: true
+      society_id:
+        description: "Society ID (leave empty for the demo society)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    environment: neon-production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+      - name: Register admin
+        env:
+          RAW_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          PHONE: ${{ inputs.phone }}
+          SOCIETY_ID: ${{ inputs.society_id }}
+        run: |
+          set -euo pipefail
+          url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
+          if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
+          phone="$(printf '%s' "$PHONE" | tr -d ' -')"
+          [[ "$phone" =~ ^\+[1-9][0-9]{7,14}$ ]] || { echo "::error::Phone must look like +919876543210"; exit 1; }
+          [[ -z "$SOCIETY_ID" || "$SOCIETY_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "::error::Society ID is not valid"; exit 1; }
+          psql "$url" -X -v phone="$phone" -v society_id="$SOCIETY_ID" -f scripts/bootstrap-society-admin.sql

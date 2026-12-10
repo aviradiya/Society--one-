@@ -1,0 +1,55 @@
+name: Neon Read-only Inventory
+
+# Looks at the Neon database WITHOUT changing anything and without reading table contents.
+# Run it from the Actions tab (or API). Output appears in the job summary.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    environment: neon-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Check the secret exists
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::NEON_DATABASE_URL is not set in the neon-production environment."
+            exit 1
+          fi
+
+      - name: Read-only inventory
+        env:
+          RAW_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          # Accept the value however it was pasted: trims spaces/newlines, a leading "psql",
+          # and surrounding quotes. Never prints the password.
+          url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
+          # If the copied text has other words around the URL, keep only the URL.
+          if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
+          case "$url" in
+            postgresql://*|postgres://*) echo "Secret looks like a PostgreSQL URL (length ${#url})." ;;
+            *) echo "::error::NEON_DATABASE_URL does not start with postgresql:// after cleanup. (length ${#url}; contains postgresql:// somewhere: $(case "$url" in *postgresql://*) echo yes;; *) echo no;; esac)). Copy the 'Connection string' from Neon again."; exit 1 ;;
+          esac
+          case "$url" in
+            *'****'*) echo "::error::The secret contains **** instead of the real password. In Neon tap 'Show password' before copying."; exit 1 ;;
+          esac
+          {
+            echo '# Neon read-only inventory'
+            echo
+            echo '```'
+            psql "$url" -X -P pager=off -f scripts/neon-readonly-inventory.sql
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

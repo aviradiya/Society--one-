@@ -1,0 +1,48 @@
+name: Society One API CI
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/api-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/api-ci.yml"
+
+# Cancel an older API check if a newer commit arrives before it finishes.
+concurrency:
+  group: society-one-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/api/package.json
+      - name: Install dependencies
+        run: npm install
+      - name: Build API
+        run: npm run build
+      - name: Run unit tests
+        run: npm test -- --runInBand
+      - name: Start API and call health endpoint
+        env:
+          PORT: "3999"
+          API_PREFIX: api/v1
+        run: |
+          node dist/main.js > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3999/api/v1/health; then echo; echo "API started OK"; exit 0; fi
+            sleep 1
+          done
+          echo "::error::API did not start"; cat api.log; exit 1

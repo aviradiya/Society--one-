@@ -1,0 +1,110 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'api.dart';
+import 'push.dart';
+import 'screens/home.dart';
+import 'screens/join.dart';
+import 'screens/login.dart';
+import 'theme.dart';
+import 'localization.dart';
+
+const _firebaseOptions = FirebaseOptions(
+  apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
+  appId: String.fromEnvironment('FIREBASE_APP_ID'),
+  messagingSenderId: String.fromEnvironment('FIREBASE_SENDER_ID'),
+  projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
+);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadAppLocale();
+  String? setupError;
+  if (_firebaseOptions.apiKey.isEmpty || _firebaseOptions.appId.isEmpty || apiBaseUrl.isEmpty) {
+    setupError = 'This app is not set up yet.\nFirebase and API details must be added when building it.';
+  } else {
+    try {
+      await Firebase.initializeApp(options: _firebaseOptions);
+      await Push.initialize();
+      await Api.instance.loadSociety();
+    } catch (e) { setupError = 'Firebase could not start: $e'; }
+  }
+  runApp(DigiNestApp(setupError: setupError));
+}
+
+class DigiNestApp extends StatelessWidget {
+  const DigiNestApp({super.key, this.setupError});
+  final String? setupError;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
+    valueListenable: appLocale,
+    builder: (context, locale, _) => MaterialApp(
+      title: 'DigiNest', locale: locale, supportedLocales: supportedAppLocales,
+      localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+      debugShowCheckedModeBanner: false, theme: buildAppTheme(),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final scale = media.textScaler.scale(1).clamp(1.0, 1.15);
+        return MediaQuery(data: media.copyWith(textScaler: TextScaler.linear(scale)), child: child ?? const SizedBox.shrink());
+      },
+      home: setupError == null ? const SocietyAuthGate() : Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center)))),
+    ),
+  );
+}
+
+class SocietyAuthGate extends StatefulWidget {
+  const SocietyAuthGate({super.key});
+  @override
+  State<SocietyAuthGate> createState() => _SocietyAuthGateState();
+}
+class _SocietyAuthGateState extends State<SocietyAuthGate> {
+  Membership? membership;
+  bool checking = false;
+  String? error;
+
+  Future<void> _loadMembership() async {
+    if (checking) return;
+    setState(() { checking = true; error = null; });
+    try {
+      if (Api.instance.societyId == null) return;
+      final result = await Api.instance.me();
+      if (result.role != 'society_admin' && result.role != 'resident') {
+        await Api.instance.saveSociety(null);
+        if (mounted) setState(() => error = 'Unauthorized. DigiNest is only for Society Admin and Resident accounts.');
+        return;
+      }
+      unawaited(Push.register(false));
+      if (mounted) setState(() => membership = result);
+    } on ApiException catch (e) {
+      if (e.status == 400 || e.status == 403) await Api.instance.saveSociety(null);
+      if (mounted) setState(() => error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally { if (mounted) setState(() => checking = false); }
+  }
+
+  Future<void> _logout() async {
+    await Push.unregister();
+    await Api.instance.saveSociety(null);
+    await FirebaseAuth.instance.signOut();
+    if (mounted) setState(() { membership = null; error = null; });
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<User?>(
+    stream: FirebaseAuth.instance.authStateChanges(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (snapshot.data == null) return const LoginScreen();
+      if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
+      if (Api.instance.societyId == null && !checking && error == null) return JoinScreen(onJoined: () { setState(() { membership = null; error = null; }); _loadMembership(); }, onLogout: _logout);
+      if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
+      return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (error == null) const CircularProgressIndicator() else Text(error!, textAlign: TextAlign.center),
+        if (error != null) ...[const SizedBox(height: 16), FilledButton(onPressed: _loadMembership, child: const Text('Try again')), TextButton(onPressed: _logout, child: const Text('Logout'))],
+      ]))));
+    },
+  );
+}

@@ -1,0 +1,234 @@
+name: Society One Mobile CI
+on:
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
+  pull_request:
+    paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
+  workflow_dispatch:
+
+# Avoid spending runner minutes on duplicate or superseded mobile builds.
+concurrency:
+  group: society-one-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Android project files are generated, not stored, so only our Dart code lives in git.
+      - name: Generate Android project
+        run: |
+          flutter create --platforms=android --org com.societyone --project-name society_one .
+          rm -f test/widget_test.dart
+          # Our own MainActivity: visitor notification channel with sound + "ring" while the app is open.
+          ACTIVITY=$(find android/app/src/main -name 'MainActivity.kt' | head -1)
+          test -n "$ACTIVITY"
+          cp android_overrides/MainActivity.kt "$ACTIVITY"
+          head -n 1 "$ACTIVITY"
+          GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
+          # Firebase Auth needs Android 6+ (API 23).
+          sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
+          grep -n "minSdk" "$GRADLE"
+          # flutter_local_notifications requires Java 8+ core library desugaring.
+          if [[ "$GRADLE" == *.kts ]]; then
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+                  isCoreLibraryDesugaringEnabled = true
+              }
+          }
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          EOF
+          else
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+                  coreLibraryDesugaringEnabled true
+              }
+          }
+          dependencies {
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+          }
+          EOF
+          fi
+          # Release builds run Android lint on plugins; its image_picker check crashes on JDK 17 (List.removeLast).
+          # Lint is not needed to produce the APK, so skip it for release builds.
+          if [[ "$GRADLE" == *.kts ]]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> "$GRADLE"
+          else
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> "$GRADLE"
+          fi
+          tail -n 6 "$GRADLE"
+          # Release builds need internet permission explicitly.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          # Let the app open UPI apps (GPay, PhonePe, Paytm, BHIM) on Android 11+.
+          grep -q 'android:scheme="upi"' "$MANIFEST" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="upi"/>\n        </intent>\n    </queries>\n</manifest>#' "$MANIFEST"
+          grep -n "upi\|INTERNET" "$MANIFEST"
+          # Show "Society One" (not "society_one") under the icon and in the installer.
+          sed -i 's/android:label="society_one"/android:label="DigiNest"/' "$MANIFEST"
+          grep -n 'android:label' "$MANIFEST"
+
+      # Permanent app signature. Secret ANDROID_SIGNING_KEY = "<password>:<base64 of the .jks keystore>".
+      # With it, every build has the same signature, so phones update the app without uninstalling.
+      # Without it (e.g. pull requests from forks) the build falls back to the temporary debug signature.
+      - name: Use permanent signing key
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING" ]; then
+            echo "::warning::ANDROID_SIGNING_KEY is not set; this APK uses a temporary signature."
+            exit 0
+          fi
+          SIGNING=$(printf '%s' "$SIGNING" | tr -d ' \r\n\t')
+          PW="${SIGNING%%:*}"
+          echo "::add-mask::$PW"
+          printf '%s' "${SIGNING#*:}" | base64 -d > android/app/societyone.jks
+          keytool -list -keystore android/app/societyone.jks -storepass "$PW" -alias societyone > /dev/null \
+            || { echo "::error::ANDROID_SIGNING_KEY is not valid. Copy the whole text again."; exit 1; }
+          echo "SO_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
+          GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
+          if [[ "$GRADLE" == *.kts ]]; then
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              signingConfigs {
+                  create("societyone") {
+                      storeFile = file("societyone.jks")
+                      storePassword = System.getenv("SO_KEY_PASSWORD")
+                      keyAlias = "societyone"
+                      keyPassword = System.getenv("SO_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") { signingConfig = signingConfigs.getByName("societyone") }
+              }
+          }
+          EOF
+          else
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              signingConfigs {
+                  societyone {
+                      storeFile file("societyone.jks")
+                      storePassword System.getenv("SO_KEY_PASSWORD")
+                      keyAlias "societyone"
+                      keyPassword System.getenv("SO_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.societyone }
+              }
+          }
+          EOF
+          fi
+          echo "Permanent signing key in use."
+
+      - run: flutter pub get
+      - name: Apply DigiNest launcher icon
+        run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp "branding/launcher/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            cp "branding/launcher/mipmap-$d/ic_launcher_round.png" "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
+          done
+          # Remove adaptive-icon XML so our PNG icon is used on Android 8+ too.
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          echo "DigiNest launcher icon applied."
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+
+      # config/prod.json holds only public client values (live API URL + Firebase Android app IDs).
+      # Release build, one APK per phone type: ~20-25 MB instead of the ~150 MB debug build.
+      # arm64-v8a = almost every phone sold since 2017; armeabi-v7a = older 32-bit phones.
+      - name: Build APK
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then CONFIG_FILE=config/staging.json; else CONFIG_FILE=config/prod.json; fi
+          echo "Building APK with $CONFIG_FILE"
+          flutter build apk --release --split-per-abi \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define-from-file="$CONFIG_FILE" \
+            --dart-define=BUILD_COMMIT="$GITHUB_SHA" \
+            --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
+            --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
+          ls -la build/app/outputs/flutter-apk/
+          # Preserve the Society APK before the second Flutter target overwrites Flutter's output path.
+          mkdir -p build/society-apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/society-apk/diginest-society-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/society-apk/diginest-society-arm32.apk
+
+      - name: Build DigiNest Admin APK
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then CONFIG_FILE=config/staging.json; else CONFIG_FILE=config/prod.json; fi
+          # Give Admin its own installable Android package and launcher label.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="DigiNest"/android:label="DigiNest Admin"/' "$MANIFEST"
+          GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
+          if [[ "$GRADLE" == *.kts ]]; then
+            printf '\nandroid {\n    buildTypes { getByName("release") { applicationIdSuffix = ".admin" } }\n}\n' >> "$GRADLE"
+          else
+            printf '\\nandroid {\\n    buildTypes { release { applicationIdSuffix ".admin" } }\\n}\\n' >> "$GRADLE"
+          fi
+          flutter build apk --release -t lib/main_admin.dart --split-per-abi \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define-from-file="$CONFIG_FILE" \
+            --dart-define=BUILD_COMMIT="$GITHUB_SHA" \
+            --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
+            --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
+          mkdir -p build/admin-apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/admin-apk/diginest-admin-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/admin-apk/diginest-admin-arm32.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diginest-admin-android-apk
+          path: |
+            apps/mobile/build/admin-apk/diginest-admin-arm64.apk
+            apps/mobile/build/admin-apk/diginest-admin-arm32.apk
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: society-one-android-apk
+          path: |
+            apps/mobile/build/society-apk/diginest-society-arm64.apk
+            apps/mobile/build/society-apk/diginest-society-arm32.apk
+          retention-days: 30
+
+      # Every main build replaces the "android-latest" release, giving one stable direct-download link for phones.
+      - name: Publish direct APK download
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk society-one.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk society-one-old-phones.apk
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest society-one.apk society-one-old-phones.apk \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "Society One Android (latest build)" \
+            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Builds with the permanent signature update over the previous one; only the first install after the switch needs the old app uninstalled."
