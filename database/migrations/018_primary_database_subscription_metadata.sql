@@ -13,5 +13,7 @@ UPDATE societies
        valid_until = COALESCE(valid_until, now() + interval '365 days'),
        trial_ends_at = NULL
  WHERE (status = 'active' OR is_demo = true)
-   AND (subscription_status IS NULL OR subscription_status = 'TRIAL' OR valid_until IS NULL);
+   AND (subscription_status IS NULL OR subscription_status = 'TRIAL'
+        OR (subscription_status = 'ACTIVE' AND valid_until IS NULL)
+        OR (is_demo = true AND subscription_status NOT IN ('PAUSED','EXPIRED','PENDING_ACTIVATION')));
 COMMIT;
