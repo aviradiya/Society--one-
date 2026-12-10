@@ -395,3 +395,5 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
+// CI validation marker for the DigiNest integration APK build.
