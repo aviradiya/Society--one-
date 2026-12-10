@@ -52,10 +52,10 @@ class OfficeMoreScreen extends StatelessWidget {
         ),
       ),
       if (isAdmin) ...[
-        SectionTitle('Settings'),
-        tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
-        tile(Icons.workspace_premium_outlined, 'Subscription', 'Trial status and renewal request', const SocietySubscriptionScreen()),
+        const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 4), child: Text('Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
         tile(Icons.apartment_outlined, 'Society Profile', 'Edit society display name', const SocietyProfileScreen()),
+        tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
+        tile(Icons.workspace_premium_outlined, 'Subscription', 'Annual plan status & validity', const SocietySubscriptionScreen()),
       ],
     ]);
   }
