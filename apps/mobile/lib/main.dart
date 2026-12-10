@@ -66,6 +66,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
   String? error;
   bool platformChecked = false;
   bool platformChecking = false;
+  bool platformAccess = false;
   List<Map<String, dynamic>> platformSocieties = [];
 
   Future<void> _loadMembership() async {
@@ -110,7 +111,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     await Push.unregister();
     await Api.instance.saveSociety(null);
     await FirebaseAuth.instance.signOut();
-    if (mounted) setState(() { membership = null; error = null; platformChecked = false; platformSocieties = []; });
+    if (mounted) setState(() { membership = null; error = null; platformChecked = false; platformAccess = false; platformSocieties = []; });
   }
 
   @override
@@ -124,7 +125,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlatformAdmin());
       }
       if (Api.instance.societyId == null && platformChecking) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      if (Api.instance.societyId == null && platformChecked && platformSocieties.isNotEmpty) {
+      if (Api.instance.societyId == null && platformChecked && platformAccess) {
         return PlatformAdminScreen(
           societies: platformSocieties,
           onRefresh: _refreshPlatformSocieties,
