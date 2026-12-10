@@ -11,7 +11,10 @@ import { PG_POOL } from './database.constants';
 export class PlatformDatabaseService implements OnModuleDestroy {
   constructor(@Inject(PG_POOL) private readonly pool: Pool | null) {}
 
-  // The primary pool is shared with tenant queries; never close it from this wrapper.\n  async onModuleDestroy(): Promise<void> {}\n\n  async withPlatformAccess<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  // The primary pool is shared with tenant queries; never close it from this wrapper.
+  async onModuleDestroy(): Promise<void> {}
+
+  async withPlatformAccess<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     if (!this.pool) {
       throw new ServiceUnavailableException('Primary database (DATABASE_URL) is not configured');
     }
