@@ -24,8 +24,8 @@ export class AmenityBookingsService {
     const bookingDate = isoDate(body.bookingDate, 'bookingDate');
     if (bookingDate < new Date().toISOString().slice(0, 10)) throw new BadRequestException('Booking date cannot be in the past');
     const purpose = requiredText(body.purpose, 'Purpose', 1000);
-    const flatNumber = requiredText(body.flatNumber ?? ctx.membership.unitNumber, 'Flat number', 40);
-    const residentName = requiredText(body.residentName ?? ctx.membership.name, 'Resident name', 160);
+    const flatNumber = requiredText(body.flatNumber, 'Flat number', 40);
+    const residentName = requiredText(body.residentName, 'Resident name', 160);
     if (ctx.membership.role === 'guard') throw new BadRequestException('Guards cannot book amenities');
     return this.db.withSociety(ctx.societyId, async client => {
       const result = await client.query(
