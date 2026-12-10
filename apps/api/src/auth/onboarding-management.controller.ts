@@ -38,6 +38,11 @@ export class OnboardingManagementController {
     const cityAddress = text(body.cityAddress, 'City / Address', 500);
     const flatNumber = text(body.flatNumber, 'President Flat Number', 40);
     const presidentName = text(body.presidentName, 'President Name', 160);
+    const isPlatformAdmin = await this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query("SELECT 1 FROM platform_admins WHERE firebase_uid=$1 AND status='active' LIMIT 1", [fb.uid]);
+      return result.rowCount === 1;
+    });
+    if (isPlatformAdmin) throw new ForbiddenException('Platform Super Admin accounts cannot register as Society Admins');
     await claimPendingAccount(this.tenant, fb.uid, fb.phone_number);
 
     const user = await this.tenant.withoutTenant(async (db) => {
