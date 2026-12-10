@@ -38,10 +38,10 @@ describe('PlatformDatabaseService', () => {
     expect(release).toHaveBeenCalledWith(rollbackError);
   });
 
-  it('closes the isolated pool during module shutdown', async () => {
+  it('does not close the shared primary pool during module shutdown', async () => {
     const end = jest.fn().mockResolvedValue(undefined);
     const service = new PlatformDatabaseService({ end } as unknown as Pool);
     await service.onModuleDestroy();
-    expect(end).toHaveBeenCalledTimes(1);
+    expect(end).not.toHaveBeenCalled();
   });
 });
