@@ -174,6 +174,42 @@ export class OnboardingManagementController {
     });
   }
 
+  @Post('society/subscription/renewal-request')
+  @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
+  async requestSubscriptionRenewal(@Req() req: AuthRequest, @Body() body: { message?: string }) {
+    if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Society Admin access required');
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1000) : null;
+    return this.tenant.withSociety(req.societyId!, async (db) => {
+      const existing = await db.query(
+        "SELECT id FROM subscription_renewal_requests WHERE society_id=$1 AND status='pending' LIMIT 1",
+        [req.societyId],
+      );
+      if (existing.rows[0]) return { requestId: existing.rows[0].id, status: 'pending', alreadyRequested: true };
+      const result = await db.query(
+        `INSERT INTO subscription_renewal_requests(society_id,requested_by,message)
+         VALUES($1,$2,$3) RETURNING id AS "requestId",status`,
+        [req.societyId, req.membership!.userId, message],
+      );
+      return result.rows[0];
+    });
+  }
+
+  @Get('platform/subscription-requests')
+  @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
+  async listSubscriptionRequests() {
+    return this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query(
+        `SELECT r.id AS "requestId",r.society_id AS "societyId",s.name AS "societyName",
+                r.message,r.status,r.created_at AS "createdAt"
+         FROM subscription_renewal_requests r
+         JOIN societies s ON s.id=r.society_id
+         ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC
+         LIMIT 500`,
+      );
+      return { items: result.rows };
+    });
+  }
+
   @Patch('platform/subscription-requests/:requestId')
   @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
   async resolveSubscriptionRequest(@Param('requestId') requestId: string, @Body() body: { status?: string }) {
