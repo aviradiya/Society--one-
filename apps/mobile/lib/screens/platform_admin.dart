@@ -5,7 +5,7 @@ typedef PlatformUpdate = Future<void> Function(String societyId, Map<String, dyn
 
 class PlatformAdminScreen extends StatefulWidget {
   const PlatformAdminScreen({super.key, required this.societies, required this.onRefresh, required this.onCreate, required this.onUpdate, required this.onOpenSociety, required this.onLogout});
-  final List<Map<String, dynamic>> societies;
+  final List<Map<String, dynamic>> societies;\n  final List<Map<String, dynamic>> subscriptionRequests;\n  final Future<void> Function(String requestId, String status) onResolveRequest;
   final Future<void> Function() onRefresh;
   final PlatformCreate onCreate;
   final PlatformUpdate onUpdate;
@@ -114,6 +114,39 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         if (message != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(message!)),
         if (busy) const LinearProgressIndicator(),
         const Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 10), child: Text('Societies', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+        const Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 10), child: Text('Renewal Requests', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+        if (widget.subscriptionRequests.isEmpty)
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No pending renewal requests.')))
+        else
+          ...widget.subscriptionRequests.map((request) => Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.support_agent)),
+              title: Text((request['societyName'] ?? 'Society').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${request['requestedBy'] ?? 'Society Admin'} · ${request['phone'] ?? ''}${request['message'] == null ? '' : '\n${request['message']}'}'),
+              isThreeLine: true,
+              trailing: PopupMenuButton<String>(
+                enabled: !busy,
+                onSelected: (choice) async {
+                  if (choice == 'activate') {
+                    final id = request['societyId']?.toString();
+                    if (id != null) {
+                      await _run(() => widget.onUpdate(id, {'subscriptionAction': 'activate', 'days': 30}), 'Subscription activated for 30 days.');
+                      await _run(() => widget.onResolveRequest(request['requestId'].toString(), 'approved'), 'Renewal request approved.');
+                      await widget.onRefresh();
+                    }
+                  } else if (choice == 'reject') {
+                    await _run(() => widget.onResolveRequest(request['requestId'].toString(), 'rejected'), 'Renewal request dismissed.');
+                    await widget.onRefresh();
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'activate', child: Text('Activate 30 days & approve')),
+                  PopupMenuItem(value: 'reject', child: Text('Dismiss request')),
+                ],
+              ),
+            ),
+          )),
         if (widget.societies.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24), child: Text('No societies found. Use Add society to onboard the first one.')))
         else ...widget.societies.map((item) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
