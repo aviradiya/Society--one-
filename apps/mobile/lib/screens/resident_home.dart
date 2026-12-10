@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'about.dart';
 import 'vehicles.dart';
+import 'amenity_bookings.dart';
+import 'office/accounts.dart';
+import 'office/office_widgets.dart' show UpiSettingsScreen;
 import '../localization.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
@@ -256,10 +259,12 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   }
 }
 
-/// Resident More: infrequent tools appear here once, never in the main tabs.
+/// Resident and Society Admin More: one canonical entry per feature.
 class ResidentMoreScreen extends StatelessWidget {
   const ResidentMoreScreen({super.key, required this.membership});
   final Membership membership;
+  bool get isAdmin => membership.role == 'society_admin';
+  bool get isSuperAdmin => membership.role.toUpperCase() == 'SUPER_ADMIN';
 
   @override
   Widget build(BuildContext context) {
@@ -279,22 +284,23 @@ class ResidentMoreScreen extends StatelessWidget {
       ),
     );
     return ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
-      tile(Icons.directions_car_outlined, tr(context, 'Vehicles'), tr(context, 'Society-wide vehicle directory'), VehiclesScreen(membership: membership)),
-      Card(
+      tile(Icons.directions_car_outlined, 'Vehicles', 'Society-wide vehicle directory', VehiclesScreen(membership: membership)),
+      tile(Icons.account_balance_wallet_outlined, 'Accounts', 'Income vs Expense summary', const SocietyAccountsScreen()),
+      tile(Icons.event_available_outlined, 'Amenity Booking', 'Common plot & club house booking', AmenityBookingsScreen(membership: membership)),
+      if (isSuperAdmin) Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
-            child: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
-          ),
+          leading: const Icon(Icons.info_outline),
           title: const Text('App information', style: TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: const Text('DigiNest version and build details'),
+          subtitle: const Text('DigiNest version, commit hash and build details'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => showDigiNestAbout(context),
         ),
       ),
+      if (isAdmin) ...[
+        const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 4), child: Text('Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
+        tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
+      ],
     ]);
   }
 }
