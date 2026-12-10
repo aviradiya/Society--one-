@@ -127,8 +127,21 @@ export class OnboardingManagementController {
       const admin = await db.query("SELECT id FROM roles WHERE code='society_admin'");
       const resident = await db.query("SELECT id FROM roles WHERE code='resident'");
       if (!admin.rows[0] || !resident.rows[0]) throw new BadRequestException('Society roles are not configured');
-      await db.query("UPDATE memberships SET role_id=$3 WHERE society_id=$1 AND user_id=$2 AND role_id=$4",
-        [req.societyId, req.membership!.userId, resident.rows[0].id, admin.rows[0].id]);
+      // Ensure the outgoing admin keeps a normal flat membership, then remove only the admin role.
+      const outgoing = await db.query(
+        "SELECT unit_id FROM memberships WHERE society_id=$1 AND user_id=$2 AND role_id=$3 AND status='active'",
+        [req.societyId, req.membership!.userId, admin.rows[0].id],
+      );
+      if (outgoing.rows[0]) {
+        await db.query(
+          `INSERT INTO memberships(society_id,user_id,unit_id,role_id,member_type,status,joined_at)
+           VALUES($1,$2,$3,$4,'owner','active',now())
+           ON CONFLICT(society_id,user_id,role_id) DO UPDATE SET unit_id=COALESCE(memberships.unit_id,EXCLUDED.unit_id),status='active'`,
+          [req.societyId, req.membership!.userId, outgoing.rows[0].unit_id, resident.rows[0].id],
+        );
+      }
+      await db.query("DELETE FROM memberships WHERE society_id=$1 AND user_id=$2 AND role_id=$3",
+        [req.societyId, req.membership!.userId, admin.rows[0].id]);
       await db.query("UPDATE memberships SET role_id=$3 WHERE society_id=$1 AND id=$2",
         [req.societyId, membershipId, admin.rows[0].id]);
       return { transferred: true, newAdminUserId: row.user_id };
