@@ -80,30 +80,6 @@ export class PlatformSocietiesController {
     if (body.isDemo !== undefined && typeof body.isDemo !== 'boolean') {
       throw new BadRequestException('isDemo must be a boolean');
     }
-    if (body.subscriptionAction !== undefined) {
-      if (!['activate','extend','pause'].includes(body.subscriptionAction)) throw new BadRequestException('Invalid subscription action');
-      if (body.subscriptionAction === 'extend' && (!Number.isInteger(body.days) || (body.days ?? 0) < 1 || (body.days ?? 0) > 3650)) {
-        throw new BadRequestException('Extension must be between 1 and 3650 days');
-      }
-      return this.platformDb.withPlatformAccess(async (client) => {
-        const result = await client.query(
-          `UPDATE societies SET
-             subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
-             valid_until = CASE
-               WHEN $2='activate' THEN GREATEST(COALESCE(valid_until,now()),now()) + interval '30 days'
-               WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,trial_ends_at,now()),now()) + ($3::int * interval '1 day')
-               ELSE valid_until END,
-             status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
-           WHERE id=$1
-           RETURNING id AS "societyId",name AS "societyName",subscription_status AS "subscriptionStatus",
-                     trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"`,
-          [societyId, body.subscriptionAction, body.days ?? 0],
-        );
-        if (!result.rowCount) throw new NotFoundException('Society not found');
-        return result.rows[0];
-      });
-    }
-
     const created = await this.platformDb.withPlatformAccess(async (client) => {
       const companySlug = `company-${randomUUID().slice(0, 8)}`;
       const societySlug = `${this.slugify(societyName).slice(0, 100) || 'society'}-${randomUUID().slice(0, 8)}`;
@@ -211,6 +187,29 @@ export class PlatformSocietiesController {
     }
     if (body.isDemo !== undefined && typeof body.isDemo !== 'boolean') {
       throw new BadRequestException('isDemo must be a boolean');
+    }
+    if (body.subscriptionAction !== undefined) {
+      if (!['activate','extend','pause'].includes(body.subscriptionAction)) throw new BadRequestException('Invalid subscription action');
+      if (body.subscriptionAction === 'extend' && (!Number.isInteger(body.days) || (body.days ?? 0) < 1 || (body.days ?? 0) > 3650)) {
+        throw new BadRequestException('Extension must be between 1 and 3650 days');
+      }
+      return this.platformDb.withPlatformAccess(async (client) => {
+        const result = await client.query(
+          `UPDATE societies SET
+             subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
+             valid_until = CASE
+               WHEN $2='activate' THEN GREATEST(COALESCE(valid_until,now()),now()) + interval '30 days'
+               WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,trial_ends_at,now()),now()) + ($3::int * interval '1 day')
+               ELSE valid_until END,
+             status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
+           WHERE id=$1
+           RETURNING id AS "societyId",name AS "societyName",subscription_status AS "subscriptionStatus",
+                     trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"`,
+          [societyId, body.subscriptionAction, body.days ?? 0],
+        );
+        if (!result.rowCount) throw new NotFoundException('Society not found');
+        return result.rows[0];
+      });
     }
     return this.platformDb.withPlatformAccess(async (client) => {
       const result = await client.query(
