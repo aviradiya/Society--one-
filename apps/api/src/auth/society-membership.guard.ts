@@ -20,6 +20,7 @@ export class SocietyMembershipGuard implements CanActivate {
     const uid = req.firebaseUser?.uid;
     if (!uid) throw new UnauthorizedException('Firebase identity is required');
     const societyId = req.header('x-society-id');
+    const subscriptionAccess = req.path.endsWith('/society/subscription') || req.path.endsWith('/society/subscription/renewal-request');
     if (!societyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(societyId)) {
       throw new BadRequestException('A valid X-Society-Id is required');
     }
@@ -39,10 +40,10 @@ export class SocietyMembershipGuard implements CanActivate {
          JOIN societies s ON s.id = m.society_id
          WHERE u.firebase_uid = $1 AND u.status = 'active'
            AND m.society_id = $2 AND m.status = 'active'
-           AND s.status IN ('pilot', 'active')
+           AND (s.status IN ('pilot', 'active') OR ($3::boolean AND s.subscription_status IN ('PAUSED','EXPIRED')))
          ORDER BY CASE WHEN r.code = 'society_admin' THEN 0 ELSE 1 END, m.is_primary DESC, m.joined_at ASC NULLS LAST
          LIMIT 1`,
-        [uid, societyId],
+        [uid, societyId, subscriptionAccess],
       );
       return result.rows[0] as { userId: string; role: string; unitId: string | null } | undefined;
     });
