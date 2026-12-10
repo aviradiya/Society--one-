@@ -68,6 +68,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
   bool platformChecking = false;
   bool platformAccess = false;
   List<Map<String, dynamic>> platformSocieties = [];
+  List<Map<String, dynamic>> platformRequests = [];
 
   Future<void> _loadMembership() async {
     if (checking) return;
@@ -97,6 +98,8 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
       final result = await Api.instance.get('/platform/societies') as Map;
       platformAccess = true;
       platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final requests = await Api.instance.get('/platform/subscription-requests') as Map;
+      platformRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (_) {
       platformAccess = false;
       platformSocieties = [];
@@ -113,7 +116,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     await Push.unregister();
     await Api.instance.saveSociety(null);
     await FirebaseAuth.instance.signOut();
-    if (mounted) setState(() { membership = null; error = null; platformChecked = false; platformAccess = false; platformSocieties = []; });
+    if (mounted) setState(() { membership = null; error = null; platformChecked = false; platformAccess = false; platformSocieties = []; platformRequests = []; });
   }
 
   @override
@@ -130,6 +133,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
       if (Api.instance.societyId == null && platformChecked && platformAccess) {
         return PlatformAdminScreen(
           societies: platformSocieties,
+          subscriptionRequests: platformRequests,
           onRefresh: _refreshPlatformSocieties,
           onCreate: (body) async {
             await Api.instance.post('/platform/societies', body);
