@@ -88,6 +88,16 @@ jobs:
           # Show DigiNest under the app icon and in the installer.
           sed -i 's/android:label="society_one"/android:label="DigiNest"/' "$MANIFEST"
           grep -n 'android:label' "$MANIFEST"
+          # Apply the approved DigiNest building logo to every Android launcher density.
+          for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-$DENSITY"
+            cp "branding/launcher/mipmap-$DENSITY/ic_launcher.png" "android/app/src/main/res/mipmap-$DENSITY/ic_launcher.png"
+            cp "branding/launcher/mipmap-$DENSITY/ic_launcher_round.png" "android/app/src/main/res/mipmap-$DENSITY/ic_launcher_round.png"
+          done
+          # Remove generated adaptive-icon XML so Android 8+ uses the branded density PNGs too.
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          echo "DigiNest branded launcher icons installed."
 
       # Permanent app signature. Secret ANDROID_SIGNING_KEY = "<password>:<base64 of the .jks keystore>".
       # With it, every build has the same signature, so phones update the app without uninstalling.
