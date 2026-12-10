@@ -33,7 +33,8 @@ export class VehiclesService {
     const ownerName = String(input.ownerName ?? '').trim();
     const phoneNumber = String(input.phoneNumber ?? '').trim();
     const unitId = ctx.membership.role === 'society_admin' ? String(input.unitId ?? '') : (ctx.membership.unitId ?? '');
-    if (!/^[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{1,4}$/.test(vehicleNumber)) {
+    // Accept both current registrations (e.g. GJ05AB1234) and legacy Gujarat-style numbers without a letter series (e.g. GJ058565).
+    if (!/^[A-Z]{2}[0-9]{1,2}(?:[A-Z]{1,3})?[0-9]{1,4}$/.test(vehicleNumber)) {
       throw new BadRequestException('Enter a valid vehicle registration number');
     }
     if (!['CAR', 'BIKE', 'EV'].includes(vehicleType)) throw new BadRequestException('Vehicle type must be CAR, BIKE or EV');
