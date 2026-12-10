@@ -154,7 +154,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk diginest.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk diginest-old-phones.apk
           gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest society-one.apk society-one-old-phones.apk \
+          gh release create android-latest diginest.apk diginest-old-phones.apk \
             --prerelease --target "$GITHUB_SHA" \
             --title "DigiNest Android (latest build)" \
-            --notes "Build from commit $GITHUB_SHA. Install society-one.apk (most phones). If it says the app is not compatible, use society-one-old-phones.apk. Builds with the permanent signature update over the previous one; only the first install after the switch needs the old app uninstalled."
+            --notes "Build from commit $GITHUB_SHA. Install diginest.apk (most phones). If it says the app is not compatible, use diginest-old-phones.apk. Builds with the permanent signature update over the previous one; only the first install after the switch needs the old app uninstalled."
