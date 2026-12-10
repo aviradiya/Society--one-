@@ -7,6 +7,7 @@ import '../vehicles.dart';
 import 'office_widgets.dart';
 import 'accounts.dart';
 import '../amenity_bookings.dart';
+import '../society_settings.dart';
 
 
 /// Office More tab: one canonical entry per feature.
@@ -53,6 +54,8 @@ class OfficeMoreScreen extends StatelessWidget {
       if (isAdmin) ...[
         SectionTitle('Settings'),
         tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
+        tile(Icons.workspace_premium_outlined, 'Subscription', 'Trial status and renewal request', const SocietySubscriptionScreen()),
+        tile(Icons.apartment_outlined, 'Society Profile', 'Edit society display name', const SocietyProfileScreen()),
       ],
     ]);
   }
