@@ -6,6 +6,7 @@ import '../api.dart';
 import 'about.dart';
 import 'vehicles.dart';
 import 'amenity_bookings.dart';
+import 'rules.dart';
 import 'office/accounts.dart';
 import 'office/office_widgets.dart' show UpiSettingsScreen;
 import '../localization.dart';
@@ -254,6 +255,14 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         for (final v in waitingVisitors) _visitorCard(v),
         _billCard(),
+        _card(icon: Icons.menu_book_outlined, color: const Color(0xFF244E9A), title: 'Society Rules & Documents', children: [
+          const Text('View parking, maintenance, gate security and other society guidelines.'),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+            onPressed: () => openResidentPage(context, 'Society Rules & Documents', RulesScreen(membership: widget.membership)),
+            icon: const Icon(Icons.arrow_forward), label: const Text('View Rules'),
+          )),
+        ]),
       ]),
     );
   }
