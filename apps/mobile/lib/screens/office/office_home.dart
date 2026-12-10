@@ -7,6 +7,7 @@ import 'office_widgets.dart';
 import 'expense_checklist.dart';
 import 'accounts.dart';
 import 'members.dart';
+import '../rules.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -156,6 +157,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           }),
           _quickAction(context, Icons.people_alt_outlined, 'Members',
               () => _openQuickAction(MembersScreen(membership: widget.membership), 'Flats & Members')),
+          if (isAdmin) _quickAction(context, Icons.menu_book_outlined, 'Rules',
+              () => _openQuickAction(RulesScreen(membership: widget.membership), 'Society Rules & Documents')),
         ]),
       ));
       children.add(SectionTitle(tr(context, 'This month')));
