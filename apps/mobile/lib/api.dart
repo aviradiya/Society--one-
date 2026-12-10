@@ -121,6 +121,20 @@ class Api {
   }
 
   Future<Membership> me() async => Membership(Map<String, dynamic>.from(await get('/society/me') as Map));
+
+  /// Platform-level society directory. The server verifies Firebase identity and active platform-admin status.
+  Future<List<Map<String, dynamic>>> platformSocieties() async {
+    final data = await get('/platform/societies') as Map;
+    final items = data['items'];
+    if (items is! List) throw ApiException('Invalid platform society response.');
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> createPlatformSociety(Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await post('/platform/societies', body) as Map);
+
+  Future<Map<String, dynamic>> updatePlatformSociety(String societyId, Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await patch('/platform/societies/$societyId', body) as Map);
 }
 
 /// Accepts how people type an Indian mobile number: 9876543210, 98765 43210, 919876543210, +91 98765-43210.
@@ -131,9 +145,27 @@ String normalizePhone(String value) {
   return digits;
 }
 
+/// Indian style: ₹1,500 · ₹12,000 · ₹1,25,000 · ₹1,500.50
 String rupees(dynamic paise) {
-  final value = (paise is num ? paise : num.tryParse('$paise') ?? 0) / 100;
-  return '₹${value % 1 == 0 ? value.toStringAsFixed(0) : value.toStringAsFixed(2)}';
+  final raw = (paise is num ? paise : num.tryParse('$paise') ?? 0).round();
+  final sign = raw < 0 ? '-' : '';
+  final abs = raw.abs();
+  final whole = (abs ~/ 100).toString();
+  final rest = abs % 100;
+  String grouped;
+  if (whole.length <= 3) {
+    grouped = whole;
+  } else {
+    var head = whole.substring(0, whole.length - 3);
+    final parts = <String>[];
+    while (head.length > 2) {
+      parts.insert(0, head.substring(head.length - 2));
+      head = head.substring(0, head.length - 2);
+    }
+    parts.insert(0, head);
+    grouped = '${parts.join(',')},${whole.substring(whole.length - 3)}';
+  }
+  return '$sign₹$grouped${rest == 0 ? '' : '.${rest.toString().padLeft(2, '0')}'}';
 }
 
 String shortDateTime(String? iso) {

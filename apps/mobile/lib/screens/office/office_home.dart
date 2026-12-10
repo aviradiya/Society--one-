@@ -4,6 +4,9 @@ import '../../localization.dart';
 import '../../api.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
+import 'expense_checklist.dart';
+import 'accounts.dart';
+import 'members.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -68,6 +71,35 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     load();
   }
 
+  void _openQuickAction(Widget screen, String title) {
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: screen),
+    ));
+  }
+
+  Widget _quickAction(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+            minimumSize: const Size(0, 58),
+            foregroundColor: const Color(0xFF244E9A),
+            side: const BorderSide(color: Color(0xFFD5DCE8)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 19),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = summary;
@@ -77,7 +109,55 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     } else if (error != null) {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
-      children.add(OfficeBanner(title: '', subtitle: '${widget.membership.societyName} · ${monthLabelTr(context, DateTime.now())}'));
+      final billed = ((s?['billedPaise'] as num?) ?? 0).toDouble();
+      final collected = ((s?['collectedPaise'] as num?) ?? 0).toDouble();
+      final collectionRatio = billed <= 0 ? 0.0 : (collected / billed).clamp(0.0, 1.0);
+      children.add(Container(
+        margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF16336B), Color(0xFF244E9A), Color(0xFF3A6FD0)]),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.membership.societyName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 3),
+          Text(monthLabelTr(context, DateTime.now()), style: TextStyle(color: Colors.white.withValues(alpha: 0.85))),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: Text('${tr(context, 'Collected')}  ${rupees(s?['collectedPaise'])}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+            Text('${collectionRatio == 0 ? 0 : (collectionRatio * 100).round()}%',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(value: collectionRatio, minHeight: 9,
+                backgroundColor: Colors.white.withValues(alpha: 0.25), valueColor: const AlwaysStoppedAnimation<Color>(Colors.white)),
+          ),
+          const SizedBox(height: 6),
+          Text('${tr(context, 'Billed')}  ${rupees(s?['billedPaise'])}',
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
+        ]),
+      ));
+      children.add(Padding(
+        padding: const EdgeInsets.fromLTRB(9, 8, 9, 4),
+        child: Row(children: [
+          _quickAction(context, Icons.add_card_outlined, '+ Expense',
+              () => _openQuickAction(const SocietyAccountsScreen(initialTab: 1), 'Accounts · Expenses')),
+          _quickAction(context, Icons.notifications_active_outlined, 'Remind', () {
+            final dueFlats = (s?['unitsWithDues'] as num?)?.toInt() ?? 0;
+            final message = '🔔 *Maintenance payment reminder*\\n\\n'
+                '$dueFlats flats have pending maintenance dues. Please open DigiNest → Bills to check your payment status. '
+                'If you have already paid, please ignore this message. 🙏';
+            shareToWhatsApp(context, message);
+          }),
+          _quickAction(context, Icons.people_alt_outlined, 'Members',
+              () => _openQuickAction(MembersScreen(membership: widget.membership), 'Flats & Members')),
+        ]),
+      ));
       children.add(SectionTitle(tr(context, 'This month')));
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;
@@ -88,13 +168,14 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
               accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
           StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
-          StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
+          // Online UPI was removed; this only shows if old UPI payments are still waiting.
+          if (((s['pendingVerificationCount'] as num?) ?? 0) > 0)
+            StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: Colors.indigo.shade400),
         ]));
       }
-      children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
-      if (payments.isEmpty) {
-        children.add(Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr(context, 'No payments waiting. 👍'))));
-      }
+      children.add(const ExpenseChecklist());
+      // Online UPI was removed; the list only appears if old UPI payments are still waiting.
+      if (payments.isNotEmpty) children.add(SectionTitle(tr(context, 'UPI payments to check'), trailing: Text('${payments.length}')));
       for (final raw in payments) {
         final p = Map<String, dynamic>.from(raw as Map);
         children.add(Card(

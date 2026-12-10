@@ -125,8 +125,8 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   }
 
   Future<void> showInvitationCode(String phone, String role, String secret, String? expiresAt) async {
-    final text = 'Namaste 🙏 You are invited to our society on the Society One app as $role.\n\n'
-        '1. Install the Society One app\n'
+    final text = 'Namaste 🙏 You are invited to our society on the DigiNest app as $role.\n\n'
+        '1. Install the DigiNest app\n'
         '2. Log in with this mobile number: $phone\n'
         '3. Paste this invitation code and tap Join:\n\n$secret\n\n'
         'The code works once and expires on ${shortDate(expiresAt)}.';
@@ -179,8 +179,6 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         TextField(controller: number, textCapitalization: TextCapitalization.characters, decoration: box(tr(context, 'Flat number'), hint: 'e.g. A-101')),
         fieldGap,
         TextField(controller: floor, keyboardType: TextInputType.number, decoration: box(tr(context, 'Floor (optional)'))),
-        fieldGap,
-        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(context, 'Area in sq.ft. (needed for per-sq.ft. charges)'))),
         fieldGap,
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(context, 'Add flat'))),
       ],
@@ -244,9 +242,6 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         ] else
           TextField(controller: pasted, minLines: 4, maxLines: 8, onChanged: (_) => setSheet(() {}),
               decoration: box(tr(context, 'Flat numbers'), hint: 'One per line or separated by commas\nA-101, A-102, Shop 1')),
-        fieldGap,
-        TextField(controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: box(tr(context, 'Area sq.ft. for all (optional)'), hint: 'Edit single flats later if different')),
         fieldGap,
         Card(
           color: Theme.of(ctx).colorScheme.primaryContainer,
@@ -341,7 +336,6 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
                 title: Text('${u['unitNumber']}', style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
                 subtitle: Text([
                   if (u['floorNumber'] != null) '${tr(context, 'Floor')} ${u['floorNumber']}',
-                  u['areaSqft'] != null ? '${u['areaSqft']} sq.ft.' : tr(context, 'Area missing'),
                   '${u['activeMembers'] ?? 0} ${tr(context, 'members')}',
                 ].join(' · ')),
                 trailing: Switch(value: active, onChanged: (_) => toggleFlat(u)),
@@ -380,10 +374,11 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
             Builder(builder: (context) {
               final m = Map<String, dynamic>.from(raw as Map);
               final active = m['status'] == 'active';
+              final hasName = (m['name'] as String?)?.isNotEmpty == true;
               return ListTile(
                 title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String,
                     style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
-                subtitle: Text('${tr(context, roleLabels[m['role']] ?? m['role'])} · ${m['unit'] != null ? '${tr(context, 'Flat')} ${m['unit']}' : tr(context, 'No flat')} · ${m['phone']}${active ? '' : ' · ${tr(context, 'Removed')}'}'),
+                subtitle: Text('${tr(context, roleLabels[m['role']] ?? m['role'])} · ${m['unit'] != null ? '${tr(context, 'Flat')} ${m['unit']}' : tr(context, 'No flat')}${hasName ? ' · ${m['phone']}' : ''}${active ? '' : ' · ${tr(context, 'Removed')}'}'),
                 trailing: PopupMenuButton<String>(
                   onSelected: (choice) {
                     if (choice == 'flat') changeFlat(m);

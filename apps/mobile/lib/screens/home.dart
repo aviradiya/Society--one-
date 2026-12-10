@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/services.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -6,23 +11,19 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../push.dart';
 import 'bills.dart';
-import 'complaints.dart';
 import 'gate.dart';
-import 'notices.dart';
-import 'polls.dart';
-import 'visitors.dart';
-import 'office/members.dart';
+import 'resident_home.dart';
+import 'about.dart';
 import 'office/more.dart';
 import 'office/office_bills.dart';
 import 'office/office_home.dart';
+import 'notices.dart';
+import 'polls.dart';
+import 'office/members.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
 import '../localization.dart';
-
-const _buildCommit = String.fromEnvironment('BUILD_COMMIT', defaultValue: 'unknown');
-const _buildNumber = String.fromEnvironment('BUILD_NUMBER', defaultValue: 'local');
-const _buildDate = String.fromEnvironment('BUILD_DATE', defaultValue: 'unknown');
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.membership, required this.onLogout});
@@ -38,9 +39,152 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> labels = const [];
   final subs = <StreamSubscription<RemoteMessage>>[];
 
+  final List<Map<String, String>> _pushUpdates = [];
+  bool _updatesLoading = false;
+
+  String get _updatesStorageKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? 'unknown-user';
+    return 'diginest_society_updates_${widget.membership.societyId}_$uid';
+  }
+
+  bool get _hasNewUpdates => _pushUpdates.isNotEmpty;
+
+  Future<void> _loadSavedUpdates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_updatesStorageKey);
+      if (saved != null) {
+        final decoded = jsonDecode(saved);
+        if (decoded is List) {
+          _pushUpdates
+            ..clear()
+            ..addAll(decoded.whereType<Map>().map((item) => Map<String, String>.from(item)));
+        }
+      }
+    } catch (_) {
+      // A corrupt local cache must not prevent the home screen from opening.
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveUpdates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_updatesStorageKey, jsonEncode(_pushUpdates));
+    } catch (_) {
+      // Push notifications and the rest of the app continue if local storage is unavailable.
+    }
+  }
+
+  void _rememberPushUpdate(RemoteMessage message) {
+    final type = message.data['type'];
+    if (type != 'notice' && type != 'complaint') return;
+    final title = type == 'complaint'
+        ? 'New complaint'
+        : (message.notification?.title ?? 'New notice');
+    final body = type == 'complaint'
+        ? 'A new complaint has been submitted. Open DigiNest for updates.'
+        : (message.notification?.body ?? 'A new society notice is available.');
+    setState(() {
+      _pushUpdates.insert(0, {'title': title, 'body': body, 'type': type});
+      if (_pushUpdates.length > 10) _pushUpdates.removeLast();
+    });
+    unawaited(_saveUpdates());
+  }
+
+  Future<void> _openSocietyUpdates() async {
+    if (_updatesLoading) return;
+    setState(() => _updatesLoading = true);
+    List<Map<String, dynamic>> notices = [];
+    try {
+      final response = await Api.instance.get('/society/notices?pageSize=8') as Map;
+      notices = (response['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    } catch (_) {
+      // Push updates remain available even if the notices endpoint is offline.
+    }
+    if (!mounted) return;
+    setState(() => _updatesLoading = false);
+    final pushItems = List<Map<String, String>>.from(_pushUpdates);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.65,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('Society Updates', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+              if (pushItems.isNotEmpty) ...[
+                const Text('New activity', style: TextStyle(fontWeight: FontWeight.w600)),
+                for (final item in pushItems)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(item['type'] == 'complaint' ? Icons.build_outlined : Icons.campaign_outlined),
+                    title: Text(item['title'] ?? 'Society update'),
+                    subtitle: Text(item['body'] ?? ''),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      final target = item['type'] == 'complaint' ? 'Complaints' : 'Notices';
+                      final tab = labels.indexOf(target);
+                      if (tab >= 0 && mounted) setState(() => index = tab);
+                    },
+                  ),
+                const Divider(),
+              ],
+              const Text('Recent notices', style: TextStyle(fontWeight: FontWeight.w600)),
+              if (notices.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text('No published notices available.'),
+                ),
+              for (final notice in notices)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: Text(notice['title']?.toString() ?? 'Notice'),
+                  subtitle: Text(
+                    notice['body']?.toString() ?? '',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    final tab = labels.indexOf('Notices');
+                    if (tab >= 0 && mounted) setState(() => index = tab);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && pushItems.isNotEmpty) {
+      setState(() {
+        _pushUpdates.removeWhere((item) => pushItems.contains(item));
+      });
+      await _saveUpdates();
+    }
+  }
+
+
   @override
   void initState() {
     super.initState();
+    Push.onVisitorTap = _openVisitorFromNotification;
+    final pendingVisitorId = Push.pendingVisitorId;
+    Push.pendingVisitorId = null;
+    if (pendingVisitorId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openVisitorFromNotification(pendingVisitorId));
+    }
+    unawaited(_loadSavedUpdates());
     try {
       subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
       subs.add(FirebaseMessaging.onMessageOpenedApp.listen((m) => _handle(m, foreground: false)));
@@ -57,7 +201,24 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final s in subs) {
       s.cancel();
     }
+    Push.onVisitorTap = null;
     super.dispose();
+  }
+
+  void _openVisitorFromNotification(String visitorId) {
+    if (!mounted) {
+      Push.pendingVisitorId = visitorId;
+      return;
+    }
+    dataChanged.value++;
+    if (widget.membership.isGuard) {
+      gateRefresh.value++;
+      return;
+    }
+    if (!widget.membership.isOffice) _goTo('Home');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showVisitorApproval(context, visitorId);
+    });
   }
 
   /// Visitor at the gate → the flat owner sees the photo and OK / No buttons right away.
@@ -67,8 +228,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final id = m.data['id'];
     // Whatever it was about (bill, payment, complaint, notice), open lists reload.
     dataChanged.value++;
+    _rememberPushUpdate(m);
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
-    if (foreground && type == 'visitor') Push.ring();
+    // Foreground visitor alerts are displayed and played by Push._showForeground.
     if (widget.membership.isGuard) {
       gateRefresh.value++;
       if (foreground && m.notification != null) {
@@ -77,8 +239,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (type == 'visitor' && id is String) {
-      // Residents: Visitors is tab 1. Office members keep their tab (tab 1 is Bills for them).
-      if (!widget.membership.isOffice) setState(() => index = 1);
+      // Residents jump to Visitors. Office members keep their tab (they have no Visitors tab).
+      if (!widget.membership.isOffice) _goTo('Home');
       showVisitorApproval(context, id);
     } else if (!foreground) {
       // Opened from the notification: go to the page it is about.
@@ -89,11 +251,18 @@ class _HomeScreenState extends State<HomeScreen> {
         'notice' => 'Notices',
         _ => null,
       };
-      final i = target == null ? -1 : labels.indexOf(target);
+      var i = target == null ? -1 : labels.indexOf(target);
+      // Residents have no Notices tab: their Home shows the latest notice.
+      if (i < 0 && target != null) i = labels.indexOf('Home');
       if (i >= 0) setState(() => index = i);
     } else if (m.notification != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m.notification!.title ?? '')));
     }
+  }
+
+  void _goTo(String tab) {
+    final i = labels.indexOf(tab);
+    if (i >= 0) setState(() => index = i);
   }
 
   @override
@@ -108,33 +277,56 @@ class _HomeScreenState extends State<HomeScreen> {
         ? <(String, IconData, Widget)>[
             ('Office', Icons.dashboard_outlined, OfficeHomeScreen(membership: m)),
             ('Bills', Icons.receipt_long_outlined, OfficeBillsScreen(membership: m)),
-            if (m.role == 'society_admin') ('Members', Icons.groups_outlined, MembersScreen(membership: m)),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('More', Icons.menu, OfficeMoreScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesManageScreen()),
+            ('Polls', Icons.how_to_vote_outlined, PollsScreen(membership: m)),
+            ('More', Icons.more_horiz, OfficeMoreScreen(membership: m)),
           ]
+        // Residents: daily-use lists are direct tabs; infrequent tools live in More.
         : <(String, IconData, Widget)>[
+            ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m, goTo: _goTo)),
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
-            ('Visitors', Icons.people_outline, const VisitorsScreen()),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
             ('Notices', Icons.campaign_outlined, const NoticesScreen()),
-            ('Voting', Icons.how_to_vote_outlined, PollsScreen(membership: m)),
+            ('Polls', Icons.how_to_vote_outlined, PollsScreen(membership: m)),
+            ('More', Icons.more_horiz, ResidentMoreScreen(membership: m)),
           ];
     labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: Container(decoration: const BoxDecoration(gradient: brandGradient)),
-        titleSpacing: 12,
+        titleSpacing: 8,
+        actionsPadding: EdgeInsets.zero,
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(m.societyName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(m.isGuard ? tr(context, 'Guard') : (m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member'))),
-              style: const TextStyle(fontSize: 13)),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(m.societyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member')), style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
           IconButton(
-            tooltip: tr(context, 'Language'),
-            icon: const Icon(Icons.translate),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            tooltip: 'Society Updates',
+            onPressed: _updatesLoading ? null : _openSocietyUpdates,
+            icon: _updatesLoading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : Badge(
+                    isLabelVisible: _hasNewUpdates,
+                    child: const Icon(Icons.notifications_outlined),
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 0),
+            child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.75)),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              shape: const StadiumBorder(),
+            ),
             onPressed: () async {
               await showDialog<void>(
                 context: context,
@@ -157,22 +349,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
+            child: Text(appLocale.value.languageCode.toUpperCase(), maxLines: 1),
+          ),
           ),
           IconButton(
-            tooltip: 'App build information',
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showAboutDialog(
-              context: context,
-              applicationName: 'Society One',
-              applicationVersion: '0.1.0+$_buildNumber',
-              children: [
-                const SizedBox(height: 8),
-                SelectableText('Commit: $_buildCommit'),
-                Text('Built: $_buildDate'),
-              ],
-            ),
-          ),
-          IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
             tooltip: tr(context, 'Logout'),
             icon: const Icon(Icons.logout),
             onPressed: () async {
@@ -193,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: NavigationBar(
-          height: 80,
+          height: 72,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -212,3 +395,5 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
+// CI validation marker for the DigiNest integration APK build.

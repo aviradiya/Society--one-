@@ -1,10 +1,8 @@
 import 'dart:async';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-
 import 'api.dart';
 import 'push.dart';
 import 'screens/home.dart';
@@ -13,7 +11,6 @@ import 'screens/login.dart';
 import 'theme.dart';
 import 'localization.dart';
 
-/// Firebase settings are passed at build time with --dart-define so no keys live in the code.
 const _firebaseOptions = FirebaseOptions(
   apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
   appId: String.fromEnvironment('FIREBASE_APP_ID'),
@@ -30,52 +27,39 @@ Future<void> main() async {
   } else {
     try {
       await Firebase.initializeApp(options: _firebaseOptions);
+      await Push.initialize();
       await Api.instance.loadSociety();
-    } catch (e) {
-      setupError = 'Firebase could not start: $e';
-    }
+    } catch (e) { setupError = 'Firebase could not start: $e'; }
   }
-  runApp(SocietyOneApp(setupError: setupError));
+  runApp(DigiNestApp(setupError: setupError));
 }
 
-class SocietyOneApp extends StatelessWidget {
-  const SocietyOneApp({super.key, this.setupError});
+class DigiNestApp extends StatelessWidget {
+  const DigiNestApp({super.key, this.setupError});
   final String? setupError;
-
   @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale>(
-      valueListenable: appLocale,
-      builder: (context, locale, _) => MaterialApp(
-        title: 'DigiNest',
-        locale: locale,
-        supportedLocales: supportedAppLocales,
-        // Real MaterialLocalizations for every supported language. Missing these was why switching
-        // to Hindi/Gujarati/Marathi left the NavigationBar with no localizations and the release
-        // build painted a grey box over the tabs.
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        home: setupError != null
-            ? Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center))))
-            : const AuthGate(),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
+    valueListenable: appLocale,
+    builder: (context, locale, _) => MaterialApp(
+      title: 'DigiNest', locale: locale, supportedLocales: supportedAppLocales,
+      localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+      debugShowCheckedModeBanner: false, theme: buildAppTheme(),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final scale = media.textScaler.scale(1).clamp(1.0, 1.15);
+        return MediaQuery(data: media.copyWith(textScaler: TextScaler.linear(scale)), child: child ?? const SizedBox.shrink());
+      },
+      home: setupError == null ? const SocietyAuthGate() : Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center)))),
+    ),
+  );
 }
 
-/// Login → join society → home, decided by current state.
-class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
+class SocietyAuthGate extends StatefulWidget {
+  const SocietyAuthGate({super.key});
   @override
-  State<AuthGate> createState() => _AuthGateState();
+  State<SocietyAuthGate> createState() => _SocietyAuthGateState();
 }
-
-class _AuthGateState extends State<AuthGate> {
+class _SocietyAuthGateState extends State<SocietyAuthGate> {
   Membership? membership;
   bool checking = false;
   String? error;
@@ -84,56 +68,43 @@ class _AuthGateState extends State<AuthGate> {
     if (checking) return;
     setState(() { checking = true; error = null; });
     try {
-      final m = await Api.instance.me();
-      // Never wait for push setup: on a slow network it can take very long and the app would sit on a spinner.
-      unawaited(Push.register(m.isGuard));
-      if (mounted) setState(() => membership = m);
+      if (Api.instance.societyId == null) return;
+      final result = await Api.instance.me();
+      if (result.role != 'society_admin' && result.role != 'resident') {
+        await Api.instance.saveSociety(null);
+        if (mounted) setState(() => error = 'Unauthorized. DigiNest is only for Society Admin and Resident accounts.');
+        return;
+      }
+      unawaited(Push.register(false));
+      if (mounted) setState(() => membership = result);
     } on ApiException catch (e) {
-      // Membership gone or society ID wrong: forget it and ask to join again.
-      if (e.status == 403 || e.status == 400) await Api.instance.saveSociety(null);
+      if (e.status == 400 || e.status == 403) await Api.instance.saveSociety(null);
       if (mounted) setState(() => error = e.message);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => checking = false);
-    }
+    } finally { if (mounted) setState(() => checking = false); }
   }
 
   Future<void> _logout() async {
     await Push.unregister();
     await Api.instance.saveSociety(null);
     await FirebaseAuth.instance.signOut();
-    setState(() => membership = null);
+    if (mounted) setState(() { membership = null; error = null; });
   }
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        if (snapshot.data == null) return const LoginScreen();
-        if (Api.instance.societyId == null) {
-          return JoinScreen(onJoined: () { membership = null; _loadMembership(); }, onLogout: _logout);
-        }
-        if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
-        if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
-        return Scaffold(
-          body: Center(
-            child: error == null
-                ? const CircularProgressIndicator()
-                : Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
-                      FilledButton(onPressed: _loadMembership, child: const Text('Try again')),
-                      TextButton(onPressed: _logout, child: const Text('Logout')),
-                    ]),
-                  ),
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => StreamBuilder<User?>(
+    stream: FirebaseAuth.instance.authStateChanges(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (snapshot.data == null) return const LoginScreen();
+      if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
+      if (Api.instance.societyId == null && !checking && error == null) return JoinScreen(onJoined: () { setState(() { membership = null; error = null; }); _loadMembership(); }, onLogout: _logout);
+      if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
+      return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (error == null) const CircularProgressIndicator() else Text(error!, textAlign: TextAlign.center),
+        if (error != null) ...[const SizedBox(height: 16), FilledButton(onPressed: _loadMembership, child: const Text('Try again')), TextButton(onPressed: _logout, child: const Text('Logout'))],
+      ]))));
+    },
+  );
 }

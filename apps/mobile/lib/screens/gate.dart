@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../visitor_widgets.dart';
@@ -41,6 +42,31 @@ class _GateScreenState extends State<GateScreen> {
 
   void _refresh() => listKey.currentState?.refresh();
 
+  Future<void> _searchVehicles() async {
+    final query = await askText(context, 'Search vehicles', hint: 'Vehicle number, flat or owner name');
+    if (query == null || query.trim().isEmpty || !mounted) return;
+    try {
+      final data = await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(query.trim())}') as Map;
+      final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Vehicle Directory'),
+        content: SizedBox(width: double.maxFinite, child: items.isEmpty
+          ? const Text('No vehicles found.')
+          : ListView(shrinkWrap: true, children: [for (final v in items) ListTile(
+              leading: Icon(v['vehicleType'] == 'CAR' ? Icons.directions_car : v['vehicleType'] == 'BIKE' ? Icons.two_wheeler : Icons.electric_car),
+              title: Text('${v['vehicleNumber']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('Flat ${v['flatNumber']} · ${v['ownerName']}'),
+              trailing: IconButton(icon: const Icon(Icons.call, color: Colors.green), onPressed: () async {
+                final uri = Uri(scheme: 'tel', path: v['phoneNumber']?.toString() ?? '');
+                if (await canLaunchUrl(uri)) await launchUrl(uri);
+              }),
+            )])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+      ));
+    } catch (e) { if (mounted) showMessage(context, 'Could not search vehicles: $e'); }
+  }
+
   Future<void> _loadUnits() async {
     try {
       // Directory = every active flat (the paged list stops at 100, so big societies lost flats here).
@@ -60,7 +86,6 @@ class _GateScreenState extends State<GateScreen> {
     String type = 'guest';
     Uint8List? photo;
     bool sending = false;
-    bool photoSaved = true;
 
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, useSafeArea: true,
@@ -78,15 +103,17 @@ class _GateScreenState extends State<GateScreen> {
           if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, 'Enter a 10-digit mobile number');
           if (purpose.text.trim().isEmpty) return showMessage(ctx, 'Enter the purpose');
           if (unitId == null) return showMessage(ctx, 'Choose the flat / house number');
-          if (photo == null) return showMessage(ctx, 'Take a photo');
           setSheet(() => sending = true);
           final ok = await attempt(ctx, () async {
-            final saved = await Api.instance.postWithPhoto('/society/visitors', {
+            final body = {
               'visitorName': name.text.trim(), 'phone': number, 'purpose': purpose.text.trim(),
               'unitId': unitId!, 'visitorType': type,
-            }, photo!);
-            // The server skips the photo when photo storage is not set up; say so instead of hiding it.
-            photoSaved = !(saved is Map && saved['photoSaved'] == false);
+            };
+            if (photo == null) {
+              await Api.instance.post('/society/visitors', body);
+            } else {
+              await Api.instance.postWithPhoto('/society/visitors', body, photo!);
+            }
           });
           if (ok && ctx.mounted) {
             Navigator.pop(ctx, true);
@@ -106,9 +133,15 @@ class _GateScreenState extends State<GateScreen> {
                 height: 160,
                 decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
                 child: photo == null
-                    ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_camera, size: 48), Text('Tap to take a photo')])
+                    ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_camera, size: 48), Text('Tap to add a photo (optional)')])
                     : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo!, fit: BoxFit.cover, width: double.infinity)),
               ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: sending ? null : takePhoto,
+              icon: const Icon(Icons.camera_alt),
+              label: Text(photo == null ? 'Take Photo' : 'Retake Photo'),
             ),
             TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name *')),
             TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number *')),
@@ -134,9 +167,7 @@ class _GateScreenState extends State<GateScreen> {
       }),
     );
     if (saved == true && mounted) {
-      showMessage(context, photoSaved
-          ? 'Sent to the flat owner. Let them in only after approval.'
-          : 'Sent to the flat owner, but WITHOUT the photo (photo storage is not set up yet). Let them in only after approval.');
+      showMessage(context, 'Sent to the flat owner. Let them in only after approval.');
       _refresh();
     }
   }
@@ -166,7 +197,10 @@ class _GateScreenState extends State<GateScreen> {
         empty: 'Nobody waiting at the gate or inside (last 24 hours).',
         header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton.icon(onPressed: _searchVehicles, icon: const Icon(Icons.directions_car_outlined), label: const Text('Search Vehicles')),
+            OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),
+          ]),
         ),
         itemBuilder: (context, v, refresh) {
           final status = v['approvalStatus'] as String;

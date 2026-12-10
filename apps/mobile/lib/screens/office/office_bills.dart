@@ -104,14 +104,14 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   }
 
   String billsReadyMessage(DateTime due) =>
-      '🧾 *Maintenance bills for ${monthLabel(month)}* are ready in the Society One app.\n\n'
+      '🧾 *Maintenance bills for ${monthLabel(month)}* are ready in the DigiNest app.\n\n'
       'Please pay by *${isoDay(due)}* with the "Pay by UPI" button in the app, then enter the UTR.\n'
       'Paid already? Ignore this message. 🙏';
 
   /// Group reminder never lists flats or amounts — dues stay private.
   String reminderMessage(int pendingFlats) =>
       '🔔 *Reminder: ${monthLabel(month)} maintenance*\n\n'
-      '$pendingFlats flats have not paid yet. Please open the Society One app → Bills → Pay by UPI.\n'
+      '$pendingFlats flats have not paid yet. Please open the DigiNest app → Bills → Pay by UPI.\n'
       'If you have already paid, please enter your UTR in the app so the office can confirm. 🙏';
 
   Future<void> recordPayment(Map<String, dynamic> inv) async {
@@ -127,7 +127,8 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(context, 'Amount received'), prefix: '₹ ')),
         fieldGap,
         Wrap(spacing: 8, children: [
-          for (final e in paymentMethods.entries)
+          // Online UPI / bank transfer removed: the society collects cash or cheque.
+          for (final e in paymentMethods.entries.where((e) => e.key != 'upi' && e.key != 'bank_transfer'))
             ChoiceChip(label: Text(tr(context, e.value)), selected: method == e.key, onSelected: (_) => setSheet(() => method = e.key)),
         ]),
         fieldGap,
@@ -164,13 +165,18 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = invoices;
-    var total = 0, paid = 0, due = 0;
+    var total = 0, paid = 0, due = 0, paidFlats = 0, dueFlats = 0;
     for (final raw in list ?? const []) {
       final i = raw as Map;
       if (i['status'] == 'void') continue;
       total += ((i['totalPaise'] as num?) ?? 0).toInt();
       paid += ((i['paidPaise'] as num?) ?? 0).toInt();
       due += ((i['balancePaise'] as num?) ?? 0).toInt();
+      if ((((i['payablePaise'] ?? i['balancePaise']) as num?) ?? 0) > 0) {
+        dueFlats++;
+      } else {
+        paidFlats++;
+      }
     }
     final children = <Widget>[
       Padding(
@@ -186,10 +192,24 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text('${tr(context, 'Billed')} ${rupees(total)} · ${tr(context, 'Paid')} ${rupees(paid)} · ${tr(context, 'Due')} ${rupees(due)}', textAlign: TextAlign.center),
         ),
+      if (list != null && list.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.check_circle, color: Colors.green.shade700, size: 20),
+            Text(' $paidFlats ${tr(context, 'paid')}   ', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.bold)),
+            Icon(Icons.error, color: Colors.red.shade700, size: 20),
+            Text(' $dueFlats ${tr(context, 'not paid')}', style: TextStyle(color: Colors.red.shade800, fontWeight: FontWeight.bold)),
+          ]),
+        ),
       if (isAdmin)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-          child: FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}')),
+          // Once this month's bills exist, a big button invited making them again by mistake.
+          // It stays (as a light button) for flats added later; the server never bills a flat twice.
+          child: list != null && list.isNotEmpty
+              ? OutlinedButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'Bill newly added flats'), maxLines: 1)))
+              : FilledButton.icon(onPressed: createBills, icon: const Icon(Icons.post_add), label: Text('${tr(context, 'Create bills')} · ${monthLabelTr(context, month)}')),
         ),
       if (list != null && list.isNotEmpty)
         Padding(
@@ -219,17 +239,28 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         final waiting = (inv['claimedPaise'] as num?) ?? 0;
         final payable = (inv['payablePaise'] as num?) ?? balance;
         final open = payable > 0 && inv['status'] != 'void';
+        // Red = not paid, green = paid, orange = paid by UPI and waiting to be checked, grey = cancelled.
+        final voided = inv['status'] == 'void';
+        final MaterialColor color = voided ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
         children.add(Card(
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          child: Padding(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: isAdmin && open ? () => recordPayment(inv) : null,
+            child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('${tr(context, 'Flat')} ${inv['unitNumber']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-                StatusChip(inv['status'] as String? ?? 'issued'),
+                Icon(voided ? Icons.block : !open ? Icons.check_circle : waiting > 0 ? Icons.hourglass_top : Icons.error, color: color.shade700, size: 28),
+                const SizedBox(width: 10),
+                Expanded(child: Text(inv['unitNumber'] as String? ?? '—', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+                Text(rupees(open ? payable : inv['totalPaise']), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: color.shade800)),
               ]),
               const SizedBox(height: 4),
-              Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
+              // The big amount above says it all; the breakdown only matters for a part payment.
+              if (open && ((inv['paidPaise'] as num?) ?? 0) > 0)
+                Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
               Text('${tr(context, 'Due date')} ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void')
                 Padding(
@@ -240,9 +271,10 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               if (isAdmin && open)
                 Wrap(spacing: 4, children: [
                   TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: Text(tr(context, 'Record payment'))),
-                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
+                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red), onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
                 ]),
             ]),
+          ),
           ),
         ));
       }
