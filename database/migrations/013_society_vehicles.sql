@@ -20,4 +20,5 @@ ALTER TABLE vehicles FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON vehicles
   USING (society_id = nullif(current_setting('app.current_society_id', true), '')::uuid)
   WITH CHECK (society_id = nullif(current_setting('app.current_society_id', true), '')::uuid);
+GRANT SELECT, INSERT, DELETE ON TABLE vehicles TO society_app;
 COMMIT;
