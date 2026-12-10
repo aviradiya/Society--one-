@@ -71,7 +71,9 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refreshDialog) {
           final keyboardInset = MediaQuery.of(dialogContext).viewInsets.bottom;
-          final availableHeight = MediaQuery.of(dialogContext).size.height * 0.65;
+          final screenHeight = MediaQuery.of(dialogContext).size.height;
+          final availableHeight = (screenHeight - keyboardInset - 180)
+              .clamp(180.0, screenHeight * 0.65);
           return AlertDialog(
             title: const Text('Add Vehicle'),
             content: ConstrainedBox(
@@ -246,7 +248,8 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
       if (!widget.membership.isGuard)
         SafeArea(
           top: false,
-          minimum: const EdgeInsets.only(bottom: 8),
+          maintainBottomViewPadding: true,
+          minimum: const EdgeInsets.only(bottom: 12),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: SizedBox(
