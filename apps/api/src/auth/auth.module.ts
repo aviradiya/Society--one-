@@ -12,10 +12,11 @@ import { SocietyMeController } from './society-me.controller';
 import { MySocietiesController } from './my-societies.controller';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformSocietiesController } from './platform-societies.controller';
+import { OnboardingManagementController } from './onboarding-management.controller';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController, MySocietiesController, PlatformSocietiesController],
+  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController, MySocietiesController, PlatformSocietiesController, OnboardingManagementController],
   providers: [FirebaseAuthGuard, SocietyMembershipGuard, PlatformAdminGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
   exports: [FirebaseAuthGuard, SocietyMembershipGuard, PlatformAdminGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
 })
