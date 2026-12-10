@@ -26,28 +26,30 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
     final d = data;
     if (error != null && d == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)));
     if (d == null) return const Center(child: CircularProgressIndicator());
-    final raw = (d['subscriptionStatus'] ?? 'PENDING_ACTIVATION').toString().toUpperCase();
-    final status = raw == 'ACTIVE' ? 'Active' : raw == 'EXPIRED' ? 'Expired' : raw == 'PAUSED' ? 'Paused' : 'Pending Activation';
+    final raw = (d['status'] ?? d['subscriptionStatus'] ?? 'ACTIVE').toString().toUpperCase();
+    final status = raw == 'ACTIVE' ? 'ACTIVE' : raw == 'EXPIRED' ? 'EXPIRED' : raw == 'PAUSED' ? 'PAUSED' : 'PENDING ACTIVATION';
+    final planName = (d['planName'] ?? 'DigiNest Annual Plan').toString();
+    final annualFee = int.tryParse(d['annualFee']?.toString() ?? '') ?? 3000;
     final end = d['validUntil'];
     final expiry = end == null ? null : DateTime.tryParse(end.toString())?.toLocal().toString().split(' ').first;
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('DigiNest Annual Plan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        Text(planName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        const Text('₹3,000 / year  ·  Launch Offer', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        Text('₹${annualFee.toStringAsFixed(0)} / year (Launch Offer)', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
         const Text('Current Status', style: TextStyle(color: Colors.black54)),
         const SizedBox(height: 4),
-        Text(status, style: Theme.of(context).textTheme.headlineSmall),
+        Align(alignment: Alignment.centerLeft, child: Chip(label: Text(status), backgroundColor: status == 'ACTIVE' ? Colors.green.shade100 : null)),
         if (expiry != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Valid until: $expiry')),
-        if (status == 'Pending Activation') const Padding(padding: EdgeInsets.only(top: 6), child: Text('Your society will become active after DigiNest support activates the annual plan.')),
+        if (status == 'PENDING ACTIVATION') const Padding(padding: EdgeInsets.only(top: 6), child: Text('Your society will become active after DigiNest support activates the annual plan.')),
       ]))),
       const SizedBox(height: 12),
       const Text('Activation / Renewal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
       const Text('For manual B2B activation or renewal, contact DigiNest support. No in-app payment gateway or Play Billing is used.'),
       const SizedBox(height: 12),
-      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: const Text('WhatsApp DigiNest Support')),
+      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: const Text('Contact Support / Renew on WhatsApp')),
       TextButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
     ]);
   }
