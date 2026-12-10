@@ -103,13 +103,18 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     } catch (_) {
       platformAccess = false;
       platformSocieties = [];
+      platformRequests = [];
     }
     if (mounted) setState(() { platformChecking = false; platformChecked = true; });
   }
 
   Future<void> _refreshPlatformSocieties() async {
     final result = await Api.instance.get('/platform/societies') as Map;
-    if (mounted) setState(() => platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    final requests = await Api.instance.get('/platform/subscription-requests') as Map;
+    if (mounted) setState(() {
+      platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      platformRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    });
   }
 
   Future<void> _logout() async {
