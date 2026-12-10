@@ -55,6 +55,49 @@ class _JoinScreenState extends State<JoinScreen> {
     widget.onJoined();
   }
 
+  Future<void> registerSociety() async {
+    final society = TextEditingController();
+    final address = TextEditingController();
+    final flat = TextEditingController(text: 'A-101');
+    final president = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final values = await showModalBottomSheet<Map<String, String>>(
+      context: context, isScrollControlled: true, showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.viewInsetsOf(ctx).bottom + 20),
+          child: Form(key: formKey, child: ListView(shrinkWrap: true, children: [
+            Text('Register New Society', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            TextFormField(controller: society, decoration: const InputDecoration(labelText: 'Society Name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter society name' : null),
+            const SizedBox(height: 12),
+            TextFormField(controller: address, decoration: const InputDecoration(labelText: 'City / Address'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter city or address' : null),
+            const SizedBox(height: 12),
+            TextFormField(controller: flat, decoration: const InputDecoration(labelText: "President's Flat Number"), validator: (v) => v == null || v.trim().isEmpty ? 'Enter flat number' : null),
+            const SizedBox(height: 12),
+            TextFormField(controller: president, decoration: const InputDecoration(labelText: "President's Name"), validator: (v) => v == null || v.trim().isEmpty ? 'Enter president name' : null),
+            const SizedBox(height: 18),
+            FilledButton(onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, {
+                'societyName': society.text.trim(), 'cityAddress': address.text.trim(),
+                'flatNumber': flat.text.trim(), 'presidentName': president.text.trim(),
+              });
+            }, child: const Text('Create Society & Continue')),
+          ])),
+        ),
+      )),
+    );
+    society.dispose(); address.dispose(); flat.dispose(); president.dispose();
+    if (values == null || !mounted) return;
+    setState(() => busy = true);
+    final ok = await attempt(context, () async {
+      final result = await Api.instance.post('/societies/register', values) as Map;
+      await Api.instance.saveSociety(result['societyId'] as String);
+    }, success: 'Society registered. Opening Office…');
+    if (mounted) setState(() => busy = false);
+    if (ok) widget.onJoined();
+  }
+
   Future<void> redeem() async {
     setState(() => busy = true);
     final ok = await attempt(context, () async {
