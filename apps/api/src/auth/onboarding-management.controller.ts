@@ -174,6 +174,23 @@ export class OnboardingManagementController {
     });
   }
 
+  @Patch('platform/subscription-requests/:requestId')
+  @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
+  async resolveSubscriptionRequest(@Param('requestId') requestId: string, @Body() body: { status?: string }) {
+    if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new BadRequestException('Invalid requestId');
+    if (!['approved','rejected'].includes(body.status ?? '')) throw new BadRequestException('Status must be approved or rejected');
+    return this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query(
+        `UPDATE subscription_renewal_requests SET status=$2,resolved_at=now()
+         WHERE id=$1 AND status='pending'
+         RETURNING id AS "requestId",status`,
+        [requestId, body.status],
+      );
+      if (!result.rowCount) throw new NotFoundException('Pending renewal request not found');
+      return result.rows[0];
+    });
+  }
+
   @Get('platform/subscriptions')
   @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
   async listSubscriptions() {
