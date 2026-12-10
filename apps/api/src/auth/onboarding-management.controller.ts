@@ -158,6 +158,10 @@ export class OnboardingManagementController {
   async subscription(@Req() req: AuthRequest) {
     if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Society Admin access required');
     return this.platform.withPlatformAccess(async (db) => {
+      await db.query(
+        "UPDATE societies SET subscription_status='EXPIRED' WHERE id=$1 AND subscription_status IN ('TRIAL','ACTIVE') AND COALESCE(valid_until,trial_ends_at) <= now()",
+        [req.societyId],
+      );
       const result = await db.query(
         `SELECT subscription_status AS "subscriptionStatus",trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"
          FROM societies WHERE id=$1`,
@@ -174,6 +178,7 @@ export class OnboardingManagementController {
   @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
   async listSubscriptions() {
     return this.platform.withPlatformAccess(async (db) => {
+      await db.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status IN ('TRIAL','ACTIVE') AND COALESCE(valid_until,trial_ends_at) <= now()");
       const result = await db.query(
         `SELECT id AS "societyId",name AS "societyName",city,subscription_status AS "subscriptionStatus",
                 trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"
