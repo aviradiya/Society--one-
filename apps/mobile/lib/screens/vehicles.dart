@@ -43,7 +43,13 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refreshDialog) => AlertDialog(
       title: const Text('Add Vehicle'),
-      content: SingleChildScrollView(child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      content: Builder(builder: (dialogBodyContext) {
+        final keyboardInset = MediaQuery.of(dialogBodyContext).viewInsets.bottom;
+        final screenHeight = MediaQuery.of(dialogBodyContext).size.height;
+        final availableHeight = (screenHeight - keyboardInset - 180).clamp(180.0, screenHeight * 0.65);
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: availableHeight),
+          child: SingleChildScrollView(maintainBottomViewPadding: true, child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, children: [
           for (final option in ['CAR','BIKE','EV']) ChoiceChip(label: Text(option == 'CAR' ? 'Car' : option == 'BIKE' ? 'Bike' : 'EV'), selected: type == option, onSelected: (_) => refreshDialog(() => type = option)),
         ]),
@@ -53,6 +59,8 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         TextFormField(controller: owner, decoration: const InputDecoration(labelText: 'Owner Name'), validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter owner name' : null),
         TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone Number'), validator: (v) => (v == null || v.trim().length < 10) ? 'Enter valid phone number' : null),
       ]))),
+        );
+      }),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true); }, child: const Text('Save'))],
     )));
     if (saved == true) {
@@ -79,6 +87,6 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         ]),
       ));
     }))),
-    if (widget.membership.isGuard == false) Padding(padding: const EdgeInsets.fromLTRB(12,0,12,12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: addVehicle, icon: const Icon(Icons.add), label: const Text('+ Add Vehicle')))),
+    if (widget.membership.isGuard == false) SafeArea(top: false, maintainBottomViewPadding: true, minimum: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.fromLTRB(12,0,12,12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: addVehicle, icon: const Icon(Icons.add), label: const Text('+ Add Vehicle'))))),
   ]);
 }

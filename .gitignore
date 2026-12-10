@@ -1,9 +1,0 @@
-node_modules/
-dist/
-.env
-.env.*
-!.env.example
-coverage/
-.DS_Store
-# Public admin-panel build settings (no secrets; see file header)
-!apps/admin/.env.production
