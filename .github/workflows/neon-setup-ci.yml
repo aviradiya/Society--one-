@@ -34,7 +34,7 @@ jobs:
           bash -n scripts/setup-neon-demo-society.sh
       - name: Validate reviewed migration set
         run: |
-          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 14
+          test "$(find database/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l)" -eq 16
           test -f database/migrations/001_initial_schema.sql
           test -f database/migrations/002_tenant_rls.sql
           test -f database/migrations/003_society_invitations.sql
@@ -55,6 +55,10 @@ jobs:
           test -f database/migrations/014_rules_and_amenity_bookings.sql
           grep -q 'CREATE TABLE IF NOT EXISTS society_rules' database/migrations/014_rules_and_amenity_bookings.sql
           grep -q 'uq_amenity_approved_date' database/migrations/014_rules_and_amenity_bookings.sql
+          test -f database/migrations/015_self_service_onboarding_subscriptions.sql
+          grep -q 'trial_ends_at' database/migrations/015_self_service_onboarding_subscriptions.sql
+          test -f database/migrations/016_subscription_renewal_requests.sql
+          grep -q 'subscription_renewal_requests' database/migrations/016_subscription_renewal_requests.sql
       - name: Validate guarded fresh-database behavior
         run: |
           grep -q 'sslmode=require' scripts/neon-preflight.sh
