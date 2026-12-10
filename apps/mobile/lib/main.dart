@@ -70,9 +70,9 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     try {
       if (Api.instance.societyId == null) return;
       final result = await Api.instance.me();
-      if (result.role != 'society_admin' && result.role != 'resident') {
+      if (!['society_admin', 'resident', 'guard'].contains(result.role)) {
         await Api.instance.saveSociety(null);
-        if (mounted) setState(() => error = 'Unauthorized. DigiNest is only for Society Admin and Resident accounts.');
+        if (mounted) setState(() => error = 'Unauthorized. DigiNest is only for Society Admin, Resident and Security Guard accounts.');
         return;
       }
       unawaited(Push.register(false));
