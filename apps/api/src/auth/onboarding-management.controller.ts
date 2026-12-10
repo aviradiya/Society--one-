@@ -180,7 +180,28 @@ export class OnboardingManagementController {
 
   @Patch('platform/subscriptions/:societyId')
   @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
-  async updateSubscription(@Req() req: AuthRequest, @Body() body: { action?: string; days?: number }, @ParamSocietyId() _unused?: string) {
-    return { updated: false };
+  async updateSubscription(@Param('societyId') societyId: string, @Body() body: { action?: string; days?: number }) {
+    if (!/^[0-9a-f-]{36}$/i.test(societyId)) throw new BadRequestException('Invalid societyId');
+    if (!['activate','extend','pause'].includes(body.action ?? '')) throw new BadRequestException('Action must be activate, extend or pause');
+    if (body.action === 'extend' && (!Number.isInteger(body.days) || (body.days ?? 0) < 1 || (body.days ?? 0) > 3650)) {
+      throw new BadRequestException('Extension must be between 1 and 3650 days');
+    }
+    return this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query(
+        `UPDATE societies SET
+           subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
+           valid_until = CASE
+             WHEN $2='activate' THEN GREATEST(COALESCE(valid_until,now()),now()) + interval '30 days'
+             WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,trial_ends_at,now()),now()) + ($3::int * interval '1 day')
+             ELSE valid_until END,
+           status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
+         WHERE id=$1
+         RETURNING id AS "societyId",name AS "societyName",subscription_status AS "subscriptionStatus",
+                   trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"`,
+        [societyId, body.action, body.days ?? 0],
+      );
+      if (!result.rowCount) throw new NotFoundException('Society not found');
+      return result.rows[0];
+    });
   }
 }
