@@ -34,12 +34,12 @@ describe('NotificationsService', () => {
 
   it('notifies the flat when the guard records a visitor', async () => {
     const { db } = fakeDb([
-      [/SELECT 1 FROM units/, { rows: [{}] }],
+      [/SELECT unit_number FROM units/, { rows: [{ unit_number: 'A-101' }] }],
       [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, approvalStatus: 'pending' }] }],
     ]);
     const notifications = { notify: jest.fn(async () => 1) } as unknown as NotificationsService;
     await new VisitorsService(db, notifications).recordEntry(ctx('guard', null), { visitorName: 'Ravi', unitId: UNIT_ID, phone: '+919876543210', purpose: 'Courier' });
-    expect(notifications.notify).toHaveBeenCalledWith(SOCIETY_ID, { kind: 'unit', unitId: UNIT_ID }, expect.objectContaining({ title: 'Ravi is at the gate' }));
+    expect(notifications.notify).toHaveBeenCalledWith(SOCIETY_ID, { kind: 'unit', unitId: UNIT_ID }, expect.objectContaining({ title: 'Visitor at the Gate' }));
   });
 });
 
