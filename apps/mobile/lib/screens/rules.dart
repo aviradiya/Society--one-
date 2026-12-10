@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets.dart';
-import 'office/office_widgets.dart' show box, showFormSheet, confirm;
+import 'office/office_widgets.dart' show box, showFormSheet;
 
 class RulesScreen extends StatefulWidget {
   const RulesScreen({super.key, required this.membership});
@@ -44,7 +44,7 @@ class _RulesScreenState extends State<RulesScreen> {
     if (saved) load();
   }
   Future<void> remove(Map<String, dynamic> rule) async {
-    if (!await confirm(context, 'Delete this rule?', body: rule['title'] as String?)) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(\n      title: const Text('Delete this rule?'),\n      content: Text(rule['title'] as String? ?? ''),\n      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))],\n    ));\n    if (confirmed != true) return;
     if (!mounted) return;
     final ok = await attempt(context, () => Api.instance.delete('/rules/${rule['ruleId']}'), success: 'Rule deleted.');
     if (ok) load();
