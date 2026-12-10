@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
-import '../localization.dart';
 import '../widgets.dart';
 
 class VehiclesScreen extends StatefulWidget {
@@ -74,9 +73,9 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         leading: CircleAvatar(child: Icon(icon)),
         title: Text(v['vehicleNumber']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         subtitle: Text('Flat ${v['flatNumber'] ?? ''} · ${v['ownerName'] ?? ''}'),
-        trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+        trailing: Wrap(children: [
           IconButton(tooltip: 'Call', icon: const Icon(Icons.call, color: Colors.green), onPressed: () async { final uri = Uri(scheme: 'tel', path: v['phoneNumber']?.toString() ?? ''); if (await canLaunchUrl(uri)) await launchUrl(uri); }),
-          if (isAdmin || mine) IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () async { final ok = await confirm(context, 'Delete vehicle?', body: v['vehicleNumber']?.toString() ?? ''); if (ok) { await attempt(context, () => Api.instance.delete('/vehicles/${v['id']}'), success: 'Vehicle deleted'); load(); } }),
+          if (isAdmin || mine) IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () async { final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Delete vehicle?'), content: Text(v['vehicleNumber']?.toString() ?? ''), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))])); if (ok == true) { await attempt(context, () async { await Api.instance.delete('/vehicles/${v['id']}'); }, success: 'Vehicle deleted'); load(); } }),
         ]),
       ));
     }))),
