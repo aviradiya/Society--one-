@@ -47,7 +47,8 @@ export class PlatformSocietiesController {
     return this.platformDb.withPlatformAccess(async (client) => {
       const result = await client.query(
         `SELECT s.id AS "societyId", s.name AS "societyName", s.slug, s.address, s.city,
-                s.state, s.status, s.is_demo AS "isDemo", c.id AS "companyId",
+                s.state, s.status, s.is_demo AS "isDemo", s.subscription_status AS "subscriptionStatus",
+                s.trial_ends_at AS "trialEndsAt", s.valid_until AS "validUntil", c.id AS "companyId",
                 c.name AS "companyName", c.status AS "companyStatus", s.created_at AS "createdAt"
          FROM societies s JOIN companies c ON c.id = s.company_id
          WHERE ($1::text IS NULL OR s.name ILIKE '%' || $1 || '%' OR c.name ILIKE '%' || $1 || '%')
@@ -78,6 +79,29 @@ export class PlatformSocietiesController {
     if (!req.firebaseUser?.uid) throw new BadRequestException('Verified Firebase identity is required');
     if (body.isDemo !== undefined && typeof body.isDemo !== 'boolean') {
       throw new BadRequestException('isDemo must be a boolean');
+    }
+    if (body.subscriptionAction !== undefined) {
+      if (!['activate','extend','pause'].includes(body.subscriptionAction)) throw new BadRequestException('Invalid subscription action');
+      if (body.subscriptionAction === 'extend' && (!Number.isInteger(body.days) || (body.days ?? 0) < 1 || (body.days ?? 0) > 3650)) {
+        throw new BadRequestException('Extension must be between 1 and 3650 days');
+      }
+      return this.platformDb.withPlatformAccess(async (client) => {
+        const result = await client.query(
+          `UPDATE societies SET
+             subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
+             valid_until = CASE
+               WHEN $2='activate' THEN GREATEST(COALESCE(valid_until,now()),now()) + interval '30 days'
+               WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,trial_ends_at,now()),now()) + ($3::int * interval '1 day')
+               ELSE valid_until END,
+             status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
+           WHERE id=$1
+           RETURNING id AS "societyId",name AS "societyName",subscription_status AS "subscriptionStatus",
+                     trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"`,
+          [societyId, body.subscriptionAction, body.days ?? 0],
+        );
+        if (!result.rowCount) throw new NotFoundException('Society not found');
+        return result.rows[0];
+      });
     }
 
     const created = await this.platformDb.withPlatformAccess(async (client) => {
@@ -171,7 +195,7 @@ export class PlatformSocietiesController {
 
   @Patch(':societyId')
   async update(@Param('societyId') societyId: string, @Body() body: {
-    name?: string; address?: string | null; city?: string | null; state?: string; status?: SocietyStatus; isDemo?: boolean;
+    name?: string; address?: string | null; city?: string | null; state?: string; status?: SocietyStatus; isDemo?: boolean; subscriptionAction?: 'activate' | 'extend' | 'pause'; days?: number;
   }) {
     assertObjectBody(body);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(societyId)) {
