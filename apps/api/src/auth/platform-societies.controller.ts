@@ -45,11 +45,11 @@ export class PlatformSocietiesController {
       throw new BadRequestException('Search query must be at most 120 characters');
     }
     return this.platformDb.withPlatformAccess(async (client) => {
-      await client.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status IN ('TRIAL','ACTIVE') AND COALESCE(valid_until,trial_ends_at) <= now()");
+      await client.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status = 'ACTIVE' AND valid_until <= now()");
       const result = await client.query(
         `SELECT s.id AS "societyId", s.name AS "societyName", s.slug, s.address, s.city,
                 s.state, s.status, s.is_demo AS "isDemo", s.subscription_status AS "subscriptionStatus",
-                s.trial_ends_at AS "trialEndsAt", s.valid_until AS "validUntil", c.id AS "companyId",
+                s.valid_until AS "validUntil", c.id AS "companyId",
                 c.name AS "companyName", c.status AS "companyStatus", s.created_at AS "createdAt"
          FROM societies s JOIN companies c ON c.id = s.company_id
          WHERE ($1::text IS NULL OR s.name ILIKE '%' || $1 || '%' OR c.name ILIKE '%' || $1 || '%')
@@ -89,8 +89,8 @@ export class PlatformSocietiesController {
         [companyName, companySlug],
       );
       const society = await client.query(
-        `INSERT INTO societies (company_id, name, slug, address, city, state, status, is_demo, subscription_status, trial_ends_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pilot', $7, 'TRIAL', now() + interval '30 days')
+        `INSERT INTO societies (company_id, name, slug, address, city, state, status, is_demo, subscription_status, trial_ends_at, valid_until)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pilot', $7, 'PENDING_ACTIVATION', NULL, NULL)
          RETURNING id AS "societyId", name AS "societyName", slug, status`,
         [company.rows[0].id, societyName, societySlug, address || null, city || null, state, body.isDemo === true],
       );
@@ -193,13 +193,13 @@ export class PlatformSocietiesController {
           `UPDATE societies SET
              subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
              valid_until = CASE
-               WHEN $2='activate' THEN GREATEST(COALESCE(valid_until,now()),now()) + interval '30 days'
-               WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,trial_ends_at,now()),now()) + ($3::int * interval '1 day')
+               WHEN $2='activate' THEN now() + interval '365 days'
+               WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,now()),now()) + ($3::int * interval '1 day')
                ELSE valid_until END,
              status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
            WHERE id=$1
            RETURNING id AS "societyId",name AS "societyName",subscription_status AS "subscriptionStatus",
-                     trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"`,
+                     valid_until AS "validUntil"`,
           [societyId, body.subscriptionAction, body.days ?? 0],
         );
         if (!result.rowCount) throw new NotFoundException('Society not found');
