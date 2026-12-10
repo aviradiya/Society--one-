@@ -44,7 +44,12 @@ class _RulesScreenState extends State<RulesScreen> {
     if (saved) load();
   }
   Future<void> remove(Map<String, dynamic> rule) async {
-    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(\n      title: const Text('Delete this rule?'),\n      content: Text(rule['title'] as String? ?? ''),\n      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))],\n    ));\n    if (confirmed != true) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete this rule?'),
+      content: Text(rule['title'] as String? ?? ''),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))],
+    ));
+    if (confirmed != true) return;
     if (!mounted) return;
     final ok = await attempt(context, () => Api.instance.delete('/rules/${rule['ruleId']}'), success: 'Rule deleted.');
     if (ok) load();
