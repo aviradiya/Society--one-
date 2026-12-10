@@ -59,8 +59,8 @@ export class OnboardingManagementController {
         [societyName, 'company-' + randomUUID().slice(0, 12)],
       );
       const society = await db.query(
-        `INSERT INTO societies(company_id,name,slug,address,city,status)
-         VALUES($1,$2,$3,$4,$5,'pilot')
+        `INSERT INTO societies(company_id,name,slug,address,city,status,subscription_status,trial_ends_at)
+         VALUES($1,$2,$3,$4,$5,'pilot','TRIAL',now() + interval '30 days')
          RETURNING id,name`,
         [company.rows[0].id, societyName, societyName.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + randomUUID().slice(0, 8), cityAddress, cityAddress.slice(0, 100)],
       );
