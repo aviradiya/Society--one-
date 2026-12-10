@@ -45,6 +45,7 @@ export class PlatformSocietiesController {
       throw new BadRequestException('Search query must be at most 120 characters');
     }
     return this.platformDb.withPlatformAccess(async (client) => {
+      await client.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status IN ('TRIAL','ACTIVE') AND COALESCE(valid_until,trial_ends_at) <= now()");
       const result = await client.query(
         `SELECT s.id AS "societyId", s.name AS "societyName", s.slug, s.address, s.city,
                 s.state, s.status, s.is_demo AS "isDemo", s.subscription_status AS "subscriptionStatus",
