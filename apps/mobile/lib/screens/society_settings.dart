@@ -43,9 +43,11 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
         if (status == 'Pending Activation') const Padding(padding: EdgeInsets.only(top: 6), child: Text('Your society will become active after DigiNest support activates the annual plan.')),
       ]))),
       const SizedBox(height: 12),
-      const Text('For plan activation or renewal, contact DigiNest support. No in-app payment is collected.'),
+      const Text('Activation / Renewal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      const Text('For manual B2B activation or renewal, contact DigiNest support. No in-app payment gateway or Play Billing is used.'),
       const SizedBox(height: 12),
-      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: const Text('Contact DigiNest on WhatsApp')),
+      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: const Text('WhatsApp DigiNest Support')),
       TextButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
     ]);
   }
