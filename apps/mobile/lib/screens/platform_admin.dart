@@ -4,8 +4,20 @@ typedef PlatformCreate = Future<void> Function(Map<String, dynamic> body);
 typedef PlatformUpdate = Future<void> Function(String societyId, Map<String, dynamic> body);
 
 class PlatformAdminScreen extends StatefulWidget {
-  const PlatformAdminScreen({super.key, required this.societies, required this.onRefresh, required this.onCreate, required this.onUpdate, required this.onOpenSociety, required this.onLogout});
-  final List<Map<String, dynamic>> societies;\n  final List<Map<String, dynamic>> subscriptionRequests;\n  final Future<void> Function(String requestId, String status) onResolveRequest;
+  const PlatformAdminScreen({
+    super.key,
+    required this.societies,
+    this.subscriptionRequests = const [],
+    required this.onRefresh,
+    required this.onCreate,
+    required this.onUpdate,
+    required this.onResolveRequest,
+    required this.onOpenSociety,
+    required this.onLogout,
+  });
+  final List<Map<String, dynamic>> societies;
+  final List<Map<String, dynamic>> subscriptionRequests;
+  final Future<void> Function(String requestId, String status) onResolveRequest;
   final Future<void> Function() onRefresh;
   final PlatformCreate onCreate;
   final PlatformUpdate onUpdate;
