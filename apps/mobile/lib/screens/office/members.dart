@@ -306,6 +306,16 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     loadAll();
   }
 
+  Future<void> transferAdmin(Map<String, dynamic> m) async {
+    final who = (m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String;
+    final ok = await confirm(context, 'Make $who the Society Admin?',
+      body: 'Admin rights will move to this member. Your account will remain a resident with its flat access.',
+      yes: 'Transfer Admin');
+    if (!ok || !mounted) return;
+    await attempt(context, () => Api.instance.post('/societies/transfer-admin', {'membershipId': m['membershipId']}), success: 'Society Admin role transferred.');
+    loadAll();
+  }
+
   /// Tenant moved out, guard quit: they lose access at once. Can be undone.
   Future<void> setMemberActive(Map<String, dynamic> m, bool active) async {
     final who = (m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String;
