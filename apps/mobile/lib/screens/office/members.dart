@@ -393,11 +393,13 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
                   onSelected: (choice) {
                     if (choice == 'flat') changeFlat(m);
                     if (choice == 'remove') setMemberActive(m, false);
-                    if (choice == 'restore') setMemberActive(m, true);\n                    if (choice == 'admin') transferAdmin(m);
+                    if (choice == 'restore') setMemberActive(m, true);
+                    if (choice == 'admin') transferAdmin(m);
                   },
                   itemBuilder: (_) => [
                     // Admins can set a flat too (e.g. the president's own flat, so they get their bills and visitors).
-                    if (active) PopupMenuItem(value: 'flat', child: Text(tr(context, 'Change flat'))),\n                    if (active && ['resident','committee_member'].contains(m['role'])) const PopupMenuItem(value: 'admin', child: Text('Make Society Admin')),
+                    if (active) PopupMenuItem(value: 'flat', child: Text(tr(context, 'Change flat'))),
+                    if (active && ['resident','committee_member'].contains(m['role'])) const PopupMenuItem(value: 'admin', child: Text('Make Society Admin')),
                     if (active) PopupMenuItem(value: 'remove', child: Text(tr(context, 'Remove from society'), style: const TextStyle(color: Colors.red))),
                     if (!active) PopupMenuItem(value: 'restore', child: Text(tr(context, 'Bring back'))),
                   ],
