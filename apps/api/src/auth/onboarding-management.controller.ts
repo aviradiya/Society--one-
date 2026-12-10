@@ -242,10 +242,10 @@ export class OnboardingManagementController {
   @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
   async listSubscriptions() {
     return this.platform.withPlatformAccess(async (db) => {
-      await db.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status IN ('TRIAL','ACTIVE') AND COALESCE(valid_until,trial_ends_at) <= now()");
+      await db.query("UPDATE societies SET subscription_status='EXPIRED' WHERE subscription_status = 'ACTIVE' AND valid_until <= now()");
       const result = await db.query(
         `SELECT id AS "societyId",name AS "societyName",city,subscription_status AS "subscriptionStatus",
-                trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"
+                valid_until AS "validUntil"
          FROM societies ORDER BY created_at DESC LIMIT 500`,
       );
       return { items: result.rows };
@@ -265,8 +265,8 @@ export class OnboardingManagementController {
         `UPDATE societies SET
            subscription_status = CASE WHEN $2='pause' THEN 'PAUSED' ELSE 'ACTIVE' END,
            valid_until = CASE
-             WHEN $2='activate' THEN GREATEST(COALESCE(valid_until,now()),now()) + interval '30 days'
-             WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,trial_ends_at,now()),now()) + ($3::int * interval '1 day')
+             WHEN $2='activate' THEN now() + interval '365 days'
+             WHEN $2='extend' THEN GREATEST(COALESCE(valid_until,now()),now()) + ($3::int * interval '1 day')
              ELSE valid_until END,
            status = CASE WHEN $2='pause' THEN 'suspended' ELSE 'active' END
          WHERE id=$1
