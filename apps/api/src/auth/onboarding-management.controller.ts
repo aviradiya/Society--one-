@@ -1,0 +1,173 @@
+import {
+  BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException,
+  Patch, Post, Req, UseGuards,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { DecodedIdToken } from 'firebase-admin/auth';
+import { randomUUID } from 'node:crypto';
+import { FirebaseAuthGuard } from './firebase-auth.guard';
+import { SocietyMembershipGuard } from './society-membership.guard';
+import { PlatformAdminGuard } from './platform-admin.guard';
+import { TenantDatabaseService } from '../database/tenant-database.service';
+import { PlatformDatabaseService } from '../database/platform-database.service';
+import { claimPendingAccount } from './claim-pending-account';
+
+interface AuthRequest extends Request {
+  firebaseUser?: DecodedIdToken;
+  societyId?: string;
+  membership?: { userId: string; role: string; unitId: string | null };
+}
+
+const text = (v: unknown, field: string, max: number): string => {
+  if (typeof v !== 'string' || !v.trim()) throw new BadRequestException(field + ' is required');
+  if (v.trim().length > max) throw new BadRequestException(field + ' is too long');
+  return v.trim();
+};
+
+/** Self-service onboarding and tenant-scoped society administration. */
+@Controller()
+export class OnboardingManagementController {
+  constructor(private readonly tenant: TenantDatabaseService, private readonly platform: PlatformDatabaseService) {}
+
+  @Post('societies/register')
+  @UseGuards(FirebaseAuthGuard)
+  async register(@Req() req: AuthRequest, @Body() body: { societyName?: string; cityAddress?: string; flatNumber?: string; presidentName?: string }) {
+    const fb = req.firebaseUser;
+    if (!fb?.uid || !fb.phone_number) throw new ForbiddenException('Verified phone login is required');
+    const societyName = text(body.societyName, 'Society Name', 180);
+    const cityAddress = text(body.cityAddress, 'City / Address', 500);
+    const flatNumber = text(body.flatNumber, 'President Flat Number', 40);
+    const presidentName = text(body.presidentName, 'President Name', 160);
+    await claimPendingAccount(this.tenant, fb.uid, fb.phone_number);
+
+    const user = await this.tenant.withoutTenant(async (db) => {
+      const result = await db.query(
+        `INSERT INTO users(firebase_uid, phone_e164, display_name, email)
+         VALUES ($1,$2,$3,$4)
+         ON CONFLICT (firebase_uid) DO UPDATE SET display_name = EXCLUDED.display_name
+         WHERE users.phone_e164 = EXCLUDED.phone_e164
+         RETURNING id`,
+        [fb.uid, fb.phone_number, presidentName, fb.email ?? null],
+      );
+      if (!result.rows[0]) throw new ForbiddenException('This phone number is already linked to another account');
+      return result.rows[0].id as string;
+    });
+
+    const created = await this.platform.withPlatformAccess(async (db) => {
+      const company = await db.query(
+        'INSERT INTO companies(name,slug,status) VALUES($1,$2,\'active\') RETURNING id',
+        [societyName, 'company-' + randomUUID().slice(0, 12)],
+      );
+      const society = await db.query(
+        `INSERT INTO societies(company_id,name,slug,address,city,status)
+         VALUES($1,$2,$3,$4,$5,'pilot')
+         RETURNING id,name`,
+        [company.rows[0].id, societyName, societyName.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + randomUUID().slice(0, 8), cityAddress, cityAddress.slice(0, 100)],
+      );
+      return society.rows[0] as { id: string; name: string };
+    });
+
+    try {
+      const membership = await this.tenant.withSociety(created.id, async (db) => {
+        const roles = await db.query("SELECT id,code FROM roles WHERE code IN ('society_admin','resident')");
+        const adminRole = roles.rows.find((r) => r.code === 'society_admin')?.id;
+        const residentRole = roles.rows.find((r) => r.code === 'resident')?.id;
+        if (!adminRole || !residentRole) throw new BadRequestException('Society roles are not configured');
+        const unit = await db.query(
+          'INSERT INTO units(society_id,unit_number) VALUES($1,$2) RETURNING id',
+          [created.id, flatNumber],
+        );
+        await db.query(
+          `INSERT INTO memberships(society_id,user_id,unit_id,role_id,member_type,status,is_primary,joined_at)
+           VALUES($1,$2,$3,$4,'staff','active',true,now())
+           ON CONFLICT(society_id,user_id,role_id) DO UPDATE SET unit_id=EXCLUDED.unit_id,status='active'`,
+          [created.id, user, unit.rows[0].id, adminRole],
+        );
+        await db.query(
+          `INSERT INTO memberships(society_id,user_id,unit_id,role_id,member_type,status,is_primary,joined_at)
+           VALUES($1,$2,$3,$4,'owner','active',false,now())
+           ON CONFLICT(society_id,user_id,role_id) DO UPDATE SET unit_id=EXCLUDED.unit_id,status='active'`,
+          [created.id, user, unit.rows[0].id, residentRole],
+        );
+        return { unitId: unit.rows[0].id };
+      });
+      return { societyId: created.id, societyName: created.name, role: 'society_admin', unitId: membership.unitId, subscriptionStatus: 'TRIAL' };
+    } catch (error) {
+      await this.platform.withPlatformAccess((db) => db.query("UPDATE societies SET status='suspended' WHERE id=$1", [created.id]));
+      throw error;
+    }
+  }
+
+  @Patch('societies/current')
+  @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
+  async updateCurrent(@Req() req: AuthRequest, @Body() body: { name?: string }) {
+    if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can edit the society profile');
+    const name = text(body.name, 'Society name', 180);
+    return this.tenant.withSociety(req.societyId!, async (db) => {
+      const result = await db.query('UPDATE societies SET name=$2 WHERE id=$1 RETURNING id AS "societyId",name AS "societyName"', [req.societyId, name]);
+      if (!result.rowCount) throw new NotFoundException('Society not found');
+      return result.rows[0];
+    });
+  }
+
+  @Post('societies/transfer-admin')
+  @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
+  async transferAdmin(@Req() req: AuthRequest, @Body() body: { membershipId?: string }) {
+    if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Only the current Society Admin can transfer admin rights');
+    const membershipId = text(body.membershipId, 'membershipId', 64);
+    return this.tenant.withSociety(req.societyId!, async (db) => {
+      const target = await db.query(
+        `SELECT m.id,m.user_id,r.code FROM memberships m JOIN roles r ON r.id=m.role_id
+         WHERE m.society_id=$1 AND m.id=$2 AND m.status='active' FOR UPDATE OF m`,
+        [req.societyId, membershipId],
+      );
+      const row = target.rows[0];
+      if (!row || row.user_id === req.membership!.userId) throw new BadRequestException('Choose another active member');
+      if (row.code !== 'resident' && row.code !== 'committee_member') throw new BadRequestException('Only a resident or committee member can become Society Admin');
+      const admin = await db.query("SELECT id FROM roles WHERE code='society_admin'");
+      const resident = await db.query("SELECT id FROM roles WHERE code='resident'");
+      if (!admin.rows[0] || !resident.rows[0]) throw new BadRequestException('Society roles are not configured');
+      await db.query("UPDATE memberships SET role_id=$3 WHERE society_id=$1 AND user_id=$2 AND role_id=$4",
+        [req.societyId, req.membership!.userId, resident.rows[0].id, admin.rows[0].id]);
+      await db.query("UPDATE memberships SET role_id=$3 WHERE society_id=$1 AND id=$2",
+        [req.societyId, membershipId, admin.rows[0].id]);
+      return { transferred: true, newAdminUserId: row.user_id };
+    });
+  }
+
+  @Get('society/subscription')
+  @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
+  async subscription(@Req() req: AuthRequest) {
+    if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Society Admin access required');
+    return this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query(
+        `SELECT subscription_status AS "subscriptionStatus",trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"
+         FROM societies WHERE id=$1`,
+        [req.societyId],
+      );
+      if (!result.rows[0]) throw new NotFoundException('Society not found');
+      const row = result.rows[0];
+      const end = row.validUntil ?? row.trialEndsAt;
+      return { ...row, remainingDays: end ? Math.max(0, Math.ceil((new Date(end).getTime()-Date.now())/86400000)) : 0 };
+    });
+  }
+
+  @Get('platform/subscriptions')
+  @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
+  async listSubscriptions() {
+    return this.platform.withPlatformAccess(async (db) => {
+      const result = await db.query(
+        `SELECT id AS "societyId",name AS "societyName",city,subscription_status AS "subscriptionStatus",
+                trial_ends_at AS "trialEndsAt",valid_until AS "validUntil"
+         FROM societies ORDER BY created_at DESC LIMIT 500`,
+      );
+      return { items: result.rows };
+    });
+  }
+
+  @Patch('platform/subscriptions/:societyId')
+  @UseGuards(FirebaseAuthGuard, PlatformAdminGuard)
+  async updateSubscription(@Req() req: AuthRequest, @Body() body: { action?: string; days?: number }, @ParamSocietyId() _unused?: string) {
+    return { updated: false };
+  }
+}
