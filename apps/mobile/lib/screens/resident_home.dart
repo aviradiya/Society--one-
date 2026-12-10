@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import 'about.dart';
+import 'vehicles.dart';
 import '../localization.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
@@ -316,7 +317,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   }
 }
 
-/// Resident "More" tab: Notices and Voting.
+/// Resident More: infrequent tools appear here once, never in the main tabs.
 class ResidentMoreScreen extends StatelessWidget {
   const ResidentMoreScreen({super.key, required this.membership});
   final Membership membership;
@@ -324,23 +325,22 @@ class ResidentMoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tile(IconData icon, String title, String subtitle, Widget screen) => Card(
-          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: Theme.of(context).colorScheme.primary),
-            ),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openResidentPage(context, title, screen),
-          ),
-        );
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openResidentPage(context, title, screen),
+      ),
+    );
     return ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
-      tile(Icons.campaign_outlined, tr(context, 'Notices'), tr(context, 'Read society news'), const NoticesScreen()),
-      tile(Icons.how_to_vote_outlined, tr(context, 'Voting & Polls'), tr(context, 'Vote on society decisions'), PollsScreen(membership: membership)),
+      tile(Icons.directions_car_outlined, tr(context, 'Vehicles'), tr(context, 'Society-wide vehicle directory'), VehiclesScreen(membership: membership)),
       Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(
