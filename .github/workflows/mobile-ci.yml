@@ -131,6 +131,7 @@ jobs:
           flutter build apk --release --split-per-abi \
             --build-number="$GITHUB_RUN_NUMBER" \
             --dart-define-from-file=config/prod.json \
+            --dart-define=API_BASE_URL=https://society-one-api.onrender.com/api/v1 \
             --dart-define=BUILD_COMMIT="$GITHUB_SHA" \
             --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
             --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
