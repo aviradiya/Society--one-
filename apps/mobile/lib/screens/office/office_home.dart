@@ -5,9 +5,8 @@ import '../../api.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
 import 'expense_checklist.dart';
-import 'office_bills.dart';
 import 'accounts.dart';
-import 'more.dart';
+import 'members.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -146,14 +145,17 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
       children.add(Padding(
         padding: const EdgeInsets.fromLTRB(9, 8, 9, 4),
         child: Row(children: [
-          _quickAction(context, Icons.add_card_outlined, '+ Bill',
-              () => _openQuickAction(OfficeBillsScreen(membership: widget.membership), 'Bills')),
-          _quickAction(context, Icons.account_balance_wallet_outlined, '+ Expense',
-              () => _openQuickAction(const SocietyAccountsScreen(), 'Society Accounts')),
-          _quickAction(context, Icons.campaign_outlined, 'Notice',
-              () => _openQuickAction(const NoticesManageScreen(), 'Notices')),
-          _quickAction(context, Icons.notifications_active_outlined, 'Remind',
-              () => _openQuickAction(OfficeBillsScreen(membership: widget.membership), 'Bills & reminders')),
+          _quickAction(context, Icons.add_card_outlined, '+ Expense',
+              () => _openQuickAction(const SocietyAccountsScreen(initialTab: 1), 'Accounts · Expenses')),
+          _quickAction(context, Icons.notifications_active_outlined, 'Remind', () {
+            final dueFlats = (s?['unitsWithDues'] as num?)?.toInt() ?? 0;
+            final message = '🔔 *Maintenance payment reminder*\\n\\n'
+                '$dueFlats flats have pending maintenance dues. Please open DigiNest → Bills to check your payment status. '
+                'If you have already paid, please ignore this message. 🙏';
+            shareToWhatsApp(context, message);
+          }),
+          _quickAction(context, Icons.people_alt_outlined, 'Members',
+              () => _openQuickAction(MembersScreen(membership: widget.membership), 'Flats & Members')),
         ]),
       ));
       children.add(SectionTitle(tr(context, 'This month')));
