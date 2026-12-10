@@ -95,8 +95,10 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     setState(() => platformChecking = true);
     try {
       final result = await Api.instance.get('/platform/societies') as Map;
+      platformAccess = true;
       platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (_) {
+      platformAccess = false;
       platformSocieties = [];
     }
     if (mounted) setState(() { platformChecking = false; platformChecked = true; });
