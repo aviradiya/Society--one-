@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 import { PG_POOL } from './database.constants';
 
@@ -8,10 +8,10 @@ import { PG_POOL } from './database.constants';
  * second PLATFORM_DATABASE_URL connection.
  */
 @Injectable()
-export class PlatformDatabaseService implements OnModuleInit {
+export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
   constructor(@Inject(PG_POOL) private readonly pool: Pool | null) {}
 
-  async onModuleInit(): Promise<void> {
+  // The primary pool is shared with tenant queries; never close it from this wrapper.\n  async onModuleDestroy(): Promise<void> {}\n\n  async onModuleInit(): Promise<void> {
     if (!this.pool) return;
     // Idempotent startup migration: safe to run on every API restart.
     await this.pool.query(`
