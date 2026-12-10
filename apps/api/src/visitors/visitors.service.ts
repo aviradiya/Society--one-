@@ -92,10 +92,10 @@ export class VisitorsService {
       photoKey = `societies/${ctx.societyId}/visitors/${visitorId}.${photoType.split('/')[1]}`;
       await this.photos.save(photoKey, photo.buffer, photoType);
     }
-    let saved: { visitorId: string; approvalStatus: string; entryAt: string };
+    let saved: { visitorId: string; approvalStatus: string; entryAt: string; unitNumber: string };
     try {
       saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
-        await this.assertActiveUnit(client, ctx.societyId, unitId);
+        const unitNumber = await this.assertActiveUnit(client, ctx.societyId, unitId);
         const result = await client.query(
           `INSERT INTO visitors (id, society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, photo_object_key, approval_status, entered_by)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9)
@@ -110,16 +110,15 @@ export class VisitorsService {
           );
         }
         await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor.recorded', 'visitor', visitorId, { visitorType, photo: Boolean(photoKey) });
-        return result.rows[0];
+        return { ...result.rows[0], unitNumber };
       });
     } catch (error) {
       if (photoKey) await this.photos?.remove(photoKey);
       throw error;
     }
-    const typeLabels: Record<string, string> = { guest: 'Guest', delivery: 'Delivery', cab: 'Cab', service: 'Service / worker', other: 'Other' };
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
-      title: `${visitorName} is at the gate`,
-      body: `${typeLabels[visitorType]} · ${purpose} · ${phone}. Tap to approve or deny.`,
+      title: 'Visitor at the Gate',
+      body: `${visitorName} (${purpose}) is waiting at the gate for Flat ${saved.unitNumber ?? unitId}.`,
       data: { type: 'visitor', id: visitorId },
     });
     return { ...saved, photoSaved: Boolean(photoKey), photoUrl: photoKey ? `/society/visitors/${visitorId}/photo` : null };
@@ -280,8 +279,9 @@ export class VisitorsService {
     return entered;
   }
 
-  private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string) {
-    const unit = await client.query(`SELECT 1 FROM units WHERE society_id = $1 AND id = $2 AND status = 'active'`, [societyId, unitId]);
+  private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string): Promise<string> {
+    const unit = await client.query(`SELECT unit_number FROM units WHERE society_id = $1 AND id = $2 AND status = 'active'`, [societyId, unitId]);
     if (!unit.rowCount) throw new BadRequestException('Flat is not active in this society');
+    return String(unit.rows[0].unit_number);
   }
 }

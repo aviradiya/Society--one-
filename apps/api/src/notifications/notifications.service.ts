@@ -46,6 +46,7 @@ const INVALID_TOKEN_CODES = new Set([
 
 /** Sends through Firebase Cloud Messaging, at most 500 tokens per call (FCM limit). */
 export class FcmSender implements PushSender {
+  private readonly logger = new Logger(FcmSender.name);
   constructor(private readonly projectId?: string) {}
 
   async send(tokens: string[], message: PushMessage) {
@@ -60,9 +61,14 @@ export class FcmSender implements PushSender {
         data: message.data,
         android: androidConfig(message),
       });
-      result.responses.forEach((r, index) => {
-        if (!r.success && r.error && INVALID_TOKEN_CODES.has(r.error.code)) invalidTokens.push(batch[index]);
+      result.responses.forEach((response, index) => {
+        if (!response.success) {
+          const code = response.error?.code ?? 'messaging/unknown-error';
+          this.logger.warn(`[FCM] Send failed for one device: ${code}`);
+          if (INVALID_TOKEN_CODES.has(code)) invalidTokens.push(batch[index]);
+        }
       });
+      this.logger.log(`[FCM] Batch result: ${result.successCount} delivered, ${result.failureCount} failed.`);
     }
     return { invalidTokens };
   }
@@ -80,9 +86,23 @@ export class NotificationsService {
 
   constructor(private readonly tenantDb: TenantDatabaseService, config: ConfigService) {
     // 'true' = on; 'auto' = on once a service account (FIREBASE_SERVICE_ACCOUNT) is configured.
-    const setting = config.get<string>('PUSH_NOTIFICATIONS_ENABLED');
-    const enabled = setting === 'true' || (setting === 'auto' && Boolean(process.env.FIREBASE_SERVICE_ACCOUNT?.trim()));
-    this.sender = enabled ? new FcmSender(config.get<string>('FIREBASE_PROJECT_ID')) : null;
+    const setting = (config.get<string>('PUSH_NOTIFICATIONS_ENABLED') ?? 'auto').toLowerCase();
+    const hasCredentials = Boolean(config.get<string>('FIREBASE_SERVICE_ACCOUNT')?.trim() || process.env.FIREBASE_SERVICE_ACCOUNT?.trim());
+    const projectId = config.get<string>('FIREBASE_PROJECT_ID');
+    const requested = setting === 'true' || (setting === 'auto' && hasCredentials);
+    if (!requested) {
+      this.logger.warn(`[FCM] Push sender disabled (PUSH_NOTIFICATIONS_ENABLED=${setting}).`);
+      this.sender = null;
+    } else if (!hasCredentials) {
+      this.logger.error('[FCM] Push sender not initialized: FIREBASE_SERVICE_ACCOUNT is missing. Add the Firebase Admin service-account JSON as a Render secret.');
+      this.sender = null;
+    } else if (!projectId) {
+      this.logger.error('[FCM] FIREBASE_PROJECT_ID is missing; push sender not initialized.');
+      this.sender = null;
+    } else {
+      this.sender = new FcmSender(projectId);
+      this.logger.log(`[FCM] Push sender enabled for Firebase project ${projectId}.`);
+    }
   }
 
   /** For tests. */
@@ -91,12 +111,22 @@ export class NotificationsService {
   }
 
   async notify(societyId: string, audience: Audience, message: PushMessage, excludeUserId?: string): Promise<number> {
-    if (!this.sender) return 0;
+    if (!this.sender) {
+      this.logger.warn(`[FCM] Notification skipped: sender is not configured (type=${message.data?.type ?? 'unknown'}).`);
+      return 0;
+    }
     try {
       const tokens = await this.tokensFor(societyId, audience, excludeUserId);
-      if (!tokens.length) return 0;
+      if (!tokens.length) {
+        this.logger.warn(`[FCM] Notification skipped: no registered device tokens (audience=${audience.kind}, type=${message.data?.type ?? 'unknown'}).`);
+        return 0;
+      }
+      this.logger.log(`[FCM] Sending ${message.data?.type ?? 'general'} notification to ${tokens.length} device(s).`);
       const { invalidTokens } = await this.sender.send(tokens, message);
-      if (invalidTokens.length) await this.removeTokens(invalidTokens);
+      if (invalidTokens.length) {
+        await this.removeTokens(invalidTokens);
+        this.logger.warn(`[FCM] Removed ${invalidTokens.length} expired/invalid device token(s).`);
+      }
       return tokens.length - invalidTokens.length;
     } catch (error) {
       this.logger.warn(`Push notification failed: ${error instanceof Error ? error.message : String(error)}`);

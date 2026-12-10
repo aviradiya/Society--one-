@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../visitor_widgets.dart';
@@ -40,6 +41,31 @@ class _GateScreenState extends State<GateScreen> {
   }
 
   void _refresh() => listKey.currentState?.refresh();
+
+  Future<void> _searchVehicles() async {
+    final query = await askText(context, 'Search vehicles', hint: 'Vehicle number, flat or owner name');
+    if (query == null || query.trim().isEmpty || !mounted) return;
+    try {
+      final data = await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(query.trim())}') as Map;
+      final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Vehicle Directory'),
+        content: SizedBox(width: double.maxFinite, child: items.isEmpty
+          ? const Text('No vehicles found.')
+          : ListView(shrinkWrap: true, children: [for (final v in items) ListTile(
+              leading: Icon(v['vehicleType'] == 'CAR' ? Icons.directions_car : v['vehicleType'] == 'BIKE' ? Icons.two_wheeler : Icons.electric_car),
+              title: Text('${v['vehicleNumber']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('Flat ${v['flatNumber']} · ${v['ownerName']}'),
+              trailing: IconButton(icon: const Icon(Icons.call, color: Colors.green), onPressed: () async {
+                final uri = Uri(scheme: 'tel', path: v['phoneNumber']?.toString() ?? '');
+                if (await canLaunchUrl(uri)) await launchUrl(uri);
+              }),
+            )])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+      ));
+    } catch (e) { if (mounted) showMessage(context, 'Could not search vehicles: $e'); }
+  }
 
   Future<void> _loadUnits() async {
     try {
@@ -171,7 +197,10 @@ class _GateScreenState extends State<GateScreen> {
         empty: 'Nobody waiting at the gate or inside (last 24 hours).',
         header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton.icon(onPressed: _searchVehicles, icon: const Icon(Icons.directions_car_outlined), label: const Text('Search Vehicles')),
+            OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),
+          ]),
         ),
         itemBuilder: (context, v, refresh) {
           final status = v['approvalStatus'] as String;

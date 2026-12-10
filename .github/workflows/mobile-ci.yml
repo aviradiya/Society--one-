@@ -45,6 +45,36 @@ jobs:
           # Firebase Auth needs Android 6+ (API 23).
           sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
           grep -n "minSdk" "$GRADLE"
+          # flutter_local_notifications requires Java 8+ core library desugaring.
+          if [[ "$GRADLE" == *.kts ]]; then
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+                  isCoreLibraryDesugaringEnabled = true
+              }
+          }
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          EOF
+          else
+            cat >> "$GRADLE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+                  coreLibraryDesugaringEnabled true
+              }
+          }
+          dependencies {
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+          }
+          EOF
+          fi
           # Release builds run Android lint on plugins; its image_picker check crashes on JDK 17 (List.removeLast).
           # Lint is not needed to produce the APK, so skip it for release builds.
           if [[ "$GRADLE" == *.kts ]]; then

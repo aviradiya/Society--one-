@@ -11,15 +11,14 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../push.dart';
 import 'bills.dart';
-import 'complaints.dart';
 import 'gate.dart';
 import 'resident_home.dart';
 import 'about.dart';
-import 'visitors.dart';
-import 'office/members.dart';
 import 'office/more.dart';
 import 'office/office_bills.dart';
 import 'office/office_home.dart';
+import 'notices.dart';
+import 'vehicles.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
@@ -178,6 +177,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Push.onVisitorTap = _openVisitorFromNotification;
+    final pendingVisitorId = Push.pendingVisitorId;
+    Push.pendingVisitorId = null;
+    if (pendingVisitorId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openVisitorFromNotification(pendingVisitorId));
+    }
     unawaited(_loadSavedUpdates());
     try {
       subs.add(FirebaseMessaging.onMessage.listen((m) => _handle(m, foreground: true)));
@@ -195,7 +200,24 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final s in subs) {
       s.cancel();
     }
+    Push.onVisitorTap = null;
     super.dispose();
+  }
+
+  void _openVisitorFromNotification(String visitorId) {
+    if (!mounted) {
+      Push.pendingVisitorId = visitorId;
+      return;
+    }
+    dataChanged.value++;
+    if (widget.membership.isGuard) {
+      gateRefresh.value++;
+      return;
+    }
+    if (!widget.membership.isOffice) _goTo('Home');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showVisitorApproval(context, visitorId);
+    });
   }
 
   /// Visitor at the gate → the flat owner sees the photo and OK / No buttons right away.
@@ -207,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
     dataChanged.value++;
     _rememberPushUpdate(m);
     // Visitor at the gate (or the flat's answer for the guard): ring even though the app is open.
-    if (foreground && type == 'visitor') Push.ring();
+    // Foreground visitor alerts are displayed and played by Push._showForeground.
     if (widget.membership.isGuard) {
       gateRefresh.value++;
       if (foreground && m.notification != null) {
@@ -217,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (type == 'visitor' && id is String) {
       // Residents jump to Visitors. Office members keep their tab (they have no Visitors tab).
-      if (!widget.membership.isOffice) _goTo('Visitors');
+      if (!widget.membership.isOffice) _goTo('Home');
       showVisitorApproval(context, id);
     } else if (!foreground) {
       // Opened from the notification: go to the page it is about.
@@ -254,17 +276,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ? <(String, IconData, Widget)>[
             ('Office', Icons.dashboard_outlined, OfficeHomeScreen(membership: m)),
             ('Bills', Icons.receipt_long_outlined, OfficeBillsScreen(membership: m)),
-            if (m.role == 'society_admin') ('Members', Icons.groups_outlined, MembersScreen(membership: m)),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('More', Icons.menu, OfficeMoreScreen(membership: m)),
+            ('Vehicles', Icons.directions_car_outlined, VehiclesScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ]
-        // Residents: Home first (bill, visitor at the gate, notice, voting); Notices and Voting live under More.
+        // Residents: approval, latest notice and polls stay on Home; full lists are direct tabs.
         : <(String, IconData, Widget)>[
             ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m, goTo: _goTo)),
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
-            ('Visitors', Icons.people_outline, const VisitorsScreen()),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('More', Icons.menu, ResidentMoreScreen(membership: m)),
+            ('Vehicles', Icons.directions_car_outlined, VehiclesScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ];
     labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
