@@ -71,6 +71,29 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     if (selected != null && id != null && selected != current) await _run(() => widget.onUpdate(id, {'status': selected}), 'Society status updated.');
   }
 
+  Future<void> _subscriptionAction(Map<String, dynamic> item, String action) async {
+    final id = item['societyId']?.toString();
+    if (id == null) return;
+    var days = 30;
+    if (action == 'extend') {
+      final controller = TextEditingController(text: '30');
+      final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Extend subscription'),
+        content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Additional days')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Extend')),
+        ],
+      ));
+      if (accepted != true) { controller.dispose(); return; }
+      days = int.tryParse(controller.text.trim()) ?? 0;
+      controller.dispose();
+      if (days < 1 || days > 3650) { if (mounted) setState(() => message = 'Enter between 1 and 3650 days.'); return; }
+    }
+    await _run(() => widget.onUpdate(id, {'subscriptionAction': action, 'days': days}), 'Subscription updated.');
+    await widget.onRefresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = widget.societies.where((s) => s['status'] == 'active').length;
@@ -96,12 +119,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
           title: Text((item['societyName'] ?? 'Unnamed society').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
           onTap: null,
-          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 3, overflow: TextOverflow.ellipsis),
+          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}', 'Plan: ${(item['subscriptionStatus'] ?? 'TRIAL').toString()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 4, overflow: TextOverflow.ellipsis),
           isThreeLine: true,
           dense: false,
           visualDensity: VisualDensity.standard,
           minVerticalPadding: 12,
-          trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (_) => _changeStatus(item), itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change status'))]),
+          trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (choice) { if (choice == 'status') _changeStatus(item); else _subscriptionAction(item, choice); }, itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change society status')), PopupMenuItem(value: 'activate', child: Text('Activate subscription')), PopupMenuItem(value: 'extend', child: Text('Extend by days…')), PopupMenuItem(value: 'pause', child: Text('Pause subscription'))]),
         ))),
       ])),
     );
