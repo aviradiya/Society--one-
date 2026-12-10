@@ -1,0 +1,30 @@
+name: Apply DigiNest Rules and Amenity Migration
+on:
+  push:
+    branches: [main]
+    paths:
+      - "database/migrations/014_rules_and_amenity_bookings.sql"
+      - ".github/workflows/neon-auto-apply-diginest.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: neon-production-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply idempotent migration to Neon
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::NEON_DATABASE_URL secret is missing"; exit 1; }
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/migrations/014_rules_and_amenity_bookings.sql
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.society_rules') IS NOT NULL AND to_regclass('public.amenity_bookings') IS NOT NULL"
