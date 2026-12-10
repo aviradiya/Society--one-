@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets.dart';
+import 'office/office_widgets.dart';
 
 class SocietySubscriptionScreen extends StatefulWidget {
   const SocietySubscriptionScreen({super.key});
@@ -10,49 +11,42 @@ class SocietySubscriptionScreen extends StatefulWidget {
 
 class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
   Map<String, dynamic>? data;
-  bool busy = false;
   String? error;
-
   @override
   void initState() { super.initState(); load(); }
-
   Future<void> load() async {
     try {
       final result = await Api.instance.get('/society/subscription') as Map;
       if (mounted) setState(() { data = Map<String, dynamic>.from(result); error = null; });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
-
-  Future<void> requestRenewal() async {
-    setState(() => busy = true);
-    try {
-      await Api.instance.post('/society/subscription/renewal-request', {'message': 'Please contact us with renewal and payment details.'});
-      if (mounted) showMessage(context, 'Renewal request sent to DigiNest platform admin.');
-    } catch (e) { if (mounted) showMessage(context, e.toString()); }
-    finally { if (mounted) setState(() => busy = false); }
-  }
-
+  String get supportMessage => 'Hello DigiNest Support, please help activate or renew our DigiNest Annual Plan. Plan: ₹3,000/year.';
   @override
   Widget build(BuildContext context) {
     final d = data;
     if (error != null && d == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)));
     if (d == null) return const Center(child: CircularProgressIndicator());
-    final status = (d['subscriptionStatus'] ?? 'TRIAL').toString().toUpperCase();
-    final days = (d['remainingDays'] as num?)?.toInt() ?? 0;
-    final end = d['validUntil'] ?? d['trialEndsAt'];
+    final raw = (d['subscriptionStatus'] ?? 'PENDING_ACTIVATION').toString().toUpperCase();
+    final status = raw == 'ACTIVE' ? 'Active' : raw == 'EXPIRED' ? 'Expired' : raw == 'PAUSED' ? 'Paused' : 'Pending Activation';
+    final end = d['validUntil'];
+    final expiry = end == null ? null : DateTime.tryParse(end.toString())?.toLocal().toString().split(' ').first;
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Current subscription', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        Row(children: [Expanded(child: Text(status, style: Theme.of(context).textTheme.headlineSmall)), Chip(label: Text('$days days left'))]),
-        Text(status == 'TRIAL' ? '30-day free trial' : 'Society subscription validity'),
-        if (end != null) Text('Valid until: ${DateTime.tryParse(end.toString())?.toLocal().toString().split(' ').first ?? end}'),
+        const Text('DigiNest Annual Plan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('₹3,000 / year  ·  Launch Offer', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 18),
+        const Text('Current Status', style: TextStyle(color: Colors.black54)),
+        const SizedBox(height: 4),
+        Text(status, style: Theme.of(context).textTheme.headlineSmall),
+        if (expiry != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Valid until: $expiry')),
+        if (status == 'Pending Activation') const Padding(padding: EdgeInsets.only(top: 6), child: Text('Your society will become active after DigiNest support activates the annual plan.')),
       ]))),
       const SizedBox(height: 12),
-      const Text('Need more time or want to renew? Send a request to the DigiNest platform administrator. They can share the renewal and payment details with your society.'),
+      const Text('For plan activation or renewal, contact DigiNest support. No in-app payment is collected.'),
       const SizedBox(height: 12),
-      FilledButton.icon(onPressed: busy ? null : requestRenewal, icon: const Icon(Icons.support_agent), label: Text(busy ? 'Sending…' : 'Contact / Request Renewal')),
-      TextButton(onPressed: load, child: const Text('Refresh status')),
+      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: const Text('Contact DigiNest on WhatsApp')),
+      TextButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
     ]);
   }
 }
