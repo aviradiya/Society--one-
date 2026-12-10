@@ -19,6 +19,9 @@ import 'office/office_bills.dart';
 import 'office/office_home.dart';
 import 'notices.dart';
 import 'vehicles.dart';
+import 'polls.dart';
+import 'office/members.dart';
+import 'office/more.dart' show NoticesManageScreen;
 import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
@@ -276,15 +279,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ? <(String, IconData, Widget)>[
             ('Office', Icons.dashboard_outlined, OfficeHomeScreen(membership: m)),
             ('Bills', Icons.receipt_long_outlined, OfficeBillsScreen(membership: m)),
-            ('Vehicles', Icons.directions_car_outlined, VehiclesScreen(membership: m)),
-            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+            ('Notices', Icons.campaign_outlined, const NoticesManageScreen()),
+            ('Polls', Icons.how_to_vote_outlined, PollsScreen(membership: m)),
+            ('More', Icons.more_horiz, OfficeMoreScreen(membership: m)),
           ]
-        // Residents: approval, latest notice and polls stay on Home; full lists are direct tabs.
+        // Residents: daily-use lists are direct tabs; infrequent tools live in More.
         : <(String, IconData, Widget)>[
             ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m, goTo: _goTo)),
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
-            ('Vehicles', Icons.directions_car_outlined, VehiclesScreen(membership: m)),
             ('Notices', Icons.campaign_outlined, const NoticesScreen()),
+            ('Polls', Icons.how_to_vote_outlined, PollsScreen(membership: m)),
+            ('More', Icons.more_horiz, ResidentMoreScreen(membership: m)),
           ];
     labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
