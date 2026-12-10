@@ -86,9 +86,9 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
   Future<void> _subscriptionAction(Map<String, dynamic> item, String action) async {
     final id = item['societyId']?.toString();
     if (id == null) return;
-    var days = 30;
+    var days = 365;
     if (action == 'extend') {
-      final controller = TextEditingController(text: '30');
+      final controller = TextEditingController(text: '365');
       final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('Extend subscription'),
         content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Additional days')),
@@ -143,7 +143,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                   if (choice == 'activate') {
                     final id = request['societyId']?.toString();
                     if (id != null) {
-                      await _run(() => widget.onUpdate(id, {'subscriptionAction': 'activate', 'days': 30}), 'Subscription activated for 30 days.');
+                      await _run(() => widget.onUpdate(id, {'subscriptionAction': 'activate', 'days': 365}), 'Annual plan activated for 1 year.');
                       await _run(() => widget.onResolveRequest(request['requestId'].toString(), 'approved'), 'Renewal request approved.');
                       await widget.onRefresh();
                     }
@@ -153,7 +153,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                   }
                 },
                 itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'activate', child: Text('Activate 30 days & approve')),
+                  PopupMenuItem(value: 'activate', child: Text('Activate 1 year & approve')),
                   PopupMenuItem(value: 'reject', child: Text('Dismiss request')),
                 ],
               ),
@@ -164,12 +164,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           leading: const CircleAvatar(child: Icon(Icons.apartment)),
           title: Text((item['societyName'] ?? 'Unnamed society').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
           onTap: null,
-          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}', 'Plan: ${(item['subscriptionStatus'] ?? 'TRIAL').toString()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 4, overflow: TextOverflow.ellipsis),
+          subtitle: Text([(item['companyName'] ?? '').toString(), (item['city'] ?? '').toString(), 'Status: ${(item['status'] ?? 'unknown').toString().toUpperCase()}', 'Plan: ${(item['subscriptionStatus'] ?? 'PENDING_ACTIVATION').toString()}'].where((s) => s.isNotEmpty).join(' • '), maxLines: 4, overflow: TextOverflow.ellipsis),
           isThreeLine: true,
           dense: false,
           visualDensity: VisualDensity.standard,
           minVerticalPadding: 12,
-          trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (choice) { if (choice == 'status') _changeStatus(item); else _subscriptionAction(item, choice); }, itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change society status')), PopupMenuItem(value: 'activate', child: Text('Activate subscription')), PopupMenuItem(value: 'extend', child: Text('Extend by days…')), PopupMenuItem(value: 'pause', child: Text('Pause subscription'))]),
+          trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (choice) { if (choice == 'status') _changeStatus(item); else _subscriptionAction(item, choice); }, itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change society status')), PopupMenuItem(value: 'activate', child: Text('Activate 1-year annual plan')), PopupMenuItem(value: 'extend', child: Text('Extend by days…')), PopupMenuItem(value: 'pause', child: Text('Pause subscription'))]),
         ))),
       ])),
     );
