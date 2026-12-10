@@ -11,15 +11,14 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../push.dart';
 import 'bills.dart';
-import 'complaints.dart';
 import 'gate.dart';
 import 'resident_home.dart';
 import 'about.dart';
-import 'visitors.dart';
-import 'office/members.dart';
 import 'office/more.dart';
 import 'office/office_bills.dart';
 import 'office/office_home.dart';
+import 'notices.dart';
+import 'vehicles.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
@@ -215,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
       gateRefresh.value++;
       return;
     }
-    if (!widget.membership.isOffice) _goTo('Visitors');
+    if (!widget.membership.isOffice) _goTo('Home');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) showVisitorApproval(context, visitorId);
     });
@@ -240,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (type == 'visitor' && id is String) {
       // Residents jump to Visitors. Office members keep their tab (they have no Visitors tab).
-      if (!widget.membership.isOffice) _goTo('Visitors');
+      if (!widget.membership.isOffice) _goTo('Home');
       showVisitorApproval(context, id);
     } else if (!foreground) {
       // Opened from the notification: go to the page it is about.
@@ -277,17 +276,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ? <(String, IconData, Widget)>[
             ('Office', Icons.dashboard_outlined, OfficeHomeScreen(membership: m)),
             ('Bills', Icons.receipt_long_outlined, OfficeBillsScreen(membership: m)),
-            if (m.role == 'society_admin') ('Members', Icons.groups_outlined, MembersScreen(membership: m)),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('More', Icons.menu, OfficeMoreScreen(membership: m)),
+            ('Vehicles', Icons.directions_car_outlined, VehiclesScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ]
-        // Residents: Home first (bill, visitor at the gate, notice, voting); Notices and Voting live under More.
+        // Residents: approval, latest notice and polls stay on Home; full lists are direct tabs.
         : <(String, IconData, Widget)>[
             ('Home', Icons.home_outlined, ResidentHomeScreen(membership: m, goTo: _goTo)),
             ('Bills', Icons.receipt_long_outlined, BillsScreen(membership: m)),
-            ('Visitors', Icons.people_outline, const VisitorsScreen()),
-            ('Complaints', Icons.build_outlined, ComplaintsScreen(membership: m)),
-            ('More', Icons.menu, ResidentMoreScreen(membership: m)),
+            ('Vehicles', Icons.directions_car_outlined, VehiclesScreen(membership: m)),
+            ('Notices', Icons.campaign_outlined, const NoticesScreen()),
           ];
     labels = [for (final t in tabs) t.$1];
     final current = index < tabs.length ? index : 0;
