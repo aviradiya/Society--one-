@@ -8,7 +8,7 @@ import 'vehicles.dart';
 import 'amenity_bookings.dart';
 import 'rules.dart';
 import 'office/accounts.dart';
-import 'office/office_widgets.dart' show UpiSettingsScreen;
+import 'office/more.dart' show UpiSettingsScreen;
 import '../localization.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
