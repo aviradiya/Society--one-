@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
 import { FirebaseAuthGuard } from '../auth/firebase-auth.guard';
 import { SocietyMembershipGuard } from '../auth/society-membership.guard';
-import { TenantRequest, tenantContext } from '../common/tenant-request';
+import { TenantRequest, tenantContext, requireRole } from '../common/tenant-request';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { VisitorsService } from './visitors.service';
 
@@ -49,6 +49,7 @@ export class VisitorsCompatibilityController {
 
   @Get('today')
   today(@Req() req: TenantRequest, @Query('status') status?: string) {
+    requireRole(tenantContext(req), ['guard', 'society_admin'], 'Only security guards and society admins can view today’s gate entries');
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(new Date());
@@ -57,11 +58,13 @@ export class VisitorsCompatibilityController {
 
   @Get('my-pending')
   myPending(@Req() req: TenantRequest) {
+    requireRole(tenantContext(req), ['resident', 'society_admin'], 'Only residents and society admins can view flat approvals');
     return this.visitors.list(tenantContext(req), { mine: 'true', status: 'pending', page: '1', pageSize: '100' });
   }
 
   @Patch(':id/respond')
   respond(@Req() req: TenantRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    requireRole(tenantContext(req), ['resident', 'society_admin'], 'Only residents and society admins can respond to visitor approvals');
     const status = String(body.status ?? '').toUpperCase();
     if (!['APPROVED', 'REJECTED'].includes(status)) {
       throw new BadRequestException('status must be APPROVED or REJECTED');
