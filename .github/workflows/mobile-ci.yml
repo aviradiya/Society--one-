@@ -2,7 +2,7 @@ name: DigiNest Android CI
 on:
   push:
     branches: [main]
-    paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
+    paths: ["apps/mobile/**", "apps/api/src/visitors/**", ".github/workflows/mobile-ci.yml"]
   pull_request:
     paths: ["apps/mobile/**", ".github/workflows/mobile-ci.yml"]
   workflow_dispatch:
