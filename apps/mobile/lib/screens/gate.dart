@@ -145,11 +145,11 @@ class _GateScreenState extends State<GateScreen> {
             ),
             TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name *')),
             TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number *')),
-            DropdownButtonFormField<String>(
-              initialValue: type, decoration: const InputDecoration(labelText: 'Visitor type'),
-              items: [for (final e in visitorTypeLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-              onChanged: (v) => setSheet(() => type = v ?? 'guest'),
-            ),
+            const Text('Purpose', style: TextStyle(fontWeight: FontWeight.w600)),
+            Wrap(spacing: 8, children: [
+              for (final item in const {'guest': 'Guest', 'delivery': 'Delivery', 'cab': 'Cab', 'service': 'Service'}.entries)
+                ChoiceChip(label: Text(item.value), selected: type == item.key, onSelected: (_) => setSheet(() => type = item.key)),
+            ]),
             TextField(controller: purpose, decoration: const InputDecoration(labelText: 'Purpose * (e.g. plumber, Amazon parcel, visiting)')),
             DropdownButtonFormField<String>(
               initialValue: unitId, isExpanded: true, decoration: const InputDecoration(labelText: 'Flat / house number *'),
@@ -192,13 +192,17 @@ class _GateScreenState extends State<GateScreen> {
     return Stack(children: [
       LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/society/visitors?inside=true&pageSize=100')) as Map)['items'] as List,
+        load: () async => ((await Api.instance.get('/visitors/today')) as Map)['items'] as List,
         // The server shows the last 24 hours only, so forgotten exits don't pile up.
-        empty: 'Nobody waiting at the gate or inside (last 24 hours).',
+        empty: 'No gate entries recorded today.',
         header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            OutlinedButton.icon(onPressed: _searchVehicles, icon: const Icon(Icons.directions_car_outlined), label: const Text('Search Vehicles')),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: _searchVehicles, icon: const Icon(Icons.directions_car_outlined), label: const Text('Search Vehicles'))),
+              const SizedBox(width: 8),
+              IconButton(tooltip: 'Refresh today’s entries', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+            ]),
             OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),
           ]),
         ),
