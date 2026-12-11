@@ -38,6 +38,7 @@ export class SocietyInvitationsController {
   async create(@Req() req: SocietyAdminRequest, @Body() body: {
     phoneE164?: string;
     roleCode?: string;
+    displayName?: string;
     unitId?: string | null;
     expiresInDays?: number;
   }) {
@@ -52,6 +53,7 @@ export class SocietyInvitationsController {
       adminUserId: req.membership.userId,
       phoneE164: body.phoneE164,
       roleCode: body.roleCode,
+      displayName: body.displayName,
       unitId: body.unitId,
       expiresInDays: body.expiresInDays,
     });
