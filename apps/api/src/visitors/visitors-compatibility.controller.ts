@@ -38,13 +38,14 @@ export class VisitorsCompatibilityController {
     const visitorType = ['guest', 'delivery', 'cab', 'service'].includes(purposeType) ? purposeType : 'other';
     const phone = body.visitorPhone ?? body.phone;
     if (typeof phone !== 'string' || !phone.trim()) throw new BadRequestException('visitorPhone is required');
-    return this.visitors.recordEntry(ctx, {
+    const saved = await this.visitors.recordEntry(ctx, {
       ...body,
       unitId,
       phone,
       visitorType,
       purpose: purpose || visitorType,
     });
+    return { ...saved, id: saved.visitorId, status: saved.approvalStatus.toUpperCase(), createdAt: saved.entryAt, flatNumber };
   }
 
   @Get('today')
@@ -53,13 +54,27 @@ export class VisitorsCompatibilityController {
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(new Date());
-    return this.visitors.list(tenantContext(req), { date: today, status, page: '1', pageSize: '100' });
+    return this.contractList(await this.visitors.list(tenantContext(req), { date: today, status, page: '1', pageSize: '100' }));
   }
 
   @Get('my-pending')
   myPending(@Req() req: TenantRequest) {
     requireRole(tenantContext(req), ['resident', 'society_admin'], 'Only residents and society admins can view flat approvals');
-    return this.visitors.list(tenantContext(req), { mine: 'true', status: 'pending', page: '1', pageSize: '100' });
+    return this.contractList(await this.visitors.list(tenantContext(req), { mine: 'true', status: 'pending', page: '1', pageSize: '100' }));
+  }
+
+  private contractList(result: { items: Array<Record<string, any>>; page: number; pageSize: number }) {
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        id: item.visitorId,
+        status: String(item.approvalStatus ?? '').toUpperCase(),
+        flatNumber: item.unitNumber,
+        visitorPhone: item.phone,
+        createdAt: item.entryAt,
+      })),
+    };
   }
 
   @Patch(':id/respond')
