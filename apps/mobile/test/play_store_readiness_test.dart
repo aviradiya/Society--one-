@@ -904,8 +904,6 @@ void main() {
         final send = find.text(t(tester, 'Send to flat owner'));
         await tester.ensureVisible(send);
         await settle(tester);
-        final gscroll = find.ancestor(of: send, matching: find.byType(Scrollable)).first;
-        debugPrint('DIAG gate sheet=${tester.getRect(find.byType(BottomSheet))} viewport=${tester.getRect(gscroll)} send=${tester.getRect(send)} insets=${MediaQuery.viewInsetsOf(tester.element(send))}');
         expect(send.hitTestable(), findsOneWidget);
         expect(tester.getRect(send).bottom, lessThanOrEqualTo(800 - 320));
         // Required fields are checked on the phone, inside the sheet.
@@ -925,17 +923,15 @@ void main() {
         openKeyboard(tester);
         await settle(tester);
         await tester.enterText(find.byType(TextField).first, 'શું આપણે સોસાયટીના મુખ્ય દરવાજા પર નવો CCTV કેમેરા લગાવવો જોઈએ?');
-        final publish = find.text(t(tester, 'Publish poll'));
-        await tester.ensureVisible(publish);
         await settle(tester);
-        final rect = tester.getRect(publish);
-        debugPrint('Publish poll button at $rect');
+        final publish = find.text(t(tester, 'Publish poll'));
+        // Scroll the sheet to its end, as a person would with the keyboard still open.
         final scroll = find.ancestor(of: publish, matching: find.byType(Scrollable)).first;
         final pos = tester.state<ScrollableState>(scroll).position;
-        debugPrint('DIAG sheet=${tester.getRect(find.byType(BottomSheet))} viewport=${tester.getRect(scroll)} '
-            'pixels=${pos.pixels} max=${pos.maxScrollExtent} insets=${MediaQuery.viewInsetsOf(tester.element(publish))} '
-            'pad=${MediaQuery.viewPaddingOf(tester.element(publish))} size=${MediaQuery.sizeOf(tester.element(publish))}');
-        expect(rect.top, greaterThanOrEqualTo(0));
+        pos.jumpTo(pos.maxScrollExtent);
+        await tester.pump();
+        final rect = tester.getRect(publish);
+        expect(rect.top, greaterThanOrEqualTo(tester.getRect(scroll).top));
         expect(rect.bottom, lessThanOrEqualTo(800 - 320), reason: 'Publish button hidden under the keyboard');
         // Reachable means it works: tapping it publishes the Yes/No poll.
         await tester.tap(publish);
