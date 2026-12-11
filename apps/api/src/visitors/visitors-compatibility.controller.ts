@@ -36,10 +36,12 @@ export class VisitorsCompatibilityController {
     const purpose = typeof body.purpose === 'string' ? body.purpose.trim() : '';
     const purposeType = purpose.toLowerCase();
     const visitorType = ['guest', 'delivery', 'cab', 'service'].includes(purposeType) ? purposeType : 'other';
+    const phone = body.visitorPhone ?? body.phone;
+    if (typeof phone !== 'string' || !phone.trim()) throw new BadRequestException('visitorPhone is required');
     return this.visitors.recordEntry(ctx, {
       ...body,
       unitId,
-      phone: body.visitorPhone ?? body.phone ?? '+919999999999',
+      phone,
       visitorType,
       purpose: purpose || visitorType,
     });
