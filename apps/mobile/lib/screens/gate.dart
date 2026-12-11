@@ -176,63 +176,70 @@ class _GateScreenState extends State<GateScreen> {
     }
   }
 
-  Future<void> checkPass() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context, showDragHandle: true,
-      builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(title: Text(tr(ctx, 'Verify QR / Pass Code'), style: const TextStyle(fontWeight: FontWeight.bold))),
-        ListTile(leading: const Icon(Icons.qr_code_scanner), title: Text(tr(ctx, 'Scan visitor QR code')), onTap: () => Navigator.pop(ctx, 'scan')),
-        ListTile(leading: const Icon(Icons.pin), title: Text(tr(ctx, 'Enter 6-digit pass code')), onTap: () => Navigator.pop(ctx, 'manual')),
-        const SizedBox(height: 8),
-      ])),
-    );
-    if (!mounted || choice == null) return;
-    String? code;
-    if (choice == 'scan') {
-      final raw = await showDialog<String>(
-        context: context,
-        builder: (ctx) => Dialog(
-          insetPadding: const EdgeInsets.all(16),
-          child: SizedBox(height: 420, child: Column(children: [
-            Padding(padding: const EdgeInsets.all(12), child: Text(tr(ctx, 'Scan Visitor QR'), style: const TextStyle(fontWeight: FontWeight.bold))),
-            Expanded(child: MobileScanner(onDetect: (capture) {
-              if (capture.barcodes.isEmpty) return;
-              final rawValue = capture.barcodes.first.rawValue;
-              if (rawValue != null && ctx.mounted) Navigator.pop(ctx, rawValue);
-            })),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Cancel'))),
-          ])),
-        ),
-      );
-      if (raw == null) return;
-      try {
-        final decoded = raw.trim().startsWith('{') ? jsonDecode(raw) as Map : null;
-        code = (decoded?['passCode'] ?? raw).toString().trim();
-      } catch (_) { code = raw.trim(); }
-    } else {
-      code = await askText(context, tr(context, 'Enter 6-digit pass code'), keyboard: TextInputType.number);
+  /// Guard taps "Scan Guest QR": camera opens, the first DigiNest pass QR is verified right away.
+  Future<void> scanPass() async {
+    final raw = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const GuestQrScanPage()));
+    if (raw == null || !mounted) return;
+    final code = passCodeFromQr(raw);
+    if (code == null) {
+      await _showPassResult(error: tr(context, 'Not a DigiNest pass QR code'));
+      return;
     }
-    if (code == null || !mounted) return;
-    code = code!.trim();
+    await _verifyCode(code);
+  }
+
+  /// Fallback: type the 6-digit code the guest shows or reads out.
+  Future<void> enterPassCode() async {
+    final typed = await askText(context, tr(context, 'Enter 6-digit pass code'), keyboard: TextInputType.number);
+    if (typed == null || !mounted) return;
+    final code = typed.replaceAll(RegExp(r'\s'), '');
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       showMessage(context, tr(context, 'Enter or scan a valid 6-digit pass code'));
       return;
     }
+    await _verifyCode(code);
+  }
+
+  Future<void> _verifyCode(String code) async {
     try {
       final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/verify-pass', {'passCode': code}) as Map);
       if (!mounted) return;
-      final flat = result['flatNumber']?.toString() ?? '';
-      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: Colors.green, size: 52),
-        title: Text(tr(ctx, 'Entry Approved'), style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-        content: Text('${result['visitorName'] ?? tr(ctx, 'Visitor')}\n${tr(ctx, 'Entry Approved')} — ${tr(ctx, 'Flat')} $flat', textAlign: TextAlign.center),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Done')))],
-      ));
       _refresh();
+      await _showPassResult(result: result);
+    } on ApiException catch (e) {
+      if (mounted) await _showPassResult(error: e.message);
     } catch (e) {
-      if (mounted) showMessage(context, '${tr(context, 'Pass verification failed')}: $e');
+      if (mounted) await _showPassResult(error: '${tr(context, 'Pass verification failed')}: $e');
     }
   }
+
+  Future<void> _showPassResult({Map<String, dynamic>? result, String? error}) async {
+    final ok = result != null;
+    final r = result ?? const <String, dynamic>{};
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      icon: Icon(ok ? Icons.check_circle : Icons.cancel, color: ok ? Colors.green : Colors.red, size: 56),
+      title: Text(tr(ctx, ok ? 'Entry Approved' : 'Pass not valid'), textAlign: TextAlign.center,
+          style: TextStyle(color: ok ? Colors.green.shade700 : Colors.red.shade700, fontWeight: FontWeight.bold)),
+      content: ok
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('${r['visitorName'] ?? tr(ctx, 'Visitor')}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text('${tr(ctx, 'Flat')} ${r['flatNumber'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              if ((r['purpose'] ?? '').toString().isNotEmpty)
+                Text('${tr(ctx, 'Purpose')}: ${tr(ctx, _capitalize('${r['purpose']}'))}'),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Text(tr(ctx, 'APPROVED'), style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.bold, letterSpacing: 1)),
+              ),
+            ])
+          : Text(error ?? '', textAlign: TextAlign.center),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Done')))],
+    ));
+  }
+
+  static String _capitalize(String v) => v.isEmpty ? v : v[0].toUpperCase() + v.substring(1);
 
   Future<void> markExit(String id, {bool sentAway = false}) async {
     await attempt(context, () => Api.instance.patch('/society/visitors/$id/exit'), success: tr(context, sentAway ? 'Recorded as sent back' : 'Exit recorded'));
@@ -255,7 +262,28 @@ class _GateScreenState extends State<GateScreen> {
               const SizedBox(width: 8),
               IconButton(tooltip: tr(context, 'Refresh today’s entries'), onPressed: _refresh, icon: const Icon(Icons.refresh)),
             ]),
-            FilledButton.icon(onPressed: checkPass, icon: const Icon(Icons.qr_code_scanner), label: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tr(context, 'Verify QR / Pass Code')))),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                flex: 3,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 56), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  onPressed: scanPass,
+                  icon: const Icon(Icons.qr_code_scanner, size: 26),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'Scan Guest QR'), maxLines: 1, softWrap: false)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56), padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: enterPassCode,
+                  icon: const Icon(Icons.pin_outlined),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'Enter Code'), maxLines: 1, softWrap: false)),
+                ),
+              ),
+            ]),
           ]),
         ),
         itemBuilder: (context, v, refresh) {
@@ -298,3 +326,91 @@ class _GateScreenState extends State<GateScreen> {
 
 /// Explicit name for the dedicated security-only gate screen.
 typedef GuardGateScreen = GateScreen;
+
+/// Reads the 6-digit code from a DigiNest pass QR ({"type":"DIGINEST_VISITOR_PASS","passCode":"123456"})
+/// or from a QR that holds just the code. Returns null for anything else.
+String? passCodeFromQr(String raw) {
+  final text = raw.trim();
+  if (RegExp(r'^\d{6}$').hasMatch(text)) return text;
+  try {
+    final decoded = jsonDecode(text);
+    if (decoded is Map) {
+      final code = '${decoded['passCode'] ?? ''}'.trim();
+      if (RegExp(r'^\d{6}$').hasMatch(code)) return code;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// Full-screen camera scanner. Returns the first QR text it reads (only once).
+class GuestQrScanPage extends StatefulWidget {
+  const GuestQrScanPage({super.key});
+  @override
+  State<GuestQrScanPage> createState() => _GuestQrScanPageState();
+}
+
+class _GuestQrScanPageState extends State<GuestQrScanPage> {
+  final controller = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, formats: const [BarcodeFormat.qrCode]);
+  bool done = false;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (done) return;
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue;
+      if (value != null && value.trim().isNotEmpty) {
+        done = true;
+        Navigator.pop(context, value);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final box = (MediaQuery.sizeOf(context).width * 0.7).clamp(200.0, 320.0);
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(tr(context, 'Scan Guest QR')),
+        actions: [
+          IconButton(tooltip: tr(context, 'Torch'), icon: const Icon(Icons.flashlight_on_outlined), onPressed: () => controller.toggleTorch()),
+        ],
+      ),
+      body: Stack(fit: StackFit.expand, children: [
+        MobileScanner(
+          controller: controller,
+          onDetect: _onDetect,
+          errorBuilder: (context, error, child) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(tr(context, 'Camera not available. Allow camera permission or enter the code instead.'),
+                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16)),
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: Center(
+            child: Container(
+              width: box,
+              height: box,
+              decoration: BoxDecoration(border: Border.all(color: const Color(0xFFD97706), width: 4), borderRadius: BorderRadius.circular(20)),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 24, right: 24, bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+          child: Text(tr(context, 'Point the camera at the guest’s QR code'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+  }
+}

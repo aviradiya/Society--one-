@@ -1,7 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
@@ -217,46 +222,91 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     return lines.join('\n');
   }
 
-  Future<void> _showPass(Map<String, dynamic> p) async {
+  /// Saves the pass card (inside [boundaryKey]) as a PNG and opens the share sheet with
+  /// the image and the pass text, so the guest gets a scannable QR on WhatsApp.
+  Future<void> _sharePassImage(BuildContext ctx, GlobalKey boundaryKey, Map<String, dynamic> p) async {
+    final text = _shareText(p);
+    try {
+      final boundary = boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) throw StateError('Pass is not on screen');
+      final image = await boundary.toImage(pixelRatio: 3);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (bytes == null) throw StateError('Could not draw the pass');
+      final dir = await getTemporaryDirectory();
+      final safeName = '${p['visitorName'] ?? 'guest'}'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+      final file = File('${dir.path}/DigiNest_Pass_${safeName}_${p['passCode'] ?? ''}.png');
+      await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+      await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')], text: text, subject: 'DigiNest Visitor Pass');
+    } catch (_) {
+      // Image could not be made: still send the pass code as text.
+      if (ctx.mounted) await shareToWhatsApp(ctx, text);
+    }
+  }
+
+  Future<void> _showPass(Map<String, dynamic> p, {bool autoShare = false}) async {
     final code = p['passCode']?.toString();
     final qr = p['qrPayload']?.toString();
+    final boundaryKey = GlobalKey();
+    var shareStarted = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) {
         // Whole pass in one scrollable column, buttons included, so nothing is cut on small phones.
         final qrSize = (MediaQuery.sizeOf(ctx).width * 0.5).clamp(140.0, 200.0);
+        if (autoShare && code != null && !shareStarted) {
+          shareStarted = true;
+          // Let the dialog open and paint the QR before taking the picture.
+          Future<void>.delayed(const Duration(milliseconds: 450), () {
+            if (ctx.mounted) _sharePassImage(ctx, boundaryKey, p);
+          });
+        }
         return Dialog(
           insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr(ctx, 'Visitor QR Pass'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              Text(widget.membership.societyName, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('${tr(ctx, 'Flat')} ${p['flatNumber'] ?? ''}', textAlign: TextAlign.center),
-              const SizedBox(height: 10),
-              if (qr != null) Center(child: QrImageView(data: qr, size: qrSize, backgroundColor: Colors.white)),
-              const SizedBox(height: 6),
-              Text(tr(ctx, 'PASS CODE'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(code ?? '—', maxLines: 1, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: 5)),
+              // Everything in this boundary becomes the shared PNG.
+              RepaintBoundary(
+                key: boundaryKey,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cardBorder)),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const DigiNestMark(size: 26),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(tr(ctx, 'Visitor QR Pass'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textStrong))),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(widget.membership.societyName, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: textStrong)),
+                    Text('${tr(ctx, 'Flat')} ${p['flatNumber'] ?? ''}', textAlign: TextAlign.center, style: const TextStyle(color: textStrong)),
+                    const SizedBox(height: 10),
+                    if (qr != null) Center(child: QrImageView(data: qr, size: qrSize, backgroundColor: Colors.white)),
+                    const SizedBox(height: 6),
+                    Text(tr(ctx, 'PASS CODE'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(code ?? '—', maxLines: 1, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: 5, color: textStrong)),
+                    ),
+                    Text('${p['visitorName'] ?? ''} · ${tr(ctx, '${p['purpose'] ?? ''}')}', textAlign: TextAlign.center, style: const TextStyle(color: textStrong)),
+                    Text(
+                      '${tr(ctx, 'Valid')}: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: textMuted),
+                    ),
+                    if (p['vehicleNumber'] != null) ...[
+                      const SizedBox(height: 6),
+                      Center(child: PlateBadge(p['vehicleNumber'].toString())),
+                    ],
+                  ]),
+                ),
               ),
-              Text('${p['visitorName'] ?? ''} · ${tr(ctx, '${p['purpose'] ?? ''}')}', textAlign: TextAlign.center),
-              Text(
-                '${tr(ctx, 'Valid')}: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF52605B)),
-              ),
-              if (p['vehicleNumber'] != null) ...[
-                const SizedBox(height: 6),
-                Center(child: PlateBadge(p['vehicleNumber'].toString())),
-              ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               if (code != null)
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: const Color(0xFF128C4A), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                  onPressed: () => shareToWhatsApp(ctx, _shareText(p)),
+                  onPressed: () => _sharePassImage(ctx, boundaryKey, p),
                   icon: const Icon(Icons.share),
                   label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(ctx, 'Share on WhatsApp'), maxLines: 1, softWrap: false)),
                 ),
@@ -394,7 +444,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: const Color(0xFF128C4A)),
-                onPressed: () => shareToWhatsApp(context, _shareText(p)),
+                onPressed: () => _showPass(p, autoShare: true),
                 icon: const Icon(Icons.share, size: 18),
                 label: Text(tr(context, 'Share on WhatsApp'), maxLines: 1, softWrap: false),
               ),
