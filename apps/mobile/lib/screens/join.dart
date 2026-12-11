@@ -43,11 +43,28 @@ class _JoinScreenState extends State<JoinScreen> {
         await open(items.first['societyId'] as String);
         return;
       }
+      if (items.isEmpty && await _autoJoinGuard()) return;
       if (mounted) setState(() => mine = items);
     } catch (_) {
       // Older server or no connection: the manual options below still work.
     }
     if (mounted) setState(() => finding = false);
+  }
+
+  /// Security Guard first login: if the office invited this (OTP-verified) number as a guard,
+  /// join that society straight away — no invitation code to paste. Returns true if joined.
+  Future<bool> _autoJoinGuard() async {
+    try {
+      final result = await Api.instance.post('/society/invitations/auto-join-guard', {}) as Map;
+      if (result['joined'] == true && result['societyId'] is String) {
+        if (mounted) showMessage(context, tr(context, 'You have joined the society'));
+        await open(result['societyId'] as String);
+        return true;
+      }
+    } catch (_) {
+      // No pending guard invitation, or an older server: show the invitation-code screen.
+    }
+    return false;
   }
 
   Future<void> open(String id) async {

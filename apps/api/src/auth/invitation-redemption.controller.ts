@@ -18,4 +18,10 @@ export class InvitationRedemptionController {
     if (!body.secret) throw new BadRequestException('Invitation secret is required');
     return this.onboarding.redeem(body.secret, req.firebaseUser!);
   }
+
+  /** Security Guard first login: join with the pending guard invitation for this verified phone. */
+  @Post('auto-join-guard')
+  autoJoinGuard(@Req() req: FirebaseRequest) {
+    return this.onboarding.autoJoinGuard(req.firebaseUser!);
+  }
 }
