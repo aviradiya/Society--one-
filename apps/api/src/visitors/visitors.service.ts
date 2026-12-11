@@ -219,71 +219,95 @@ export class VisitorsService {
     });
   }
 
-  /** Resident pre-approves an expected guest. The plain code is returned once only. */
+  /** Create a flat-linked visitor pass valid for one Indian calendar date. */
   async createPass(ctx: TenantContext, body: Record<string, unknown>) {
-    if (!ctx.membership.unitId) throw new ForbiddenException('Only members linked to a flat can create guest passes');
-    if (ctx.membership.role === 'guard') throw new ForbiddenException('Gate staff cannot create guest passes');
-    const hours = body.validHours === undefined ? 24 : Number(body.validHours);
-    if (!Number.isInteger(hours) || hours < 1 || hours > MAX_PASS_HOURS) {
-      throw new BadRequestException(`validHours must be between 1 and ${MAX_PASS_HOURS}`);
-    }
+    requireRole(ctx, ['resident', 'society_admin'], 'Only residents and society admins can pre-approve guests');
+    if (!ctx.membership.unitId) throw new ForbiddenException('Your account must be linked to a flat to create a guest pass');
+    const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
+    const purpose = oneOf(
+      typeof body.purpose === 'string' ? body.purpose.toLowerCase() : body.purpose,
+      ['guest', 'delivery', 'cab', 'service'] as const, 'purpose',
+    );
+    const validDate = optionalIsoDate(body.validDate, 'validDate') ?? new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    const id = randomUUID();
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
-      for (let attempt = 0; attempt < 5; attempt += 1) {
+      const unit = await client.query(
+        `SELECT un.unit_number AS "flatNumber", s.name AS "societyName"
+         FROM units un JOIN societies s ON s.id = un.society_id
+         WHERE un.society_id = $1 AND un.id = $2 AND un.status = 'active'`,
+        [ctx.societyId, ctx.membership.unitId],
+      );
+      if (!unit.rowCount) throw new ForbiddenException('Your flat is not active');
+      for (let attempt = 0; attempt < 10; attempt += 1) {
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         const hash = hashPassCode(ctx.societyId, code);
-        const clash = await client.query(
-          `SELECT 1 FROM visitor_passes WHERE society_id = $1 AND pass_code_hash = $2 AND redeemed_at IS NULL AND expires_at > now()`,
-          [ctx.societyId, hash],
-        );
-        if (clash.rowCount) continue;
-        const result = await client.query(
-          `INSERT INTO visitor_passes (society_id, unit_id, pass_code_hash, expires_at, created_by)
-           VALUES ($1,$2,$3, now() + make_interval(hours => $4::int), $5)
-           RETURNING id AS "passId", expires_at AS "expiresAt"`,
-          [ctx.societyId, ctx.membership.unitId, hash, hours, ctx.membership.userId],
-        );
-        await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.created', 'visitor_pass', result.rows[0].passId, { hours });
-        return { ...result.rows[0], code };
+        try {
+          const result = await client.query(
+            `INSERT INTO visitor_passes
+              (id, society_id, unit_id, pass_code_hash, expires_at, created_by, visitor_name, purpose, valid_date, is_pre_approved)
+             VALUES ($1,$2,$3,$4, (($5::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata'), $6,$7,$8,$5,true)
+             RETURNING id, valid_date AS "validDate"`,
+            [id, ctx.societyId, ctx.membership.unitId, hash, validDate, ctx.membership.userId, visitorName, purpose],
+          );
+          await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.created', 'visitor_pass', id, { purpose, validDate });
+          const flatNumber = unit.rows[0].flatNumber as string;
+          const societyName = unit.rows[0].societyName as string;
+          return {
+            id: result.rows[0].id, passCode: code,
+            qrPayload: JSON.stringify({ type: 'DIGINEST_VISITOR_PASS', passCode: code }),
+            flatNumber, societyName, visitorName, purpose: purpose[0].toUpperCase() + purpose.slice(1),
+            status: 'PRE_APPROVED', validDate,
+          };
+        } catch (error) {
+          if ((error as { code?: string })?.code !== '23505') throw error;
+        }
       }
       throw new ConflictException('Could not generate a unique pass code; please try again');
     });
   }
 
-  /** Guard enters the code shown by the guest; a valid pass creates an already-approved visitor entry. */
-  async redeemPass(ctx: TenantContext, body: Record<string, unknown>) {
-    requireRole(ctx, GATE_ROLES, 'Only gate staff can redeem passes');
-    const code = typeof body.code === 'string' ? body.code.trim() : '';
-    if (!/^\d{6}$/.test(code)) throw new BadRequestException('Pass code must be 6 digits');
-    const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
-    const rawPhone = optionalText(body.phone, 'Phone', 20);
-    const phone = rawPhone ? normalizeIndianPhone(rawPhone) : rawPhone;
-    if (phone && !PHONE_RE.test(phone)) throw new BadRequestException('Phone must be in +91XXXXXXXXXX format');
-    const entered = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+  /** Verify and atomically redeem a society-scoped pass; the QR never supplies a tenant ID. */
+  async verifyPass(ctx: TenantContext, body: Record<string, unknown>) {
+    requireRole(ctx, GATE_ROLES, 'Only security guards and society admins can verify guest passes');
+    const code = typeof body.passCode === 'string' ? body.passCode.trim() : '';
+    if (!/^\\d{6}$/.test(code)) throw new BadRequestException('Pass code must be 6 digits');
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const pass = await client.query(
-        `SELECT id, unit_id AS "unitId" FROM visitor_passes
-         WHERE society_id = $1 AND pass_code_hash = $2 AND redeemed_at IS NULL AND expires_at > now()
-         FOR UPDATE`,
+        `SELECT p.id, p.unit_id AS "unitId", p.visitor_name AS "visitorName", p.purpose,
+                un.unit_number AS "flatNumber"
+         FROM visitor_passes p
+         JOIN units un ON un.id = p.unit_id AND un.society_id = p.society_id
+         WHERE p.society_id = $1 AND p.pass_code_hash = $2 AND p.is_pre_approved = true
+           AND p.redeemed_at IS NULL AND p.valid_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+         FOR UPDATE OF p`,
         [ctx.societyId, hashPassCode(ctx.societyId, code)],
       );
-      if (!pass.rowCount) throw new NotFoundException('Pass is invalid, expired or already used');
-      const { id: passId, unitId } = pass.rows[0] as { id: string; unitId: string };
+      if (!pass.rowCount) throw new NotFoundException('Pass is invalid, expired, already used, or not valid today');
+      const p = pass.rows[0] as { id: string; unitId: string; visitorName: string; purpose: string; flatNumber: string };
       await client.query(
         `UPDATE visitor_passes SET redeemed_at = now(), redeemed_by = $3 WHERE society_id = $1 AND id = $2`,
-        [ctx.societyId, passId, ctx.membership.userId],
+        [ctx.societyId, p.id, ctx.membership.userId],
       );
       const visitor = await client.query(
-        `INSERT INTO visitors (society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, approval_status, entered_by, decided_at)
-         VALUES ($1,$2,$3,$4,'guest','Pre-approved pass','approved',$5, now())
-         RETURNING id AS "visitorId", unit_id AS "unitId", approval_status AS "approvalStatus", entry_at AS "entryAt"`,
-        [ctx.societyId, unitId, visitorName, phone, ctx.membership.userId],
+        `INSERT INTO visitors (society_id, unit_id, visitor_name, visitor_type, purpose, approval_status, entered_by, decided_at)
+         VALUES ($1,$2,$3,$4,$5,'approved',$6,now())
+         RETURNING id AS "visitorId", entry_at AS "entryAt"`,
+        [ctx.societyId, p.unitId, p.visitorName, p.purpose, p.purpose, ctx.membership.userId],
       );
-      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.redeemed', 'visitor_pass', passId, { visitorId: visitor.rows[0].visitorId });
-      return visitor.rows[0];
+      await client.query(
+        `UPDATE visitor_entries SET status='APPROVED' WHERE society_id=$1 AND id=$2`,
+        [ctx.societyId, p.id],
+      );
+      await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.verified', 'visitor_pass', p.id, { visitorId: visitor.rows[0].visitorId });
+      void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId: p.unitId }, {
+        title: 'Pre-approved visitor checked in',
+        body: `${p.visitorName} has arrived at Flat ${p.flatNumber}.`,
+        data: { type: 'visitor', id: visitor.rows[0].visitorId },
+      });
+      return { id: visitor.rows[0].visitorId, visitorName: p.visitorName, purpose: p.purpose, flatNumber: p.flatNumber, status: 'APPROVED', entryAt: visitor.rows[0].entryAt };
     });
-    void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId: entered.unitId }, {
-      title: `${visitorName} has arrived`, body: 'Entered using your guest pass', data: { type: 'visitor', id: entered.visitorId },
-    });
-    return entered;
   }
 
   private async assertActiveUnit(client: PoolClient, societyId: string, unitId: string): Promise<string> {
