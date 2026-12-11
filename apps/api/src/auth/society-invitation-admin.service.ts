@@ -14,6 +14,7 @@ export class SocietyInvitationAdminService {
     adminUserId: string;
     phoneE164: string;
     roleCode: string;
+    displayName?: string | null;
     unitId?: string | null;
     expiresInDays?: number;
   }): Promise<{ invitationId: string; secret: string; expiresAt: string }> {
@@ -40,10 +41,10 @@ export class SocietyInvitationAdminService {
       }
       const result = await client.query(
         `INSERT INTO society_invitations
-          (society_id, unit_id, phone_e164, role_id, token_hash, expires_at, invited_by)
-         VALUES ($1, $2, $3, $4, $5, now() + ($6::int * interval '1 day'), $7)
+          (society_id, unit_id, phone_e164, role_id, token_hash, expires_at, invited_by, display_name)
+         VALUES ($1, $2, $3, $4, $5, now() + ($6::int * interval '1 day'), $7, $8)
          RETURNING id, expires_at`,
-        [input.societyId, input.unitId ?? null, input.phoneE164, roleId, tokenHash, days, input.adminUserId],
+        [input.societyId, input.unitId ?? null, input.phoneE164, roleId, tokenHash, days, input.adminUserId, input.displayName?.trim() || null],
       );
       return {
         invitationId: result.rows[0].id as string,
