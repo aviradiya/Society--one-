@@ -290,7 +290,7 @@ export class VisitorsService {
   async verifyPass(ctx: TenantContext, body: Record<string, unknown>) {
     requireRole(ctx, GATE_ROLES, 'Only security guards and society admins can verify guest passes');
     const code = typeof body.passCode === 'string' ? body.passCode.trim() : '';
-    if (!/^\\d{6}$/.test(code)) throw new BadRequestException('Pass code must be 6 digits');
+    if (!/^\d{6}$/.test(code)) throw new BadRequestException('Pass code must be 6 digits');
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const pass = await client.query(
         `SELECT p.id, p.unit_id AS "unitId", p.visitor_name AS "visitorName", p.purpose,
