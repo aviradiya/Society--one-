@@ -242,13 +242,11 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
         // Red = not paid, green = paid, orange = paid by UPI and waiting to be checked, grey = cancelled.
         final voided = inv['status'] == 'void';
         final MaterialColor color = voided ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
-        children.add(Card(
+        children.add(AccentCard(
+          accent: color.shade600,
           margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: isAdmin && open ? () => recordPayment(inv) : null,
-            child: Padding(
+          onTap: isAdmin && open ? () => recordPayment(inv) : null,
+          child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -274,7 +272,6 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
                   if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red), onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
                 ]),
             ]),
-          ),
           ),
         ));
       }

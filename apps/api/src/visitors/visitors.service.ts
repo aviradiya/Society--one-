@@ -282,6 +282,34 @@ export class VisitorsService {
   }
 
   /** Backward-compatible alias for the former gate pass endpoint. */
+  /**
+   * Pre-approved guest passes for the caller's flat (residents) or created by the caller (admins).
+   * Read-only: codes are stored hashed, so the code itself is never returned here.
+   */
+  async listPasses(ctx: TenantContext, query: { page?: string; pageSize?: string }) {
+    requireRole(ctx, ['resident', 'society_admin'], 'Only residents and society admins can view guest passes');
+    const { page, pageSize, offset } = pagination(query.page, query.pageSize, 30);
+    return this.tenantDb.withSociety(ctx.societyId, async (client) => {
+      const result = await client.query(
+        `SELECT p.id, p.visitor_name AS "visitorName", p.purpose, to_char(p.valid_date, 'YYYY-MM-DD') AS "validDate",
+                p.redeemed_at AS "redeemedAt", un.unit_number AS "flatNumber",
+                CASE
+                  WHEN p.redeemed_at IS NOT NULL THEN 'USED'
+                  WHEN p.valid_date < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'EXPIRED'
+                  ELSE 'ACTIVE'
+                END AS "status"
+         FROM visitor_passes p
+         LEFT JOIN units un ON un.id = p.unit_id AND un.society_id = p.society_id
+         WHERE p.society_id = $1 AND p.is_pre_approved = true
+           AND (p.created_by = $2::uuid OR ($3::uuid IS NOT NULL AND p.unit_id = $3::uuid))
+         ORDER BY p.valid_date DESC NULLS LAST, p.expires_at DESC
+         LIMIT $4 OFFSET $5`,
+        [ctx.societyId, ctx.membership.userId, ctx.membership.unitId ?? null, pageSize, offset],
+      );
+      return { items: result.rows, page, pageSize };
+    });
+  }
+
   async redeemPass(ctx: TenantContext, body: Record<string, unknown>) {
     return this.verifyPass(ctx, { passCode: body.passCode ?? body.code });
   }

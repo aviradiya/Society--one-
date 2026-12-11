@@ -100,6 +100,41 @@ jobs:
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           echo "DigiNest branded launcher icons installed."
+          # Branded splash: the DigiNest logo centred on white while the app starts.
+          RES=android/app/src/main/res
+          mkdir -p "$RES/drawable-xxxhdpi"
+          cp branding/splash/diginest_splash.png "$RES/drawable-xxxhdpi/diginest_splash.png"
+          for DIR in drawable drawable-v21; do
+            mkdir -p "$RES/$DIR"
+            cat > "$RES/$DIR/launch_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@android:color/white" />
+              <item>
+                  <bitmap android:gravity="center" android:src="@drawable/diginest_splash" />
+              </item>
+          </layer-list>
+          EOF
+          done
+          for DIR in values-v31 values-night-v31; do
+            mkdir -p "$RES/$DIR"
+            cat > "$RES/$DIR/styles.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+                  <item name="android:forceDarkAllowed">false</item>
+                  <item name="android:windowFullscreen">false</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+                  <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+              </style>
+              <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+                  <item name="android:windowBackground">?android:colorBackground</item>
+              </style>
+          </resources>
+          EOF
+          done
+          echo "DigiNest splash screen installed."
 
       # Permanent app signature. Secret ANDROID_SIGNING_KEY = "<password>:<base64 of the .jks keystore>".
       # With it, every build has the same signature, so phones update the app without uninstalling.

@@ -203,7 +203,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                           return Card(
                             child: ListTile(
                               leading: CircleAvatar(child: Icon(icon)),
-                              title: Text(v['vehicleNumber']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                              title: Align(alignment: Alignment.centerLeft, child: PlateBadge(v['vehicleNumber']?.toString() ?? '')),
                               subtitle: Text('Flat ${v['flatNumber'] ?? ''} · ${v['ownerName'] ?? ''}'),
                               trailing: Wrap(
                                 children: [

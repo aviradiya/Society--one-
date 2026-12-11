@@ -57,7 +57,7 @@ class _GateScreenState extends State<GateScreen> {
           ? const Text('No vehicles found.')
           : ListView(shrinkWrap: true, children: [for (final v in items) ListTile(
               leading: Icon(v['vehicleType'] == 'CAR' ? Icons.directions_car : v['vehicleType'] == 'BIKE' ? Icons.two_wheeler : Icons.electric_car),
-              title: Text('${v['vehicleNumber']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              title: Align(alignment: Alignment.centerLeft, child: PlateBadge('${v['vehicleNumber']}')),
               subtitle: Text('Flat ${v['flatNumber']} · ${v['ownerName']}'),
               trailing: IconButton(icon: const Icon(Icons.call, color: Colors.green), onPressed: () async {
                 final uri = Uri(scheme: 'tel', path: v['phoneNumber']?.toString() ?? '');

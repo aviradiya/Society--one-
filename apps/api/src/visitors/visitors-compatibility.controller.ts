@@ -77,6 +77,11 @@ export class VisitorsCompatibilityController {
     };
   }
 
+  @Get('passes')
+  passes(@Req() req: TenantRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.visitors.listPasses(tenantContext(req), { page, pageSize });
+  }
+
   @Post('pre-approve')
   preApprove(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
     return this.visitors.createPass(tenantContext(req), body ?? {});

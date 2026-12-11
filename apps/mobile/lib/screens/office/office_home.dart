@@ -9,7 +9,8 @@ import 'accounts.dart';
 import 'members.dart';
 import '../rules.dart';
 import '../gate.dart';
-import '../resident_home.dart';
+import '../guest_passes.dart';
+import '../../theme.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -89,8 +90,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
             minimumSize: const Size(0, 58),
-            foregroundColor: const Color(0xFF244E9A),
-            side: const BorderSide(color: Color(0xFFD5DCE8)),
+            foregroundColor: brandBlue,
+            side: const BorderSide(color: cardBorder),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -119,7 +120,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF16336B), Color(0xFF244E9A), Color(0xFF3A6FD0)]),
+          gradient: brandGradient,
+          boxShadow: const [BoxShadow(color: Color(0x332563EB), blurRadius: 18, offset: Offset(0, 8))],
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -153,7 +155,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Row(children: [
-                Icon(Icons.door_front_door_outlined, color: Color(0xFF244E9A)),
+                Icon(Icons.door_front_door_outlined, color: brandBlue),
                 SizedBox(width: 8),
                 Text('Visitor Entry', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ]),
@@ -162,18 +164,20 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 48)),
                   onPressed: () => _openQuickAction(const GuardGateScreen(), 'Visitor Entry'),
-                  icon: const Icon(Icons.login),
-                  label: const Text('Gate Entry'),
+                  icon: const Icon(Icons.login, size: 20),
+                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Gate Entry', maxLines: 1, softWrap: false)),
                 )),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(child: FilledButton.icon(
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 48)),
                   onPressed: () => _openQuickAction(
-                    ResidentHomeScreen(membership: widget.membership, goTo: (_) {}),
+                    GuestPassesScreen(membership: widget.membership),
                     'Pre-Approve Guest',
                   ),
-                  icon: const Icon(Icons.qr_code_2),
-                  label: const Text('Pre-Approve'),
+                  icon: const Icon(Icons.qr_code_2, size: 20),
+                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Pre-Approve', maxLines: 1, softWrap: false)),
                 )),
               ]),
             ]),
@@ -203,7 +207,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
       if (s != null) {
         final net = (s['netPaise'] as num?) ?? 0;
         children.add(StatGrid(children: [
-          StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: const Color(0xFF244E9A)),
+          StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: brandBlue),
           StatBox(label: tr(context, 'Collected'), value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
           StatBox(label: tr(context, 'Expenses'), value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: Colors.purple.shade400),
           StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,

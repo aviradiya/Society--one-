@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'localization.dart';
 
 import 'api.dart';
+import 'theme.dart';
 
 void showMessage(BuildContext context, String text) {
   // Inside a bottom sheet the snack bar appears behind the sheet, so a missing field
@@ -126,4 +127,72 @@ Future<String?> askText(BuildContext context, String title, {String hint = '', T
       ],
     ),
   );
+}
+
+/// Elevated white card with a coloured status bar down its left edge
+/// (red = to pay, green = paid, orange = waiting, grey = cancelled).
+class AccentCard extends StatelessWidget {
+  const AccentCard({super.key, required this.accent, required this.child, this.margin = const EdgeInsets.fromLTRB(12, 8, 12, 0), this.onTap});
+  final Color accent;
+  final Widget child;
+  final EdgeInsetsGeometry margin;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin,
+      decoration: elevatedCardDecoration(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Material(
+          color: Colors.white,
+          child: InkWell(
+            onTap: onTap,
+            // Stack (not IntrinsicHeight) so children such as QR codes that use LayoutBuilder still work.
+            child: Stack(fit: StackFit.passthrough, children: [
+              Padding(padding: const EdgeInsets.only(left: 5), child: child),
+              Positioned(left: 0, top: 0, bottom: 0, width: 5, child: ColoredBox(color: accent)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "gj 05 ad 1414" / "GJ05AD1414" → "GJ05AD 1414" (Indian number-plate layout, one line).
+String formatPlate(String raw) {
+  final compact = raw.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  final match = RegExp(r'^([A-Z]{2}\d{1,2}[A-Z]{0,3})(\d{1,4})$').firstMatch(compact);
+  if (match == null) return compact.isEmpty ? raw.trim().toUpperCase() : compact;
+  return '${match.group(1)} ${match.group(2)}';
+}
+
+/// Single-line licence-plate badge: white plate, dark border, bold monospace.
+class PlateBadge extends StatelessWidget {
+  const PlateBadge(this.number, {super.key, this.fontSize = 15});
+  final String number;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFF0F172A), width: 1.6),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          formatPlate(number),
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: fontSize, letterSpacing: 1.2, color: const Color(0xFF0F172A)),
+        ),
+      ),
+    );
+  }
 }

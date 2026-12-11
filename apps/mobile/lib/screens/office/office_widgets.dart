@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets.dart' show sheetBottom;
+import '../../theme.dart';
 
 /// Shared helpers for the Society Office (admin / committee) screens.
 
@@ -70,7 +71,7 @@ class SectionTitle extends StatelessWidget {
 
 /// Small number box used on the office dashboard: coloured icon, label and amount.
 class StatBox extends StatelessWidget {
-  const StatBox({super.key, required this.label, required this.value, this.note, this.color, this.icon = Icons.insights, this.accent = const Color(0xFF244E9A)});
+  const StatBox({super.key, required this.label, required this.value, this.note, this.color, this.icon = Icons.insights, this.accent = brandBlue});
   final String label;
   final String value;
   final String? note;
@@ -116,8 +117,9 @@ class OfficeBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF16336B), Color(0xFF244E9A), Color(0xFF3A6FD0)]),
+        gradient: brandGradient,
         borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Color(0x332563EB), blurRadius: 18, offset: Offset(0, 8))],
       ),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

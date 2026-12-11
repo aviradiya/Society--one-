@@ -1,29 +1,65 @@
 import 'package:flutter/material.dart';
 
-/// Society One look: deep blue brand, soft background, rounded cards.
-const brandBlue = Color(0xFF244E9A);
-const brandDeep = Color(0xFF16336B);
-const brandTeal = Color(0xFF1E9C8A);
-const pageBackground = Color(0xFFF3F6FB);
+/// DigiNest look: deep royal indigo brand, soft cool-gray background, elevated white cards.
+const brandDeep = Color(0xFF1E3A8A);
+const brandBlue = Color(0xFF1E40AF);
+const brandBright = Color(0xFF2563EB);
+const brandTeal = Color(0xFF0F9F8A);
+const pageBackground = Color(0xFFF4F6FA);
+const cardBorder = Color(0xFFE2E8F0);
+const textMuted = Color(0xFF64748B);
 
 const brandGradient = LinearGradient(
-  colors: [brandDeep, brandBlue, Color(0xFF3A6FD0)],
+  colors: [brandDeep, brandBright],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );
 
+/// Soft ambient shadow used under every white card.
+const cardShadow = [
+  BoxShadow(color: Color(0x0F0F172A), blurRadius: 18, offset: Offset(0, 6)),
+  BoxShadow(color: Color(0x0A0F172A), blurRadius: 3, offset: Offset(0, 1)),
+];
+
+/// White, rounded (16), thin cool border, ambient shadow.
+BoxDecoration elevatedCardDecoration({Color color = Colors.white}) => BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: cardBorder),
+      boxShadow: cardShadow,
+    );
+
 ThemeData buildAppTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brandBlue, primary: brandBlue, secondary: brandTeal, surface: Colors.white);
-  final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final scheme = ColorScheme.fromSeed(seedColor: brandBlue, primary: brandBlue, secondary: brandTeal, surface: Colors.white, surfaceTint: Colors.transparent);
+  final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: pageBackground,
-    appBarTheme: const AppBarTheme(backgroundColor: brandBlue, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
+    appBarTheme: const AppBarTheme(backgroundColor: brandDeep, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
     cardTheme: CardThemeData(
       color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE3E8F2))),
+      surfaceTintColor: Colors.transparent,
+      elevation: 2,
+      shadowColor: const Color(0x330F172A),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: cardBorder)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF0F172A),
+      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(minimumSize: const Size(0, 50), shape: rounded, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -34,9 +70,9 @@ ThemeData buildAppTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFD5DCE8))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: brandBlue, width: 2)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: cardBorder)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: brandBright, width: 2)),
     ),
     chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
     navigationBarTheme: NavigationBarThemeData(
@@ -46,13 +82,13 @@ ThemeData buildAppTheme() {
       labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
             fontSize: 10,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? brandBlue : const Color(0xFF5B6475),
+            color: states.contains(WidgetState.selected) ? brandBlue : textMuted,
           )),
       iconTheme: WidgetStateProperty.resolveWith((states) =>
-          IconThemeData(color: states.contains(WidgetState.selected) ? brandBlue : const Color(0xFF5B6475))),
+          IconThemeData(color: states.contains(WidgetState.selected) ? brandBlue : textMuted)),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: brandBlue, foregroundColor: Colors.white),
-    dividerTheme: const DividerThemeData(color: Color(0xFFE3E8F2)),
+    dividerTheme: const DividerThemeData(color: cardBorder),
   );
 }
 

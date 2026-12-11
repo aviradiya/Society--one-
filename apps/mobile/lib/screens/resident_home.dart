@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
 import 'about.dart';
@@ -10,10 +8,11 @@ import 'vehicles.dart';
 import 'amenity_bookings.dart';
 import 'rules.dart';
 import 'office/accounts.dart';
-import 'office/more.dart' show UpiSettingsScreen;
+import 'guest_passes.dart';
 import '../localization.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
+import '../theme.dart';
 import 'office/office_widgets.dart' show monthLabelTr;
 
 /// Opens a screen with its own top bar (used for Notices and Voting, which live under "More").
@@ -106,13 +105,9 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   }
 
   Widget _card({required IconData icon, required Color color, required String title, required List<Widget> children, Color? background, Color? borderColor}) {
-    return Card(
+    return AccentCard(
+      accent: borderColor ?? color,
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-      color: background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: borderColor == null ? BorderSide.none : BorderSide(color: borderColor, width: 1.8),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -211,79 +206,8 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     );
   }
 
-  Future<void> _createGuestPass() async {
-    final name = TextEditingController();
-    String purpose = 'Guest';
-    final flat = TextEditingController();
-    bool sending = false;
-    final pass = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context, isScrollControlled: true, useSafeArea: true,
-      builder: (sheetContext) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.viewInsetsOf(ctx).bottom + 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Pre-Approve Guest', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Visitor name *')),
-          if (widget.membership.role == 'society_admin') ...[
-            const SizedBox(height: 12),
-            TextField(controller: flat, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Flat number *', hintText: 'e.g. A-101')),
-          ],
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: purpose, decoration: const InputDecoration(labelText: 'Purpose'),
-            items: const ['Guest', 'Delivery', 'Cab', 'Service'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-            onChanged: (v) => setSheet(() => purpose = v ?? 'Guest'),
-          ),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: sending ? null : () async {
-              if (name.text.trim().isEmpty) { showMessage(ctx, 'Enter visitor name'); return; }
-              if (widget.membership.role == 'society_admin' && flat.text.trim().isEmpty) { showMessage(ctx, 'Enter flat number'); return; }
-              setSheet(() => sending = true);
-              try {
-                final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/pre-approve', {
-                  'visitorName': name.text.trim(), 'purpose': purpose,
-                  if (widget.membership.role == 'society_admin') 'flatNumber': flat.text.trim(),
-                }) as Map);
-                if (ctx.mounted) Navigator.pop(ctx, result);
-              } catch (e) {
-                if (ctx.mounted) { showMessage(ctx, 'Could not create pass: $e'); setSheet(() => sending = false); }
-              }
-            },
-            icon: const Icon(Icons.qr_code_2), label: Text(sending ? 'Creating…' : 'Generate QR Pass'),
-          ),
-        ]),
-      )),
-    );
-    name.dispose();
-    flat.dispose();
-    if (pass == null || !mounted) return;
-    final shareText = 'DigiNest Visitor Pass\nSociety: ${widget.membership.societyName}\nFlat: ${pass['flatNumber']}\nVisitor: ${pass['visitorName']}\nPurpose: ${pass['purpose']}\nPass Code: ${pass['passCode']}\nShow this QR / code at the society gate. Valid: today.';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Visitor QR Pass'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.membership.societyName, style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text('Flat ${pass['flatNumber']}'),
-          const SizedBox(height: 12),
-          QrImageView(data: pass['qrPayload'] as String, size: 190, backgroundColor: Colors.white),
-          const SizedBox(height: 8),
-          const Text('6-DIGIT PASS CODE', style: TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
-          Text('${pass['passCode']}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, letterSpacing: 5)),
-          Text('${pass['visitorName']} · ${pass['purpose']}'),
-          const SizedBox(height: 8),
-          const Text('Show this QR code or pass code to the security guard. Valid today only.', textAlign: TextAlign.center),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-          FilledButton.icon(
-            onPressed: () => Share.share(shareText, subject: 'DigiNest Visitor Pass'),
-            icon: const Icon(Icons.share), label: const Text('Share Pass on WhatsApp'),
-          ),
-        ],
-      ),
-    );
+  void _openGuestPasses() {
+    openResidentPage(context, 'Pre-Approve Guest', GuestPassesScreen(membership: widget.membership));
   }
 
   Widget _billCard() {
@@ -331,9 +255,9 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       onRefresh: refresh,
       child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         for (final v in waitingVisitors) _visitorCard(v),
-        Card(margin: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: ListTile(leading: const CircleAvatar(child: Icon(Icons.qr_code_2)), title: const Text('+ Pre-Approve Guest', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('Create a QR pass for an expected visitor'), trailing: const Icon(Icons.chevron_right), onTap: _createGuestPass)),
+        Card(margin: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: ListTile(leading: const CircleAvatar(child: Icon(Icons.qr_code_2)), title: const Text('+ Pre-Approve Guest', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('Create a QR pass for an expected visitor'), trailing: const Icon(Icons.chevron_right), onTap: _openGuestPasses)),
         _billCard(),
-        _card(icon: Icons.menu_book_outlined, color: const Color(0xFF244E9A), title: 'Society Rules & Documents', children: [
+        _card(icon: Icons.menu_book_outlined, color: brandBlue, title: 'Society Rules & Documents', children: [
           const Text('View parking, maintenance, gate security and other society guidelines.'),
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
@@ -350,7 +274,6 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
 class ResidentMoreScreen extends StatelessWidget {
   const ResidentMoreScreen({super.key, required this.membership});
   final Membership membership;
-  bool get isAdmin => membership.role == 'society_admin';
   bool get isSuperAdmin => membership.role.toUpperCase() == 'SUPER_ADMIN';
 
   @override
@@ -384,10 +307,6 @@ class ResidentMoreScreen extends StatelessWidget {
           onTap: () => showDigiNestAbout(context),
         ),
       ),
-      if (isAdmin) ...[
-        const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 4), child: Text('Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
-        tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
-      ],
     ]);
   }
 }

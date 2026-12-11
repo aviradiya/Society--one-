@@ -32,9 +32,9 @@ class _BillsScreenState extends State<BillsScreen> {
         final open = payable > 0 && inv['status'] != 'void';
         // Red = still to pay, green = paid, orange = paid by UPI and waiting for the office.
         final MaterialColor color = inv['status'] == 'void' ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
-        return Card(
+        return AccentCard(
+          accent: color.shade600,
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: color.shade300, width: 1.5)),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
