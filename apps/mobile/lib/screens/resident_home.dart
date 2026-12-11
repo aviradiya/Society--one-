@@ -214,6 +214,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   Future<void> _createGuestPass() async {
     final name = TextEditingController();
     String purpose = 'Guest';
+    final flat = TextEditingController();
     bool sending = false;
     final pass = await showModalBottomSheet<Map<String, dynamic>>(
       context: context, isScrollControlled: true, useSafeArea: true,
@@ -223,6 +224,10 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
           const Text('Pre-Approve Guest', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Visitor name *')),
+          if (widget.membership.role == 'society_admin') ...[
+            const SizedBox(height: 12),
+            TextField(controller: flat, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Flat number *', hintText: 'e.g. A-101')),
+          ],
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: purpose, decoration: const InputDecoration(labelText: 'Purpose'),
@@ -233,10 +238,12 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
           FilledButton.icon(
             onPressed: sending ? null : () async {
               if (name.text.trim().isEmpty) { showMessage(ctx, 'Enter visitor name'); return; }
+              if (widget.membership.role == 'society_admin' && flat.text.trim().isEmpty) { showMessage(ctx, 'Enter flat number'); return; }
               setSheet(() => sending = true);
               try {
                 final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/pre-approve', {
                   'visitorName': name.text.trim(), 'purpose': purpose,
+                  if (widget.membership.role == 'society_admin') 'flatNumber': flat.text.trim(),
                 }) as Map);
                 if (ctx.mounted) Navigator.pop(ctx, result);
               } catch (e) {
@@ -249,6 +256,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       )),
     );
     name.dispose();
+    flat.dispose();
     if (pass == null || !mounted) return;
     final shareText = 'DigiNest Visitor Pass\nSociety: ${widget.membership.societyName}\nFlat: ${pass['flatNumber']}\nVisitor: ${pass['visitorName']}\nPurpose: ${pass['purpose']}\nPass Code: ${pass['passCode']}\nShow this QR / code at the society gate. Valid: today.';
     await showDialog<void>(
