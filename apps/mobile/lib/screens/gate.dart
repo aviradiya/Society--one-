@@ -125,7 +125,7 @@ class _GateScreenState extends State<GateScreen> {
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 16, 20, sheetBottom(ctx) + 20),
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('New gate entry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Row(children: [Icon(Icons.security, color: Color(0xFF1E40AF)), SizedBox(width: 8), Text('Security Gate · New Visitor Entry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))]),
             const SizedBox(height: 12),
             GestureDetector(
               onTap: takePhoto,
