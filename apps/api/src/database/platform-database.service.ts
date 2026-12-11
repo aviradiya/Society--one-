@@ -43,6 +43,35 @@ export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
     // the corresponding object is actually missing; the owner-run migration handles that case.
     if (!visitorColumn.rowCount) await this.pool.query(`ALTER TABLE visitors ADD COLUMN vehicle_number VARCHAR(32)`);
     if (!invitationColumn.rowCount) await this.pool.query(`ALTER TABLE society_invitations ADD COLUMN display_name VARCHAR(160)`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS visitor_passes (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+      unit_id UUID NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+      pass_code_hash VARCHAR(64) NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_by UUID NOT NULL REFERENCES users(id),
+      redeemed_at TIMESTAMPTZ,
+      redeemed_by UUID REFERENCES users(id),
+      visitor_name VARCHAR(160),
+      purpose VARCHAR(16),
+      valid_date DATE,
+      is_pre_approved BOOLEAN NOT NULL DEFAULT false
+    )`);
+    await this.pool.query(`ALTER TABLE visitor_passes
+      ADD COLUMN IF NOT EXISTS visitor_name VARCHAR(160),
+      ADD COLUMN IF NOT EXISTS purpose VARCHAR(16),
+      ADD COLUMN IF NOT EXISTS valid_date DATE,
+      ADD COLUMN IF NOT EXISTS is_pre_approved BOOLEAN NOT NULL DEFAULT false`);
+    await this.pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS visitor_passes_society_hash_uq
+      ON visitor_passes(society_id, pass_code_hash)`);
+    await this.pool.query(`CREATE INDEX IF NOT EXISTS visitor_passes_valid_today_idx
+      ON visitor_passes(society_id, valid_date) WHERE is_pre_approved = true AND redeemed_at IS NULL`);
+    await this.pool.query(`ALTER TABLE visitor_passes ENABLE ROW LEVEL SECURITY`);
+    await this.pool.query(`ALTER TABLE visitor_passes FORCE ROW LEVEL SECURITY`);
+    const passPolicy = await this.pool.query(`SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='visitor_passes' AND policyname='visitor_passes_tenant_isolation'`);
+    if (!passPolicy.rowCount) await this.pool.query(`CREATE POLICY visitor_passes_tenant_isolation ON visitor_passes
+      USING (society_id = NULLIF(current_setting('app.current_society_id', true), '')::uuid)
+      WITH CHECK (society_id = NULLIF(current_setting('app.current_society_id', true), '')::uuid)`);
     if (!table.rowCount) {
       await this.pool.query(`CREATE TABLE visitor_entries (
         id UUID PRIMARY KEY,
