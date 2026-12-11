@@ -268,6 +268,11 @@ export class VisitorsService {
     });
   }
 
+  /** Backward-compatible alias for the former gate pass endpoint. */
+  async redeemPass(ctx: TenantContext, body: Record<string, unknown>) {
+    return this.verifyPass(ctx, { passCode: body.passCode ?? body.code });
+  }
+
   /** Verify and atomically redeem a society-scoped pass; the QR never supplies a tenant ID. */
   async verifyPass(ctx: TenantContext, body: Record<string, unknown>) {
     requireRole(ctx, GATE_ROLES, 'Only security guards and society admins can verify guest passes');
