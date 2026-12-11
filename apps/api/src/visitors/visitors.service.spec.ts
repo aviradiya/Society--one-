@@ -18,7 +18,7 @@ describe('VisitorsService', () => {
     expect(result.approvalStatus).toBe('pending');
     expect(result.photoSaved).toBe(false);
     const insert = calls.find((c) => c.sql.includes('INSERT INTO visitors'))!;
-    expect(insert.params.slice(1)).toEqual([SOCIETY_ID, UNIT_ID, 'Ravi', '+919876543210', 'guest', 'Plumber', null, USER_ID]);
+    expect(insert.params.slice(1)).toEqual([SOCIETY_ID, UNIT_ID, 'Ravi', '+919876543210', 'guest', 'Plumber', null, null, USER_ID]);
   });
 
   it('rejects a badly formatted visitor phone', async () => {
