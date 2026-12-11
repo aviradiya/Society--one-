@@ -270,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final m = widget.membership;
     final tabs = m.isGuard
         ? <(String, IconData, Widget)>[
-            ('Visitor Entry', Icons.door_front_door_outlined, const GateScreen()),
+            ('Visitor Entry', Icons.door_front_door_outlined, const GuardGateScreen()),
           ]
         : m.isOffice
         // Society office (admin / committee): everything the web panel did, inside the app.
@@ -299,7 +299,15 @@ class _HomeScreenState extends State<HomeScreen> {
         leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo(size: 40)),
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(m.societyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member')), style: const TextStyle(fontSize: 13)),
+          if (m.isGuard)
+            Container(
+              margin: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white70)),
+              child: const Text('SECURITY GATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.7)),
+            )
+          else
+            Text(m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member')), style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
           IconButton(
