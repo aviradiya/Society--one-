@@ -37,7 +37,7 @@ describe('visitor photos', () => {
     const [key] = [...store.saved.keys()];
     expect(key).toMatch(new RegExp(`^societies/${SOCIETY_ID}/visitors/[0-9a-f-]{36}\\.jpeg$`));
     const insert = calls.find((c) => c.sql.includes('INSERT INTO visitors'))!;
-    expect(insert.params[7]).toBe(key);
+    expect(insert.params[8]).toBe(key);
     expect(calls.some((c) => c.sql.includes('INSERT INTO file_metadata'))).toBe(true);
   });
 
