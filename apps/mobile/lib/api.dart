@@ -27,7 +27,7 @@ class Membership {
   String? get unitNumber => json['unitNumber'] as String?;
   String? get unitId => json['unitId'] as String?;
   String? get name => json['name'] as String?;
-  bool get isGuard => role == 'guard';
+  bool get isGuard => role == 'SECURITY_GUARD' || role == 'guard';
   bool get isOffice => role == 'society_admin' || role == 'committee_member';
 }
 
