@@ -229,6 +229,44 @@ jobs:
             --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
           ls -la build/app/outputs/flutter-apk/
 
+      # Google Play upload file: one signed .aab (Play builds the per-phone APKs from it).
+      # Signed with the permanent DigiNest key, which Play App Signing uses as the upload key.
+      - name: Build signed Play Store bundle (AAB)
+        run: |
+          if [ -z "${SO_KEY_PASSWORD:-}" ]; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::No signing key on this pull request; Play Store bundle skipped."
+              exit 0
+            fi
+            echo "::error::ANDROID_SIGNING_KEY is missing. A Play Store bundle must use the permanent key."
+            exit 1
+          fi
+          flutter build appbundle --release \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define-from-file=config/prod.json \
+            --dart-define=API_BASE_URL=https://society-one-api.onrender.com/api/v1 \
+            --dart-define=BUILD_COMMIT="$GITHUB_SHA" \
+            --dart-define=BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
+            --dart-define=BUILD_DATE="$(date -u +'%Y-%m-%d %H:%M UTC')"
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -f "$AAB"
+          # Refuse to hand out a bundle that is unsigned or signed with the debug key (Play rejects it).
+          jarsigner -verify "$AAB" > /dev/null || { echo "::error::The bundle is not signed."; exit 1; }
+          CERT=$(keytool -printcert -jarfile "$AAB")
+          if echo "$CERT" | grep -q "CN=Android Debug"; then echo "::error::The bundle is signed with the debug key."; exit 1; fi
+          echo "Upload certificate (add these to Firebase if Play asks):"
+          echo "$CERT" | grep -E "Owner:|SHA1:|SHA256:"
+          mkdir -p play
+          cp "$AAB" "play/diginest-${GITHUB_RUN_NUMBER}.aab"
+          ls -la play/
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('apps/mobile/play/*.aab') != ''
+        with:
+          name: diginest-play-store-aab
+          path: apps/mobile/play/*.aab
+          retention-days: 90
+
       - uses: actions/upload-artifact@v4
         with:
           name: diginest-android-apk
