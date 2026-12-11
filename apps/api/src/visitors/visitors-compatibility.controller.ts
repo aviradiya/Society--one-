@@ -77,6 +77,16 @@ export class VisitorsCompatibilityController {
     };
   }
 
+  @Post('pre-approve')
+  preApprove(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
+    return this.visitors.createPass(tenantContext(req), body ?? {});
+  }
+
+  @Post('verify-pass')
+  verifyPass(@Req() req: TenantRequest, @Body() body: Record<string, unknown>) {
+    return this.visitors.verifyPass(tenantContext(req), body ?? {});
+  }
+
   @Patch(':id/respond')
   respond(@Req() req: TenantRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     requireRole(tenantContext(req), ['resident', 'society_admin'], 'Only residents and society admins can respond to visitor approvals');
