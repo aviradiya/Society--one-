@@ -33,7 +33,7 @@ export class InvitationOnboardingService {
     const tokenHash = InvitationOnboardingService.hashSecret(secret);
     return this.tenantDb.withInvitationToken(tokenHash, async (client, societyId) => {
       const found = await client.query(
-        `SELECT id, phone_e164, role_id, unit_id, expires_at, redeemed_at, revoked_at
+        `SELECT id, phone_e164, role_id, unit_id, display_name, expires_at, redeemed_at, revoked_at
          FROM society_invitations
          WHERE token_hash = $1 AND society_id = $2
          FOR UPDATE`,
@@ -57,7 +57,7 @@ export class InvitationOnboardingService {
                email = COALESCE(EXCLUDED.email, users.email)
            WHERE users.phone_e164 = EXCLUDED.phone_e164
          RETURNING id`,
-        [uid, phone, firebaseUser.name ?? null, firebaseUser.email ?? null],
+        [uid, phone, invitation.display_name ?? firebaseUser.name ?? null, firebaseUser.email ?? null],
       );
       const userId = userResult.rows[0]?.id as string | undefined;
       if (!userId) throw new UnauthorizedException('Firebase account does not match the registered member');
