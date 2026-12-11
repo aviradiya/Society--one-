@@ -104,7 +104,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     _loadVisitors();
   }
 
-  Widget _card({required IconData icon, required Color color, required String title, required List<Widget> children, Color? background, Color? borderColor}) {
+  Widget _card({required IconData icon, required Color color, required String title, required List<Widget> children, Color? borderColor}) {
     return AccentCard(
       accent: borderColor ?? color,
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),

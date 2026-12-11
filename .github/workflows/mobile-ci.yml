@@ -87,6 +87,10 @@ jobs:
           # Let the app open UPI apps (GPay, PhonePe, Paytm, BHIM) on Android 11+.
           grep -q 'android:scheme="upi"' "$MANIFEST" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="upi"/>\n        </intent>\n    </queries>\n</manifest>#' "$MANIFEST"
           grep -n "upi\|INTERNET" "$MANIFEST"
+          # Some phones' GPUs repaint stale screen parts with Flutter's Impeller renderer
+          # (bottom of a list drawn twice). Use the stable Skia renderer instead.
+          grep -q "EnableImpeller" "$MANIFEST" || sed -i 's#</application>#    <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n    </application>#' "$MANIFEST"
+          grep -n "EnableImpeller" "$MANIFEST"
           # Show DigiNest under the app icon and in the installer.
           sed -i 's/android:label="society_one"/android:label="DigiNest"/' "$MANIFEST"
           grep -n 'android:label' "$MANIFEST"
