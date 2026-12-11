@@ -12,6 +12,11 @@ class JoinScreen extends StatefulWidget {
   const JoinScreen({super.key, required this.onJoined, required this.onLogout});
   final VoidCallback onJoined;
   final VoidCallback onLogout;
+
+  /// Tests start each run as a fresh app start.
+  @visibleForTesting
+  static void resetAutoOpen() => _JoinScreenState._autoOpened = false;
+
   @override
   State<JoinScreen> createState() => _JoinScreenState();
 }
@@ -20,10 +25,6 @@ class _JoinScreenState extends State<JoinScreen> {
   // Open automatically only once per app start, so a society that then refuses access
   // (e.g. paused) shows the choices instead of trying again and again.
   static bool _autoOpened = false;
-
-  /// Tests start each run as a fresh app start.
-  @visibleForTesting
-  static void resetAutoOpen() => _autoOpened = false;
 
   final code = TextEditingController();
   final societyId = TextEditingController();
