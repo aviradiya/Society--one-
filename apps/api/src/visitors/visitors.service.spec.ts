@@ -67,29 +67,33 @@ describe('VisitorsService', () => {
   });
 
   it('creates a 6-digit pass and stores only its hash', async () => {
-    const { db, calls } = fakeDb([[/INSERT INTO visitor_passes/, { rows: [{ passId: ROW_ID }] }]]);
-    const result = await new VisitorsService(db).createPass(ctx('resident'), { validHours: 4 });
-    expect(result.code).toMatch(/^\d{6}$/);
+    const { db, calls } = fakeDb([
+      [/SELECT un.unit_number AS "flatNumber"/, { rows: [{ flatNumber: 'A-101', societyName: 'Demo Society' }] }],
+      [/INSERT INTO visitor_passes/, { rows: [{ id: ROW_ID, validDate: '2026-12-11' }] }],
+    ]);
+    const result = await new VisitorsService(db).createPass(ctx('resident'), { visitorName: 'Asha', purpose: 'guest' });
+    expect(result.passCode).toMatch(/^\d{6}$/);
+    expect(result.qrPayload).toContain(result.passCode);
     const insert = calls.find((c) => c.sql.includes('INSERT INTO visitor_passes'))!;
-    expect(insert.params[2]).toBe(hashPassCode(SOCIETY_ID, result.code));
-    expect(insert.params).not.toContain(result.code);
+    expect(insert.params[3]).toBe(hashPassCode(SOCIETY_ID, result.passCode));
+    expect(insert.params).not.toContain(result.passCode);
   });
 
   it('rejects an invalid pass code at the gate', async () => {
     const { db } = fakeDb();
-    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' }))
+    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { passCode: '123456' }))
       .rejects.toBeInstanceOf(NotFoundException);
-    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { code: '12ab', visitorName: 'Asha' }))
+    await expect(new VisitorsService(db).redeemPass(ctx('guard', null), { passCode: '12ab' }))
       .rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('turns a valid pass into an approved visitor', async () => {
     const { db } = fakeDb([
-      [/FROM visitor_passes/, { rows: [{ id: ROW_ID, unitId: UNIT_ID }] }],
-      [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, unitId: UNIT_ID, approvalStatus: 'approved' }] }],
+      [/FROM visitor_passes/, { rows: [{ id: ROW_ID, unitId: UNIT_ID, visitorName: 'Asha', purpose: 'guest', flatNumber: 'A-101' }] }],
+      [/INSERT INTO visitors/, { rows: [{ visitorId: ROW_ID, entryAt: new Date().toISOString() }] }],
     ]);
-    const result = await new VisitorsService(db).redeemPass(ctx('guard', null), { code: '123456', visitorName: 'Asha' });
-    expect(result.approvalStatus).toBe('approved');
+    const result = await new VisitorsService(db).redeemPass(ctx('guard', null), { passCode: '123456' });
+    expect(result.status).toBe('APPROVED');
   });
 });
 
