@@ -1177,7 +1177,7 @@ const _translations = <String, Map<String, String>>{
 
 String tr(BuildContext context, String english) {
   final language = Localizations.localeOf(context).languageCode;
-  return _translations[language]?[english] ?? _visitorTranslations[language]?[english] ?? english;
+  return _labelOverrides[language]?[english] ?? _translations[language]?[english] ?? _visitorTranslations[language]?[english] ?? english;
 }
 
 /// Visitor Entry, Gate Entry, Pre-Approve Guest and guard gate screens.
@@ -1457,5 +1457,50 @@ const _visitorTranslations = <String, Map<String, String>>{
     'SECURITY GATE': 'सुरक्षा गेट',
     'Society Rules & Documents': 'सोसायटीचे नियम व कागदपत्रे',
     'Parking, maintenance, gate security and other guidelines': 'पार्किंग, देखभाल, गेट सुरक्षा व इतर नियम',
+  },
+};
+
+/// Societies have flats and bungalows / row-houses: these labels win over every other table
+/// (English included). Only on-screen words change; API keys stay flat_number / flatNumber.
+const _labelOverrides = <String, Map<String, String>>{
+  'en': {
+    'Flats & Members': 'Flats / Houses & Members',
+    'Flats': 'Flats / Houses',
+    'No flat': 'No flat / house',
+    'Flat': 'Flat / House No.',
+    'Flat number': 'Flat / House No.',
+    'Flat number *': 'Flat / House No. *',
+    'Flat / house number *': 'Flat / House No. *',
+    'Flat numbers': 'Flat / House numbers',
+  },
+  'gu': {
+    'Flats & Members': 'ફ્લેટ / મકાન અને સભ્યો',
+    'Flats': 'ફ્લેટ / મકાન',
+    'No flat': 'કોઈ ફ્લેટ / મકાન નહીં',
+    'Flat': 'ફ્લેટ / મકાન નં.',
+    'Flat number': 'ફ્લેટ / મકાન નં.',
+    'Flat number *': 'ફ્લેટ / મકાન નં. *',
+    'Flat / house number *': 'ફ્લેટ / મકાન નં. *',
+    'Flat numbers': 'ફ્લેટ / મકાન નંબરો',
+  },
+  'hi': {
+    'Flats & Members': 'फ्लैट / मकान और सदस्य',
+    'Flats': 'फ्लैट / मकान',
+    'No flat': 'कोई फ्लैट / मकान नहीं',
+    'Flat': 'फ्लैट / मकान नं.',
+    'Flat number': 'फ्लैट / मकान नं.',
+    'Flat number *': 'फ्लैट / मकान नं. *',
+    'Flat / house number *': 'फ्लैट / मकान नं. *',
+    'Flat numbers': 'फ्लैट / मकान नंबर',
+  },
+  'mr': {
+    'Flats & Members': 'फ्लॅट / घरे व सदस्य',
+    'Flats': 'फ्लॅट / घरे',
+    'No flat': 'फ्लॅट / घर नाही',
+    'Flat': 'फ्लॅट / घर क्र.',
+    'Flat number': 'फ्लॅट / घर क्र.',
+    'Flat number *': 'फ्लॅट / घर क्र. *',
+    'Flat / house number *': 'फ्लॅट / घर क्र. *',
+    'Flat numbers': 'फ्लॅट / घर क्रमांक',
   },
 };

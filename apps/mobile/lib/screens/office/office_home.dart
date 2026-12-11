@@ -202,7 +202,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
             shareToWhatsApp(context, message);
           }),
           _quickAction(context, Icons.people_alt_outlined, 'Members',
-              () => _openQuickAction(MembersScreen(membership: widget.membership), 'Flats & Members')),
+              () => _openQuickAction(MembersScreen(membership: widget.membership), tr(context, 'Flats & Members'))),
           if (isAdmin) _quickAction(context, Icons.menu_book_outlined, 'Rules',
               () => _openQuickAction(RulesScreen(membership: widget.membership), 'Society Rules & Documents')),
         ]),

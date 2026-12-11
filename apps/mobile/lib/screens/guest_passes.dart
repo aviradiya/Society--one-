@@ -210,7 +210,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     final lines = <String>[
       'DigiNest Visitor Pass',
       'Society: ${widget.membership.societyName}',
-      'Flat: ${p['flatNumber'] ?? ''}',
+      'Flat / House No.: ${p['flatNumber'] ?? ''}',
       'Visitor: ${p['visitorName'] ?? ''}',
       'Purpose: ${p['purpose'] ?? ''}',
       'Valid on: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · around ${p['expectedTime']}' : ''}',
