@@ -10,6 +10,8 @@ on:
         required: true
         type: choice
         options:
+          - 020_preapproved_visitor_passes.sql
+          - 021_visitor_gate_grants.sql
           - 010_society_voting_polls.sql
           - 008_rebill_and_expense_cancel.sql
           - 007_member_type_default.sql
@@ -46,8 +48,8 @@ jobs:
           FILE: database/migrations/${{ inputs.migration }}
         run: |
           test -f "$FILE"
-          # Dropping a constraint removes a rule, not data, so DROP CONSTRAINT is allowed; anything that removes data is not.
-          if sed -e 's/DROP CONSTRAINT IF EXISTS//Ig' -e 's/ON DELETE CASCADE//Ig' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
+          # Dropping a constraint or a row-security policy (re-created in the same file) removes a rule, not data, so it is allowed; anything that removes data is not.
+          if sed -e 's/DROP CONSTRAINT IF EXISTS//Ig' -e 's/DROP POLICY IF EXISTS//Ig' -e 's/ON DELETE CASCADE//Ig' "$FILE" | grep -Eiq '\b(DROP|TRUNCATE|DELETE|ALTER +COLUMN .* TYPE)\b'; then
             echo "::error::$FILE contains a destructive statement. Refusing to run it here."
             exit 1
           fi
