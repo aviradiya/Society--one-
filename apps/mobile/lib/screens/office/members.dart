@@ -88,18 +88,21 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
           for (final r in ['resident', 'guard'])
             ChoiceChip(label: Text(tr(context, roleLabels[r]!)), selected: role == r, onSelected: (_) => setSheet(() => role = r)),
         ]),
-        fieldGap,
-        DropdownButtonFormField<String?>(
-          value: unitId,
-          decoration: box(role == 'resident' ? tr(context, 'Flat') : tr(context, 'Flat (optional)')),
-          items: [
-            DropdownMenuItem<String?>(value: null, child: Text(tr(context, 'No flat'))),
-            for (final u in activeUnits) DropdownMenuItem<String?>(value: u['unitId'] as String, child: Text(u['unitNumber'] as String)),
-          ],
-          onChanged: (v) => setSheet(() => unitId = v),
-        ),
-        if (activeUnits.isEmpty)
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr(context, 'Tip: add flats first in the Flats tab.'))),
+        if (role == 'resident') ...[
+          fieldGap,
+          DropdownButtonFormField<String?>(
+            value: unitId,
+            decoration: box(tr(context, 'Flat')),
+            items: [
+              DropdownMenuItem<String?>(value: null, child: Text(tr(context, 'No flat'))),
+              for (final u in activeUnits) DropdownMenuItem<String?>(value: u['unitId'] as String, child: Text(u['unitNumber'] as String)),
+            ],
+            onChanged: (v) => setSheet(() => unitId = v),
+          ),
+          if (activeUnits.isEmpty)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr(context, 'Tip: add flats first in the Flats tab.'))),
+        ] else
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr(context, 'Security Guards do not need a flat number.'))),
         fieldGap,
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(context, 'Create invitation'))),
       ],
