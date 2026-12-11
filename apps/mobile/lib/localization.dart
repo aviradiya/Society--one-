@@ -1175,6 +1175,13 @@ const _translations = <String, Map<String, String>>{
   },
 };
 
+/// "3,000" → "૩,૦૦૦" in Gujarati; other languages keep 0-9.
+String localDigits(BuildContext context, String text) {
+  if (Localizations.localeOf(context).languageCode != 'gu') return text;
+  const gu = ['૦', '૧', '૨', '૩', '૪', '૫', '૬', '૭', '૮', '૯'];
+  return text.replaceAllMapped(RegExp(r'[0-9]'), (m) => gu[int.parse(m[0]!)]);
+}
+
 String tr(BuildContext context, String english) {
   final language = Localizations.localeOf(context).languageCode;
   return _labelOverrides[language]?[english] ?? _translations[language]?[english] ?? _visitorTranslations[language]?[english] ?? english;
@@ -1501,6 +1508,34 @@ const _labelOverrides = <String, Map<String, String>>{
     'Flat numbers': 'Flat / House numbers',
   },
   'gu': {
+    // More tab, bottom navigation and Subscription screen.
+    'Polls': 'પોલ્સ',
+    'Vehicles': 'વાહનો',
+    'Society-wide vehicle directory': 'સોસાયટીના તમામ વાહનોની યાદી',
+    'Accounts': 'હિસાબ-કિતાબ',
+    'Income vs Expense summary': 'આવક અને ખર્ચની વિગત',
+    'Amenity Booking': 'સુવિધા બુકિંગ',
+    'Common plot & club house booking': 'કોમન પ્લોટ અને ક્લબ હાઉસ બુકિંગ',
+    'Settings': 'સેટિંગ્સ',
+    'Society Profile': 'સોસાયટી પ્રોફાઇલ',
+    'Edit society display name': 'સોસાયટીનું નામ બદલો',
+    'UPI settings': 'UPI સેટિંગ્સ',
+    'Society payment details': 'સોસાયટી પેમેન્ટની વિગતો',
+    'Subscription': 'સબસ્ક્રિપ્શન',
+    'Annual plan status & validity': 'વાર્ષિક પ્લાન સ્ટેટસ અને મુદત',
+    'DigiNest Annual Plan': 'DigiNest વાર્ષિક પ્લાન',
+    '/ year (Launch Offer)': '/ વર્ષ (લોન્ચ ઓફર)',
+    'Current Status': 'હાલનું સ્ટેટસ',
+    'ACTIVE': 'સક્રિય (ACTIVE)',
+    'EXPIRED': 'મુદત પૂરી (EXPIRED)',
+    'PAUSED': 'થોભાવેલ (PAUSED)',
+    'PENDING ACTIVATION': 'એક્ટિવેશન બાકી (PENDING ACTIVATION)',
+    'Valid until:': 'માન્ય તારીખ:',
+    'Your society will become active after DigiNest support activates the annual plan.': 'DigiNest સપોર્ટ વાર્ષિક પ્લાન એક્ટિવેટ કરે પછી તમારી સોસાયટી સક્રિય થશે.',
+    'Activation / Renewal': 'એક્ટિવેશન / રિન્યૂઅલ',
+    'For manual B2B activation or renewal, contact DigiNest support. No in-app payment gateway or Play Billing is used.': 'મેન્યુઅલ B2B એક્ટિવેશન અથવા રિન્યૂઅલ માટે DigiNest સપોર્ટનો સંપર્ક કરો. એપની અંદર કોઈ પેમેન્ટ ગેટવે કે Play Billing નો ઉપયોગ થતો નથી.',
+    'Contact Support / Renew on WhatsApp': 'WhatsApp પર સપોર્ટ / રિન્યૂ કરો',
+    'Refresh status': 'સ્ટેટસ રિફ્રેશ કરો',
     'Flats & Members': 'ફ્લેટ / મકાન અને સભ્યો',
     'Flats': 'ફ્લેટ / મકાન',
     'No flat': 'કોઈ ફ્લેટ / મકાન નહીં',

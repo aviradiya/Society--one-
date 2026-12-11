@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets.dart';
 import 'office/office_widgets.dart';
+import '../localization.dart';
 
 class SocietySubscriptionScreen extends StatefulWidget {
   const SocietySubscriptionScreen({super.key});
@@ -24,11 +25,11 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (error != null && d == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)));
+    if (error != null && d == null) return ListView(children: [ErrorRetry(message: error!, onRetry: load)]);
     if (d == null) return const Center(child: CircularProgressIndicator());
     final raw = (d['status'] ?? d['subscriptionStatus'] ?? 'ACTIVE').toString().toUpperCase();
     final status = raw == 'ACTIVE' ? 'ACTIVE' : raw == 'EXPIRED' ? 'EXPIRED' : raw == 'PAUSED' ? 'PAUSED' : 'PENDING ACTIVATION';
-    final planName = (d['planName'] ?? 'DigiNest Annual Plan').toString();
+    final planName = tr(context, (d['planName'] ?? 'DigiNest Annual Plan').toString());
     final annualFee = int.tryParse(d['annualFee']?.toString() ?? '') ?? 3000;
     final end = d['validUntil'];
     final expiry = end == null ? null : DateTime.tryParse(end.toString())?.toLocal().toString().split(' ').first;
@@ -36,21 +37,21 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(planName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        Text('₹${annualFee.toStringAsFixed(0)} / year (Launch Offer)', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        Text(Localizations.localeOf(context).languageCode == 'gu' ? '${localDigits(context, rupees(annualFee * 100))} ${tr(context, '/ year (Launch Offer)')}' : '₹$annualFee / year (Launch Offer)', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         const SizedBox(height: 18),
-        const Text('Current Status', style: TextStyle(color: Colors.black54)),
+        Text(tr(context, 'Current Status'), style: const TextStyle(color: Colors.black54)),
         const SizedBox(height: 4),
-        Align(alignment: Alignment.centerLeft, child: Chip(label: Text(status), backgroundColor: status == 'ACTIVE' ? Colors.green.shade100 : null)),
-        if (expiry != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Valid until: $expiry')),
-        if (status == 'PENDING ACTIVATION') const Padding(padding: EdgeInsets.only(top: 6), child: Text('Your society will become active after DigiNest support activates the annual plan.')),
+        Align(alignment: Alignment.centerLeft, child: Chip(label: Text(tr(context, status)), backgroundColor: status == 'ACTIVE' ? Colors.green.shade100 : null)),
+        if (expiry != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${tr(context, 'Valid until:')} $expiry')),
+        if (status == 'PENDING ACTIVATION') Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr(context, 'Your society will become active after DigiNest support activates the annual plan.'))),
       ]))),
       const SizedBox(height: 12),
-      const Text('Activation / Renewal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      Text(tr(context, 'Activation / Renewal'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
-      const Text('For manual B2B activation or renewal, contact DigiNest support. No in-app payment gateway or Play Billing is used.'),
+      Text(tr(context, 'For manual B2B activation or renewal, contact DigiNest support. No in-app payment gateway or Play Billing is used.')),
       const SizedBox(height: 12),
-      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: const Text('Contact Support / Renew on WhatsApp')),
-      TextButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
+      FilledButton.icon(onPressed: () => shareToWhatsApp(context, supportMessage), icon: const Icon(Icons.chat), label: Text(tr(context, 'Contact Support / Renew on WhatsApp'))),
+      TextButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: Text(tr(context, 'Refresh status'))),
     ]);
   }
 }

@@ -38,6 +38,7 @@ import 'package:society_one/screens/office/office_home.dart';
 import 'package:society_one/screens/platform_admin.dart';
 import 'package:society_one/screens/polls.dart';
 import 'package:society_one/screens/resident_home.dart';
+import 'package:society_one/screens/society_settings.dart';
 import 'package:society_one/screens/vehicles.dart';
 import 'package:society_one/theme.dart';
 import 'package:society_one/visitor_widgets.dart';
@@ -974,6 +975,121 @@ void main() {
         await finish(tester);
       });
     }
+  });
+
+  // ───────────────────────── 6b. More tab, Polls tab and Subscription in Gujarati ─────────────────────────
+
+  group('Gujarati More, bottom navigation and Subscription', () {
+    const moreGu = {
+      'વાહનો': 'સોસાયટીના તમામ વાહનોની યાદી',
+      'હિસાબ-કિતાબ': 'આવક અને ખર્ચની વિગત',
+      'સુવિધા બુકિંગ': 'કોમન પ્લોટ અને ક્લબ હાઉસ બુકિંગ',
+    };
+    const adminSettingsGu = {
+      'સોસાયટી પ્રોફાઇલ': 'સોસાયટીનું નામ બદલો',
+      'UPI સેટિંગ્સ': 'સોસાયટી પેમેન્ટની વિગતો',
+      'સબસ્ક્રિપ્શન': 'વાર્ષિક પ્લાન સ્ટેટસ અને મુદત',
+    };
+    const englishLeftovers = [
+      'Vehicles', 'Society-wide vehicle directory', 'Accounts', 'Income vs Expense summary', 'Amenity Booking',
+      'Common plot & club house booking', 'Settings', 'Society Profile', 'Edit society display name', 'UPI settings',
+      'Society payment details', 'Subscription', 'Annual plan status & validity', 'Polls',
+    ];
+
+    for (final size in [phone360, phone412]) {
+      final label = '${size.width.toInt()}x${size.height.toInt()}';
+
+      testWidgets('admin: bottom bar and More fully Gujarati ($label)', (tester) async {
+        useScreen(tester, size);
+        startServer();
+        appLocale.value = const Locale('gu');
+        await tester.pumpWidget(app(HomeScreen(membership: member(adminJson), onLogout: () {}), locale: const Locale('gu'), textScale: 1.15));
+        await settle(tester);
+        final bar = find.byType(NavigationBar);
+        for (final tab in ['ઓફિસ', 'બિલ', 'નોટિસ', 'પોલ્સ', 'વધુ']) {
+          expect(find.descendant(of: bar, matching: find.text(tab)), findsOneWidget, reason: tab);
+        }
+        await tester.tap(find.descendant(of: bar, matching: find.text('વધુ')));
+        await settle(tester);
+        for (final e in {...moreGu, ...adminSettingsGu}.entries) {
+          await tester.scrollUntilVisible(find.text(e.value), 100, scrollable: find.byType(Scrollable).last);
+          expect(find.text(e.key), findsOneWidget, reason: e.key);
+          expect(find.text(e.value), findsOneWidget, reason: e.value);
+        }
+        expect(find.text('સેટિંગ્સ'), findsOneWidget);
+        for (final english in englishLeftovers) {
+          expect(find.text(english), findsNothing, reason: 'English left in Gujarati mode: $english');
+        }
+        await finish(tester);
+      });
+
+      testWidgets('resident: More fully Gujarati ($label)', (tester) async {
+        useScreen(tester, size);
+        startServer();
+        appLocale.value = const Locale('gu');
+        await tester.pumpWidget(app(HomeScreen(membership: member(residentJson), onLogout: () {}), locale: const Locale('gu'), textScale: 1.15));
+        await settle(tester);
+        final bar = find.byType(NavigationBar);
+        expect(find.descendant(of: bar, matching: find.text('પોલ્સ')), findsOneWidget);
+        await tester.tap(find.descendant(of: bar, matching: find.text('વધુ')));
+        await settle(tester);
+        for (final e in moreGu.entries) {
+          expect(find.text(e.key), findsOneWidget, reason: e.key);
+          expect(find.text(e.value), findsOneWidget, reason: e.value);
+        }
+        for (final english in englishLeftovers) {
+          expect(find.text(english), findsNothing, reason: 'English left in Gujarati mode: $english');
+        }
+        await finish(tester);
+      });
+
+      for (final status in ['ACTIVE', 'PENDING']) {
+        testWidgets('Subscription screen in Gujarati, $status ($label)', (tester) async {
+          useScreen(tester, size);
+          final server = startServer();
+          server.on('GET', '/society/subscription', {'status': status, 'planName': 'DigiNest Annual Plan', 'annualFee': 3000, 'validUntil': '2027-12-10T00:00:00Z'});
+          await tester.pumpWidget(page('Subscription', const SocietySubscriptionScreen(), locale: const Locale('gu')));
+          await settle(tester);
+          for (final text in [
+            'સબસ્ક્રિપ્શન', 'DigiNest વાર્ષિક પ્લાન', '₹૩,૦૦૦ / વર્ષ (લોન્ચ ઓફર)', 'હાલનું સ્ટેટસ',
+            if (status == 'ACTIVE') 'સક્રિય (ACTIVE)' else 'એક્ટિવેશન બાકી (PENDING ACTIVATION)',
+            'એક્ટિવેશન / રિન્યૂઅલ',
+            'મેન્યુઅલ B2B એક્ટિવેશન અથવા રિન્યૂઅલ માટે DigiNest સપોર્ટનો સંપર્ક કરો. એપની અંદર કોઈ પેમેન્ટ ગેટવે કે Play Billing નો ઉપયોગ થતો નથી.',
+            'WhatsApp પર સપોર્ટ / રિન્યૂ કરો', 'સ્ટેટસ રિફ્રેશ કરો',
+          ]) {
+            await tester.scrollUntilVisible(find.text(text), 100, scrollable: find.byType(Scrollable).last);
+            expect(find.text(text), findsOneWidget, reason: text);
+          }
+          expect(find.textContaining('માન્ય તારીખ:'), findsOneWidget);
+          for (final english in ['Subscription', 'Current Status', 'Activation / Renewal', 'Refresh status', 'Contact Support / Renew on WhatsApp', 'DigiNest Annual Plan']) {
+            expect(find.text(english), findsNothing, reason: english);
+          }
+          await finish(tester);
+        });
+      }
+    }
+
+    testWidgets('English mode is unchanged (More, Polls tab, Subscription)', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/society/subscription', {'status': 'ACTIVE', 'annualFee': 3000, 'validUntil': '2027-12-10T00:00:00Z'});
+      await tester.pumpWidget(app(HomeScreen(membership: member(adminJson), onLogout: () {})));
+      await settle(tester);
+      expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Polls')), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+      await settle(tester);
+      for (final text in ['Vehicles', 'Society-wide vehicle directory', 'Accounts', 'Amenity Booking', 'Settings']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await finish(tester);
+
+      await tester.pumpWidget(page('Subscription', const SocietySubscriptionScreen()));
+      await settle(tester);
+      for (final text in ['Subscription', 'DigiNest Annual Plan', '₹3000 / year (Launch Offer)', 'Current Status', 'ACTIVE', 'Activation / Renewal', 'Contact Support / Renew on WhatsApp', 'Refresh status']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await finish(tester);
+    });
   });
 
   // ───────────────────────── 7. Malformed server data ─────────────────────────
