@@ -3,7 +3,6 @@ import '../../localization.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../widgets.dart' show sheetBottom;
 import '../../theme.dart';
 
 /// Shared helpers for the Society Office (admin / committee) screens.
@@ -170,7 +169,8 @@ Future<T?> showFormSheet<T>(BuildContext context, {required String title, requir
     showDragHandle: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, sheetBottom(ctx) + 16),
+        // Keyboard height + system navigation bar, so the submit button is never hidden.
+        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).viewPadding.bottom + 16),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(title, style: Theme.of(ctx).textTheme.titleLarge),

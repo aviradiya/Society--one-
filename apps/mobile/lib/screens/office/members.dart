@@ -84,10 +84,18 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (role == 'guard') ...[
-          TextField(controller: guardName, textCapitalization: TextCapitalization.words, decoration: box('Guard Name *')),
+          // Own key: without it Flutter reused the phone field's state, so the name opened a number keypad.
+          TextField(
+            key: const ValueKey('guard-name-field'),
+            controller: guardName,
+            keyboardType: TextInputType.name,
+            textInputAction: TextInputAction.next,
+            textCapitalization: TextCapitalization.words,
+            decoration: box('Guard Name *'),
+          ),
           fieldGap,
         ],
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: box(tr(context, 'Mobile number'), hint: '+919876543210')),
+        TextField(key: const ValueKey('member-phone-field'), controller: phone, keyboardType: TextInputType.phone, decoration: box(tr(context, 'Mobile number'), hint: '+919876543210')),
         fieldGap,
         Wrap(spacing: 8, children: [
           for (final r in ['resident', 'guard'])
