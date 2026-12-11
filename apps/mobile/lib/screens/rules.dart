@@ -34,7 +34,7 @@ class _RulesScreenState extends State<RulesScreen> {
         TextField(controller: title, maxLength: 180, decoration: box('Rule title')),
         TextField(controller: description, minLines: 3, maxLines: 6, decoration: box('Description')),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(initialValue: category, decoration: box('Category'), items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) { if (v != null) setSheet(() => category = v); }),
+        DropdownButtonFormField<String>(isExpanded: true, initialValue: category, decoration: box('Category'), items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) { if (v != null) setSheet(() => category = v); }),
         const SizedBox(height: 12),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save rule')),
       ],

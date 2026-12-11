@@ -213,7 +213,7 @@ void main() {
 
       await tapText(tester, '+ Pre-Approve Guest');
       expect(find.byType(GuestPassesScreen), findsOneWidget);
-      final flatField = find.widgetWithText(TextField, 'A-101');
+      final flatField = find.widgetWithText(TextField, 'A-101').first;
       expect(flatField, findsOneWidget);
       expect(tester.widget<TextField>(flatField).readOnly, isTrue);
       expect(find.text('Flat / House No. *'), findsOneWidget);
@@ -325,7 +325,8 @@ void main() {
 
           await tapText(tester, t(tester, 'Close'));
           expect(find.byType(Dialog), findsNothing);
-          // The new pass is listed with its own WhatsApp share button.
+          // The new pass is listed below the form.
+          await tester.scrollUntilVisible(find.text('Kiran Patel'), 200, scrollable: find.byType(Scrollable).first);
           expect(find.text('Kiran Patel'), findsOneWidget);
           await finish(tester);
         });
@@ -351,8 +352,12 @@ void main() {
 
       await tester.pumpWidget(page('Pre-Approve Guest', GuestPassesScreen(membership: member(residentJson))));
       await settle(tester);
+      // The list sits below the form: scroll to it like a person would.
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(find.text('Showing passes saved on this phone. Pull down to refresh.'), 200, scrollable: list);
+      await tester.scrollUntilVisible(find.text('Saved Guest'), 200, scrollable: list);
       expect(find.text('Saved Guest'), findsOneWidget);
-      expect(find.text('Showing passes saved on this phone. Pull down to refresh.'), findsOneWidget);
+      expect(find.text('PIN: 482913'), findsOneWidget);
       await finish(tester);
     });
   });
@@ -623,7 +628,7 @@ void main() {
         expect(find.text('Asha'), findsOneWidget);
 
         await tapText(tester, t(tester, 'Add member'));
-        expect(find.text(t(tester, 'Add a member')), findsOneWidget);
+        expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(t(tester, 'Add a member'))), findsOneWidget);
         await tapText(tester, t(tester, 'Security Guard'));
         final guardName = find.byKey(const ValueKey('guard-name-field'));
         expect(guardName, findsOneWidget);

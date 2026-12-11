@@ -66,7 +66,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
       children: [
         TextField(controller: agency, decoration: box('Agency / Vendor Name', hint: 'e.g. ABC Security Agency')),
         fieldGap,
-        DropdownButtonFormField<String>(initialValue: category, decoration: box('Expense Category'),
+        DropdownButtonFormField<String>(isExpanded: true, initialValue: category, decoration: box('Expense Category'),
           items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
           onChanged: (v) { if (v != null) setSheet(() => category = v); }),
         fieldGap,

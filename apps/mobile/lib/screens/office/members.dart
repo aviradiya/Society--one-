@@ -103,7 +103,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         ]),
         if (role == 'resident') ...[
           fieldGap,
-          DropdownButtonFormField<String?>(
+          DropdownButtonFormField<String?>(isExpanded: true, 
             initialValue: unitId,
             decoration: box(tr(context, 'Flat')),
             items: [

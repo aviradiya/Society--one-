@@ -59,12 +59,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           // One box, like a WhatsApp message. The office sees its first line as the subject.
           TextField(controller: description, minLines: 3, maxLines: 6, autofocus: true, textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(labelText: tr(context, 'What is the problem?'), hintText: tr(context, 'e.g. Water flow is slow in A wing since morning'))),
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: category, decoration: InputDecoration(labelText: tr(context, 'Category')),
             items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(tr(context, c)))],
             onChanged: (v) => setSheet(() => category = v ?? category),
           ),
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: priority, decoration: InputDecoration(labelText: tr(context, 'Priority')),
             items: [
               DropdownMenuItem(value: 'low', child: Text(tr(context, 'Low'))),
@@ -158,7 +158,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
               ChoiceChip(avatar: Icon(e.value.$2, size: 18), label: Text(tr(context, e.value.$1)), selected: reason == e.key, onSelected: (_) => setSheet(() => reason = e.key)),
           ]),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: unitId,
             decoration: InputDecoration(labelText: tr(context, 'Which flat?')),
             items: [for (final f in options) DropdownMenuItem(value: f['unitId'] as String, child: Text(f['unitNumber'] as String))],
