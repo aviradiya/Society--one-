@@ -103,10 +103,10 @@ class _GateScreenState extends State<GateScreen> {
         Future<void> send() async {
           final number = normalizePhone(phone.text);
           if (name.text.trim().isEmpty) return showMessage(ctx, 'Enter the name');
-          if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, 'Enter a 10-digit mobile number');
-          if (unitId == null) return showMessage(ctx, 'Choose the flat / house number');
-          setSheet(() => sending = true);
-          final ok = await attempt(ctx, () async {
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      showMessage(context, 'Enter or scan a valid 6-digit pass code');
+      return;
+    }
             final body = {
               'visitorName': name.text.trim(), 'phone': number, 'purpose': purpose.text.trim().isEmpty ? type[0].toUpperCase() + type.substring(1) : purpose.text.trim(),
               'unitId': unitId!, 'visitorType': type, 'vehicleNumber': vehicle.text.trim(),
