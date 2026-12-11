@@ -41,11 +41,11 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
       ]);
       if (!mounted) return;
       setState(() {
-        summary = Map<String, dynamic>.from(results[0] as Map);
-        final cumulative = Map<String, dynamic>.from(results[1] as Map);
+        summary = jsonMap(results[0]);
+        final cumulative = jsonMap(results[1]);
         summary!['closingBalancePaise'] = cumulative['netPaise'];
-        income = (results[2] as Map)['items'] as List? ?? [];
-        expenses = (results[3] as Map)['items'] as List? ?? [];
+        income = jsonItems(results[2]);
+        expenses = jsonItems(results[3]);
         loading = false;
       });
     } catch (e) {
@@ -58,6 +58,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
     final description = TextEditingController();
     final amount = TextEditingController();
     final utr = TextEditingController();
+    try {
     var category = _categories.first;
     var method = 'cash';
     var date = DateTime.now();
@@ -86,7 +87,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
         OutlinedButton.icon(icon: const Icon(Icons.event), label: Text('Date: ${isoDay(date)}'),
           onPressed: () async {
             final picked = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime(2020), lastDate: DateTime.now());
-            if (picked != null) setSheet(() => date = picked);
+            if (picked != null && ctx.mounted) setSheet(() => date = picked);
           }),
         fieldGap,
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Expense')),
@@ -104,14 +105,17 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
       'utrReference': utr.text.trim().isEmpty ? null : utr.text.trim(),
     }), success: 'Expense saved.');
     load();
+    } finally {
+      disposeLater([agency, description, amount, utr]);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    final incomeTotal = (s?['collectedPaise'] as num?) ?? 0;
-    final expenseTotal = (s?['expensePaise'] as num?) ?? 0;
-    final balance = (s?['closingBalancePaise'] as num?) ?? 0;
+    final incomeTotal = jsonNum(s?['collectedPaise'], 0);
+    final expenseTotal = jsonNum(s?['expensePaise'], 0);
+    final balance = jsonNum(s?['closingBalancePaise'], 0);
     return Scaffold(
       floatingActionButton: selected == 1
         ? FloatingActionButton.extended(heroTag: 'society-expense-add', onPressed: addExpense, icon: const Icon(Icons.add), label: const Text('Add Expense'))
@@ -145,7 +149,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
           for (final raw in income)
             Card(child: ListTile(
               title: Text('Flat ${raw['unitNumber'] ?? '—'} · ${rupees(raw['amountPaise'])}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${raw['method'] == 'upi' ? 'UPI' : 'Cash'} · ${raw['utrReference'] ?? 'No UTR'} · ${shortDateTime((raw['receivedAt'] ?? raw['createdAt']) as String?)}'),
+              subtitle: Text('${raw['method'] == 'upi' ? 'UPI' : 'Cash'} · ${raw['utrReference'] ?? 'No UTR'} · ${shortDateTime(jsonText(raw['receivedAt'] ?? raw['createdAt']))}'),
               trailing: const Icon(Icons.check_circle, color: Colors.green),
             )),
         ] else ...[
@@ -154,7 +158,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
           for (final raw in expenses)
             Card(child: ListTile(
               title: Text('${raw['vendorName'] ?? 'Agency'} · ${rupees(raw['amountPaise'])}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${raw['category']} · ${raw['description']}\n${raw['paymentMethod'] == 'upi' ? 'UPI' : 'Cash'} · ${raw['utrReference'] ?? 'No UTR'} · ${shortDate(raw['expenseDate'] as String?)}'),
+              subtitle: Text('${raw['category']} · ${raw['description']}\n${raw['paymentMethod'] == 'upi' ? 'UPI' : 'Cash'} · ${raw['utrReference'] ?? 'No UTR'} · ${shortDatejsonText(raw['expenseDate'])}'),
               isThreeLine: true,
             )),
         ],

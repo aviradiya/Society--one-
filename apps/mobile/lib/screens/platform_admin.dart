@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets.dart' show disposeLater;
+
 typedef PlatformCreate = Future<void> Function(Map<String, dynamic> body);
 typedef PlatformUpdate = Future<void> Function(String societyId, Map<String, dynamic> body);
 
@@ -47,6 +49,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     final city = TextEditingController();
     final phone = TextEditingController(text: '+91');
     final flat = TextEditingController(text: 'A-101');
+    try {
     final formKey = GlobalKey<FormState>();
     final body = await showDialog<Map<String, dynamic>>(context: context, builder: (context) => AlertDialog(
       title: const Text('Create society'),
@@ -66,8 +69,10 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         }, child: const Text('Create')),
       ],
     ));
-    company.dispose(); society.dispose(); address.dispose(); city.dispose(); phone.dispose(); flat.dispose();
     if (body != null) await _run(() => widget.onCreate(body), 'Society created.');
+    } finally {
+      disposeLater([company, society, address, city, phone, flat]);
+    }
   }
 
   Future<void> _changeStatus(Map<String, dynamic> item) async {
@@ -89,6 +94,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     var days = 365;
     if (action == 'extend') {
       final controller = TextEditingController(text: '365');
+      try {
       final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('Extend subscription'),
         content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Additional days')),
@@ -97,10 +103,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Extend')),
         ],
       ));
-      if (accepted != true) { controller.dispose(); return; }
+      if (accepted != true || !mounted) return;
       days = int.tryParse(controller.text.trim()) ?? 0;
-      controller.dispose();
       if (days < 1 || days > 3650) { if (mounted) setState(() => message = 'Enter between 1 and 3650 days.'); return; }
+      } finally {
+        disposeLater([controller]);
+      }
     }
     await _run(() => widget.onUpdate(id, {'subscriptionAction': action, 'days': days}), 'Subscription updated.');
     await widget.onRefresh();

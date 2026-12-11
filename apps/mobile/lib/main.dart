@@ -102,11 +102,11 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     if (platformChecked || platformChecking || !_signedIn || Api.instance.societyId != null) return;
     setState(() => platformChecking = true);
     try {
-      final result = await Api.instance.get('/platform/societies') as Map;
+      final result = jsonMap(await Api.instance.get('/platform/societies'));
       platformAccess = true;
-      platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      final requests = await Api.instance.get('/platform/subscription-requests') as Map;
-      platformRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      platformSocieties = jsonItems(result);
+      final requests = jsonMap(await Api.instance.get('/platform/subscription-requests'));
+      platformRequests = jsonItems(requests);
     } catch (_) {
       platformAccess = false;
       platformSocieties = [];
@@ -116,12 +116,12 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
   }
 
   Future<void> _refreshPlatformSocieties() async {
-    final result = await Api.instance.get('/platform/societies') as Map;
-    final requests = await Api.instance.get('/platform/subscription-requests') as Map;
+    final result = jsonMap(await Api.instance.get('/platform/societies'));
+    final requests = jsonMap(await Api.instance.get('/platform/subscription-requests'));
     if (mounted) {
       setState(() {
-      platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      platformRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      platformSocieties = jsonItems(result);
+      platformRequests = jsonItems(requests);
       });
     }
   }

@@ -59,8 +59,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     super.dispose();
   }
 
-  static List<Map<String, dynamic>> _items(dynamic data) =>
-      [for (final i in ((data as Map?)?['items'] as List?) ?? const []) Map<String, dynamic>.from(i as Map)];
+  static List<Map<String, dynamic>> _items(dynamic data) => data == null ? const [] : jsonItems(data);
 
   Future<void> refresh() async {
     await Future.wait([_loadVisitors(), _loadBill()]);
@@ -86,7 +85,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
           .where((i) => i['status'] != 'void')
           .toList();
       // The oldest bill that still needs paying; if everything is paid, the newest bill.
-      final unpaid = items.where((i) => ((i['payablePaise'] ?? i['balancePaise'] ?? 0) as num) > 0).toList();
+      final unpaid = items.where((i) => jsonNum(i['payablePaise'] ?? i['balancePaise']) > 0).toList();
       if (mounted) {
         setState(() {
           bill = unpaid.isNotEmpty ? unpaid.last : (items.isNotEmpty ? items.first : null);
@@ -128,7 +127,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   }
 
   Widget _visitorCard(Map<String, dynamic> v) {
-    final id = v['visitorId'] as String;
+    final id = '${v['visitorId'] ?? ''}';
     final type = visitorTypeLabels[v['visitorType']];
     const royalBlue = Color(0xFF0B3B2E);
     const iconBlue = Color(0xFF115E59);
@@ -163,8 +162,8 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(v['visitorName'] as String? ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                  Text([if (type != null) tr(context, type), v['purpose'], shortDateTime(v['entryAt'] as String?).split(' ').last]
+                  Text(jsonText(v['visitorName']) ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  Text([if (type != null) tr(context, type), v['purpose'], shortDateTimejsonText(v['entryAt']).split(' ').last]
                       .whereType<String>()
                       .where((s) => s.isNotEmpty)
                       .join(' · ')),
@@ -254,22 +253,22 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
         children: [Text(billsLoaded ? tr(context, 'No bills yet.') : '…')],
       );
     }
-    final payable = ((b['payablePaise'] ?? b['balancePaise'] ?? 0) as num);
-    final waiting = ((b['claimedPaise'] ?? 0) as num);
+    final payable = jsonNum(b['payablePaise'] ?? b['balancePaise']);
+    final waiting = jsonNum(b['claimedPaise']);
     final paid = payable <= 0;
     final MaterialColor tone = paid ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
     return _card(
       icon: paid ? Icons.check_circle : Icons.receipt_long_outlined,
       color: tone,
       borderColor: !paid && waiting <= 0 ? Colors.red : null,
-      title: '${tr(context, 'Maintenance')} · ${billMonth(context, b['billingPeriod'] as String?)}',
+      title: '${tr(context, 'Maintenance')} · ${billMonth(context, jsonText(b['billingPeriod']))}',
       children: [
         if (paid)
           Text('${tr(context, 'Paid')} ✓ ${rupees(b['totalPaise'])}', style: const TextStyle(color: Colors.green, fontSize: 20, fontWeight: FontWeight.bold))
         else ...[
           Text('${tr(context, 'Due')} ${rupees(payable)}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: tone.shade800)),
           const SizedBox(height: 2),
-          Text('${tr(context, 'Last date')}: ${shortDate(b['dueDate'] as String?)}'),
+          Text('${tr(context, 'Last date')}: ${shortDatejsonText(b['dueDate'])}'),
           if (waiting > 0) ...[
             const SizedBox(height: 6),
             Text('⏳ ${tr(context, 'Waiting for the office to verify your payment')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),

@@ -48,7 +48,7 @@ class _JoinScreenState extends State<JoinScreen> {
   /// Societies this phone number already belongs to. One → open it straight away.
   Future<void> findMySocieties() async {
     try {
-      final result = await Api.instance.get('/me/societies') as Map;
+      final result = jsonMap(await Api.instance.get('/me/societies'));
       final items = (result['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       if (items.length == 1 && !_autoOpened) {
         _autoOpened = true;
@@ -67,7 +67,7 @@ class _JoinScreenState extends State<JoinScreen> {
   /// join that society straight away — no invitation code to paste. Returns true if joined.
   Future<bool> _autoJoinGuard() async {
     try {
-      final result = await Api.instance.post('/society/invitations/auto-join-guard', {}) as Map;
+      final result = jsonMap(await Api.instance.post('/society/invitations/auto-join-guard', {}));
       if (result['joined'] == true && result['societyId'] is String) {
         if (mounted) showMessage(context, tr(context, 'You have joined the society'));
         await open(result['societyId'] as String);
@@ -122,7 +122,7 @@ class _JoinScreenState extends State<JoinScreen> {
     if (values == null || !mounted) return;
     setState(() => busy = true);
     final ok = await attempt(context, () async {
-      final result = await Api.instance.post('/societies/register', values) as Map;
+      final result = jsonMap(await Api.instance.post('/societies/register', values));
       await Api.instance.saveSociety(result['societyId'] as String);
     }, success: 'Society registered. Opening Office…');
     if (mounted) setState(() => busy = false);
@@ -132,7 +132,7 @@ class _JoinScreenState extends State<JoinScreen> {
   Future<void> redeem() async {
     setState(() => busy = true);
     final ok = await attempt(context, () async {
-      final result = await Api.instance.post('/society/invitations/redeem', {'secret': code.text.trim()}) as Map;
+      final result = jsonMap(await Api.instance.post('/society/invitations/redeem', {'secret': code.text.trim()}));
       await Api.instance.saveSociety(result['societyId'] as String);
     }, success: tr(context, 'You have joined the society'));
     if (mounted) setState(() => busy = false);
@@ -182,10 +182,10 @@ class _JoinScreenState extends State<JoinScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.apartment, color: brandBlue),
-                      title: Text(s['societyName'] as String? ?? tr(context, 'Society')),
-                      subtitle: s['city'] == null ? null : Text(s['city'] as String),
+                      title: Text(jsonText(s['societyName']) ?? tr(context, 'Society')),
+                      subtitle: s['city'] == null ? null : Text('${s['city'] ?? ''}'),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => open(s['societyId'] as String),
+                      onTap: () => open('${s['societyId']}'),
                     ),
                 ]),
               ),

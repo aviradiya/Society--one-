@@ -22,13 +22,13 @@ class _BillsScreenState extends State<BillsScreen> {
   Widget build(BuildContext context) {
     return LoadingList(
       key: listKey,
-      load: () async => ((await Api.instance.get('/society/billing/invoices?pageSize=24${widget.mine ? '&mine=true' : ''}')) as Map)['items'] as List,
+      load: () async => jsonItems(await Api.instance.get('/society/billing/invoices?pageSize=24${widget.mine ? '&mine=true' : ''}')),
       empty: tr(context, 'No bills yet.'),
       itemBuilder: (context, inv, refresh) {
-        final balance = (inv['balancePaise'] as num?) ?? 0;
+        final balance = jsonNum(inv['balancePaise'], 0);
         // Already reported (UTR entered) and waiting for the office: don't invite paying again.
-        final waiting = (inv['claimedPaise'] as num?) ?? 0;
-        final payable = (inv['payablePaise'] as num?) ?? balance;
+        final waiting = jsonNum(inv['claimedPaise'], 0);
+        final payable = jsonNum(inv['payablePaise'], balance);
         final open = payable > 0 && inv['status'] != 'void';
         // Red = still to pay, green = paid, orange = paid by UPI and waiting for the office.
         final MaterialColor color = inv['status'] == 'void' ? Colors.grey : !open ? Colors.green : waiting > 0 ? Colors.orange : Colors.red;
@@ -39,13 +39,13 @@ class _BillsScreenState extends State<BillsScreen> {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('${tr(context, 'Maintenance')} · ${billMonth(context, inv['billingPeriod'] as String?)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                Expanded(child: Text('${tr(context, 'Maintenance')} · ${billMonth(context, jsonText(inv['billingPeriod']))}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                 StatusChip('${inv['status'] ?? 'issued'}'),
               ]),
               const SizedBox(height: 6),
               Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
               Text([
-                '${tr(context, 'Due date:')} ${shortDate(inv['dueDate'] as String?)}',
+                '${tr(context, 'Due date:')} ${shortDatejsonText(inv['dueDate'])}',
                 if (inv['invoiceNumber'] != null) '${tr(context, 'Bill no.')} ${inv['invoiceNumber']}',
               ].join(' · '), style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void') ...[

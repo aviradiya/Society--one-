@@ -94,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _updatesLoading = true);
     List<Map<String, dynamic>> notices = [];
     try {
-      final response = await Api.instance.get('/society/notices?pageSize=8') as Map;
+      final response = jsonMap(await Api.instance.get('/society/notices?pageSize=8'));
       notices = (response['items'] as List? ?? const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))

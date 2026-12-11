@@ -38,6 +38,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
 
   Future<void> create() async {
     final description = TextEditingController();
+    try {
     String category = 'Maintenance';
     String priority = 'normal';
     bool anonymous = false;
@@ -45,9 +46,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     var allowAnonymous = true;
     var limit = 3;
     try {
-      final st = await Api.instance.get('/society/complaints/settings') as Map;
+      final st = jsonMap(await Api.instance.get('/society/complaints/settings'));
       allowAnonymous = st['allowAnonymous'] != false;
-      limit = (st['anonymousMonthlyLimit'] as num?)?.toInt() ?? 3;
+      limit = jsonNum(st['anonymousMonthlyLimit'], 3).toInt();
     } catch (_) {/* older server: keep defaults */}
     if (!mounted) return;
     final saved = await showModalBottomSheet<bool>(
@@ -108,6 +109,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       showMessage(context, tr(context, 'Complaint submitted to the committee'));
       listKey.currentState?.refresh();
     }
+    } finally {
+      disposeLater([description]);
+    }
   }
 
   Future<void> chooseType() async {
@@ -116,6 +120,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       ListTile(leading: const Icon(Icons.home_outlined), title: Text(tr(context, 'About a neighbour')),
           subtitle: Text(tr(context, 'Noise, water, loud TV, parking… Your name stays hidden')), onTap: () => Navigator.pop(ctx, 'neighbour')),
     ])));
+    if (!mounted) return;
     if (type == 'normal') await create();
     if (type == 'neighbour') await createNeighbour();
   }
@@ -124,8 +129,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     Map settings = const {};
     List flats = const [];
     try {
-      settings = await Api.instance.get('/society/complaints/settings') as Map;
-      flats = ((await Api.instance.get('/society/units/directory')) as Map)['items'] as List? ?? const [];
+      settings = jsonMap(await Api.instance.get('/society/complaints/settings'));
+      flats = jsonItems(await Api.instance.get('/society/units/directory'));
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
       return;
@@ -141,6 +146,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     String? unitId;
     var confirmed = false;
     final details = TextEditingController();
+    try {
     final saved = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true, showDragHandle: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Padding(
@@ -161,7 +167,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: unitId,
             decoration: InputDecoration(labelText: tr(context, 'Which flat?')),
-            items: [for (final f in options) DropdownMenuItem(value: f['unitId'] as String, child: Text(f['unitNumber'] as String))],
+            items: [for (final f in options) DropdownMenuItem(value: '${f['unitId']}', child: Text('${f['unitNumber'] ?? ''}'))],
             onChanged: (v) => setSheet(() => unitId = v),
           ),
           const SizedBox(height: 12),
@@ -200,6 +206,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       showMessage(context, tr(context, 'Sent. The president will check it — your name stays hidden.'));
       listKey.currentState?.refresh();
     }
+    } finally {
+      disposeLater([details]);
+    }
   }
 
   @override
@@ -207,21 +216,21 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     return Stack(children: [
       LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/society/complaints?pageSize=50')) as Map)['items'] as List,
+        load: () async => jsonItems(await Api.instance.get('/society/complaints?pageSize=50')),
         empty: tr(context, 'No complaints.'),
         itemBuilder: (context, c, refresh) => Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: ListTile(
             leading: c['isAnonymous'] == true ? const Icon(Icons.visibility_off_outlined) : null,
-            title: Text(c['title'] as String, maxLines: 2, overflow: TextOverflow.ellipsis),
+            title: Text('${c['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
             // Status sits under the text, never beside it: on phones with big fonts a label on the
             // right squeezed the text into one letter per line.
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text([
-                tr(context, c['category'] as String? ?? ''),
+                tr(context, jsonText(c['category']) ?? ''),
                 if (c['targetUnitNumber'] != null) '${tr(context, 'About flat')} ${c['targetUnitNumber']}',
                 if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? tr(context, 'Anonymous') : (c['unitNumber'] ?? c['createdByName'] ?? tr(context, 'Common area')),
-                shortDate(c['createdAt'] as String?),
+                shortDatejsonText(c['createdAt']),
                 '${c['commentCount'] ?? 0} ${tr(context, 'replies')}',
               ].join(' · ')),
               const SizedBox(height: 6),
@@ -231,12 +240,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 else if (c['reviewStatus'] == 'rejected' || c['reviewStatus'] == 'flagged')
                   const Icon(Icons.block, color: Colors.grey, size: 18)
                 else
-                  StatusChip(c['status'] as String),
-                if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') Text(tr(context, reviewLabel(c['reviewStatus'] as String?))),
+                  StatusChip('${c['status'] ?? 'open'}'),
+                if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') Text(tr(context, reviewLabeljsonText(c['reviewStatus']))),
               ]),
             ]),
             onTap: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: c['complaintId'] as String, membership: widget.membership)));
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => ComplaintDetail(id: '${c['complaintId']}', membership: widget.membership)));
               refresh();
             },
           ),
@@ -260,6 +269,12 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
   final reply = TextEditingController();
 
   @override
+  void dispose() {
+    reply.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     load();
@@ -267,7 +282,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
 
   Future<void> load() async {
     await attempt(context, () async {
-      final d = await Api.instance.get('/society/complaints/${widget.id}') as Map;
+      final d = jsonMap(await Api.instance.get('/society/complaints/${widget.id}'));
       if (mounted) setState(() => data = Map<String, dynamic>.from(d));
     });
   }
@@ -283,7 +298,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
     if (decision != 'approve') {
       note = await askText(context, decision == 'flag' ? tr(context, 'Why is it false or abusive?') : tr(context, 'Why not accepted?'),
           hint: tr(context, 'The complainant will see this (optional)'));
-      if (note == null) return;
+      if (note == null || !mounted) return;
     }
     if (!mounted) return;
     await attempt(context, () => Api.instance.patch('/society/complaints/${widget.id}/review', {'decision': decision, 'note': note}),
@@ -319,7 +334,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    final status = d?['status'] as String?;
+    final status = jsonText(d?['status']);
     final mine = d?['mine'] == true || d?['createdBy'] == widget.membership.json['userId'];
     final anonymous = d?['isAnonymous'] == true;
     return Scaffold(
@@ -328,11 +343,11 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [
               Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-                Row(children: [Expanded(child: Text(d['title'] as String, style: Theme.of(context).textTheme.titleLarge)), StatusChip(status!)]),
+                Row(children: [Expanded(child: Text('${d['title'] ?? ''}', style: Theme.of(context).textTheme.titleLarge)), StatusChip(status!)]),
                 const SizedBox(height: 8),
-                Text(d['description'] as String),
+                Text('${d['description'] ?? ''}'),
                 const SizedBox(height: 8),
-                Text('${tr(context, d['category'] as String? ?? '')} · ${shortDateTime(d['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+                Text('${tr(context, jsonText(d['category']) ?? '')} · ${shortDateTimejsonText(d['createdAt'])}', style: Theme.of(context).textTheme.bodySmall),
                 if (anonymous)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
                     const Icon(Icons.visibility_off_outlined, size: 18),
@@ -398,11 +413,11 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                       if (s.key != status) ActionChip(label: Text(tr(context, s.value)), onPressed: () => setStatus(s.key)),
                   ])),
                 const Divider(height: 32),
-                for (final c in (d['comments'] as List? ?? []))
+                for (final c in (d['comments'] is List ? (d['comments'] as List).whereType<Map>() : const <Map>[]))
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text((c as Map)['authorName'] as String? ?? '—', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('${c['body']}\n${shortDateTime(c['createdAt'] as String?)}'),
+                    title: Text(jsonText(c['authorName']) ?? '—', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${c['body']}\n${shortDateTime(jsonText(c['createdAt']))}'),
                   ),
               ])),
               SafeArea(child: Padding(

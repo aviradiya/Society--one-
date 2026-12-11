@@ -10,11 +10,11 @@ class NoticesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LoadingList(
-      load: () async => ((await Api.instance.get('/society/notices?pageSize=50')) as Map)['items'] as List,
+      load: () async => jsonItems(await Api.instance.get('/society/notices?pageSize=50')),
       empty: tr(context, 'No notices right now.'),
       header: const FlatNoticesHeader(),
       itemBuilder: (context, n, refresh) {
-        final priority = n['priority'] as String? ?? 'normal';
+        final priority = jsonText(n['priority']) ?? 'normal';
         final color = priority == 'emergency' ? Colors.red : priority == 'important' ? Colors.orange : Colors.blueGrey;
         return Card(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -26,7 +26,7 @@ class NoticesScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text('${n['body'] ?? ''}'),
               const SizedBox(height: 8),
-              Text('${n['createdByName'] ?? tr(context, 'Society office')} · ${shortDateTime(n['publishedAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${n['createdByName'] ?? tr(context, 'Society office')} · ${shortDateTimejsonText(n['publishedAt'])}', style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
         );
@@ -60,12 +60,12 @@ class FlatNoticesHeader extends StatelessWidget {
                     Row(children: [
                       const Icon(Icons.mark_email_unread_outlined, color: Colors.brown),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('${tr(context, 'Message for your flat')} · ${tr(context, n['category'] as String? ?? '')}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                      Expanded(child: Text('${tr(context, 'Message for your flat')} · ${tr(context, jsonText(n['category']) ?? '')}', style: const TextStyle(fontWeight: FontWeight.bold))),
                     ]),
                     const SizedBox(height: 6),
                     Text('${n['message']}'),
                     const SizedBox(height: 6),
-                    Text('${tr(context, 'Society office')} · ${shortDateTime(n['createdAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
+                    Text('${tr(context, 'Society office')} · ${shortDateTimejsonText(n['createdAt'])}', style: Theme.of(context).textTheme.bodySmall),
                   ]),
                 ),
               );

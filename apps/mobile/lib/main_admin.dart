@@ -64,8 +64,8 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
     setState(() { checking = true; checkedUid = user.uid; error = null; unauthorized = false; authorized = false; });
     try {
       final data = await Api.instance.platformSocieties();
-      final requests = await Api.instance.get('/platform/subscription-requests') as Map;
-      if (mounted) setState(() { societies = data; subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList(); authorized = true; unauthorized = false; });
+      final requests = jsonMap(await Api.instance.get('/platform/subscription-requests'));
+      if (mounted) setState(() { societies = data; subscriptionRequests = jsonItems(requests); authorized = true; unauthorized = false; });
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -82,11 +82,11 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
 
   Future<void> _refresh() async {
     final data = await Api.instance.platformSocieties();
-    final requests = await Api.instance.get('/platform/subscription-requests') as Map;
+    final requests = jsonMap(await Api.instance.get('/platform/subscription-requests'));
     if (mounted) {
       setState(() {
         societies = data;
-        subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        subscriptionRequests = jsonItems(requests);
       });
     }
   }

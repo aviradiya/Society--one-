@@ -26,19 +26,19 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
 
   Future<void> createPass() async {
     await attempt(context, () async {
-      final pass = await Api.instance.post('/society/visitors/passes', {'validHours': 24}) as Map;
+      final pass = jsonMap(await Api.instance.post('/society/visitors/passes', {'validHours': 24}));
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
         title: Text(tr(ctx, 'Guest pass')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(tr(ctx, 'Send this code to your guest to show at the gate:')),
           const SizedBox(height: 16),
-          SelectableText(pass['code'] as String, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, letterSpacing: 6)),
+          SelectableText('${pass['code'] ?? ''}', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, letterSpacing: 6)),
           const SizedBox(height: 8),
-          Text('${tr(ctx, 'Valid until')} ${shortDateTime(pass['expiresAt'] as String?)} ${tr(ctx, '· one-time use')}', style: Theme.of(ctx).textTheme.bodySmall),
+          Text('${tr(ctx, 'Valid until')} ${shortDateTimejsonText(pass['expiresAt'])} ${tr(ctx, '· one-time use')}', style: Theme.of(ctx).textTheme.bodySmall),
         ]),
         actions: [
-          TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: pass['code'] as String)), child: Text(tr(ctx, 'Copy'))),
+          TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: '${pass['code'] ?? ''}')), child: Text(tr(ctx, 'Copy'))),
           FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'OK'))),
         ],
       ));
@@ -50,26 +50,26 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
     return Stack(children: [
       LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/society/visitors?pageSize=50${widget.mine ? '&mine=true' : ''}')) as Map)['items'] as List,
+        load: () async => jsonItems(await Api.instance.get('/society/visitors?pageSize=50${widget.mine ? '&mine=true' : ''}')),
         empty: tr(context, 'No visitors yet.'),
         itemBuilder: (context, v, refresh) {
           final pending = canDecide(v);
-          final status = v['approvalStatus'] == 'pending' && !pending ? 'expired' : v['approvalStatus'] as String;
+          final status = v['approvalStatus'] == 'pending' && !pending ? 'expired' : '${v['approvalStatus'] ?? 'pending'}';
           return Card(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             color: pending ? Colors.amber.shade50 : null,
             // Buttons go under the text: beside it they squeezed the name into one word per line.
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               ListTile(
-                leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String) : const CircleAvatar(child: Icon(Icons.person)),
-                title: Text(v['visitorName'] as String),
+                leading: v['hasPhoto'] == true ? VisitorPhoto(visitorId: '${v['visitorId']}') : const CircleAvatar(child: Icon(Icons.person)),
+                title: Text('${v['visitorName'] ?? ''}'),
                 // Status goes under the text: beside it, it squeezed long names ("Chaturbh / ai").
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTime(v['entryAt'] as String?)].whereType<String>().join(' · ')),
+                  Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTimejsonText(v['entryAt'])].whereType<String>().join(' · ')),
                   if (!pending) ...[const SizedBox(height: 6), StatusChip(status)],
                 ]),
                 onTap: () async {
-                  if (await showVisitorApproval(context, v['visitorId'] as String)) refresh();
+                  if (await showVisitorApproval(context, '${v['visitorId']}')) refresh();
                 },
               ),
               if (pending)
@@ -77,12 +77,12 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                   child: Row(children: [
                     Expanded(child: OutlinedButton.icon(
-                      onPressed: () => decide(v['visitorId'] as String, 'rejected'),
+                      onPressed: () => decide('${v['visitorId']}', 'rejected'),
                       icon: const Icon(Icons.close, color: Colors.red), label: Text(tr(context, 'Deny'), style: const TextStyle(color: Colors.red)))),
                     const SizedBox(width: 12),
                     Expanded(child: FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: Colors.green),
-                      onPressed: () => decide(v['visitorId'] as String, 'approved'),
+                      onPressed: () => decide('${v['visitorId']}', 'approved'),
                       icon: const Icon(Icons.check), label: Text(tr(context, 'Approve')))),
                   ]),
                 ),

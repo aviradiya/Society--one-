@@ -20,18 +20,19 @@ class _AmenityBookingsScreenState extends State<AmenityBookingsScreen> {
     if (!mounted) return;
     setState(() { loading = true; error = null; });
     try {
-      final data = await Api.instance.get('/amenity-bookings') as Map;
-      if (mounted) setState(() { items = ((data['items'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(); loading = false; });
+      final data = jsonMap(await Api.instance.get('/amenity-bookings'));
+      if (mounted) setState(() { items = jsonItems(data); loading = false; });
     } catch (e) { if (mounted) setState(() { error = friendlyError(e); loading = false; }); }
   }
   Future<void> book() async {
     final amenity = TextEditingController(text: 'Club House');
     final purpose = TextEditingController(), flat = TextEditingController(text: widget.membership.unitNumber ?? ''), resident = TextEditingController(text: widget.membership.name ?? '');
+    try {
     var date = DateTime.now().add(const Duration(days: 1));
     final ok = await showFormSheet<bool>(context, title: 'Book amenity', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(controller: amenity, decoration: box('Amenity name', hint: 'Club House / Common Plot')),
-        OutlinedButton.icon(onPressed: () async { final d = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null) setSheet(() => date = d); }, icon: const Icon(Icons.calendar_month), label: Text('Date: ${date.day}/${date.month}/${date.year}')),
+        OutlinedButton.icon(onPressed: () async { final d = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null && ctx.mounted) setSheet(() => date = d); }, icon: const Icon(Icons.calendar_month), label: Text('Date: ${date.day}/${date.month}/${date.year}')),
         TextField(controller: purpose, maxLines: 3, decoration: box('Purpose')),
         TextField(controller: flat, decoration: box('Flat number')),
         TextField(controller: resident, decoration: box('Resident name')),
@@ -44,6 +45,9 @@ class _AmenityBookingsScreenState extends State<AmenityBookingsScreen> {
     final d = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final saved = await attempt(context, () => Api.instance.post('/amenity-bookings', {'amenityName': amenity.text.trim(), 'bookingDate': d, 'purpose': purpose.text.trim(), 'flatNumber': flat.text.trim(), 'residentName': resident.text.trim()}), success: 'Booking request submitted.');
     if (saved) load();
+    } finally {
+      disposeLater([amenity, purpose, flat, resident]);
+    }
   }
   Future<void> review(Map<String, dynamic> booking, String action) async {
     final ok = await attempt(context, () => Api.instance.patch('/amenity-bookings/${booking['bookingId']}/${action.toLowerCase()}'), success: action == 'Approve' ? 'Booking approved.' : 'Booking rejected.');
@@ -56,12 +60,12 @@ class _AmenityBookingsScreenState extends State<AmenityBookingsScreen> {
       ? ListView(children: [Padding(padding: const EdgeInsets.all(20), child: Text(error!))])
       : items.isEmpty ? ListView(children: const [SizedBox(height: 80), Center(child: Text('No amenity bookings yet.'))])
       : ListView.builder(padding: const EdgeInsets.only(bottom: 100), itemCount: items.length, itemBuilder: (ctx, i) {
-        final b = items[i], status = b['status'] as String? ?? 'PENDING';
+        final b = items[i], status = jsonText(b['status']) ?? 'PENDING';
         return Card(margin: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text(b['amenityName'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: statusColor(status).withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(status, style: TextStyle(color: statusColor(status), fontWeight: FontWeight.bold, fontSize: 11)))]),
+          Row(children: [Expanded(child: Text(jsonText(b['amenityName']) ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: statusColor(status).withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(status, style: TextStyle(color: statusColor(status), fontWeight: FontWeight.bold, fontSize: 11)))]),
           const SizedBox(height: 6),
-          Text('Date: ${shortDate(b['bookingDate'] as String?)} · Flat ${b['flatNumber']} · ${b['residentName']}'),
-          Text(b['purpose'] as String? ?? ''),
+          Text('Date: ${shortDatejsonText(b['bookingDate'])} · Flat ${b['flatNumber']} · ${b['residentName']}'),
+          Text(jsonText(b['purpose']) ?? ''),
           if (isAdmin && status == 'PENDING') ...[
             const SizedBox(height: 10),
             Row(children: [Expanded(child: FilledButton(onPressed: () => review(b, 'Approve'), child: const Text('Approve'))), const SizedBox(width: 8), Expanded(child: OutlinedButton(onPressed: () => review(b, 'Reject'), child: const Text('Reject')))]),

@@ -134,17 +134,29 @@ class LoadingListState extends State<LoadingList> {
       children.add(Padding(padding: const EdgeInsets.all(32), child: Text(widget.empty, textAlign: TextAlign.center)));
     } else {
       for (final item in items!) {
-        children.add(widget.itemBuilder(context, Map<String, dynamic>.from(item as Map), refresh));
+        if (item is Map) children.add(widget.itemBuilder(context, Map<String, dynamic>.from(item), refresh));
       }
     }
     return RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.only(bottom: 88), children: children));
   }
 }
 
+/// Disposes controllers that belonged to a dialog or bottom sheet once its closing animation
+/// is over (disposing right away would break the TextFields that are still fading out).
+void disposeLater(Iterable<ChangeNotifier> controllers) {
+  final list = List<ChangeNotifier>.of(controllers);
+  Future<void>.delayed(const Duration(milliseconds: 700), () {
+    for (final c in list) {
+      c.dispose();
+    }
+  });
+}
+
 /// Simple text-entry dialog. Returns null if cancelled.
-Future<String?> askText(BuildContext context, String title, {String hint = '', TextInputType? keyboard}) {
+Future<String?> askText(BuildContext context, String title, {String hint = '', TextInputType? keyboard}) async {
   final controller = TextEditingController();
-  return showDialog<String>(
+  try {
+  return await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
@@ -155,6 +167,9 @@ Future<String?> askText(BuildContext context, String title, {String hint = '', T
       ],
     ),
   );
+  } finally {
+    disposeLater([controller]);
+  }
 }
 
 /// Elevated white card with a coloured status bar down its left edge

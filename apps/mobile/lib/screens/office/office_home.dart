@@ -45,12 +45,12 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     final now = DateTime.now();
     final from = '${isoMonth(now)}-01';
     try {
-      final s = await Api.instance.get('/society/reports/summary?from=$from&to=${isoDay(now)}') as Map;
-      final p = await Api.instance.get('/society/billing/payments?status=claimed&pageSize=100') as Map;
+      final s = jsonMap(await Api.instance.get('/society/reports/summary?from=$from&to=${isoDay(now)}'));
+      final p = jsonMap(await Api.instance.get('/society/billing/payments?status=claimed&pageSize=100'));
       if (!mounted) return;
       setState(() {
         summary = Map<String, dynamic>.from(s);
-        payments = p['items'] as List? ?? [];
+        payments = jsonItems(p);
         error = null;
         loading = false;
       });
@@ -113,8 +113,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     } else if (error != null) {
       children.add(ErrorRetry(message: error!, onRetry: load));
     } else {
-      final billed = ((s?['billedPaise'] as num?) ?? 0).toDouble();
-      final collected = ((s?['collectedPaise'] as num?) ?? 0).toDouble();
+      final billed = (jsonNum(s?['billedPaise'], 0)).toDouble();
+      final collected = (jsonNum(s?['collectedPaise'], 0)).toDouble();
       final collectionRatio = billed <= 0 ? 0.0 : (collected / billed).clamp(0.0, 1.0);
       children.add(Container(
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -195,7 +195,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           _quickAction(context, Icons.add_card_outlined, '+ Expense',
               () => _openQuickAction(const SocietyAccountsScreen(initialTab: 1), 'Accounts · Expenses')),
           _quickAction(context, Icons.notifications_active_outlined, 'Remind', () {
-            final dueFlats = (s?['unitsWithDues'] as num?)?.toInt() ?? 0;
+            final dueFlats = jsonNum(s?['unitsWithDues'], 0).toInt();
             final message = '🔔 *Maintenance payment reminder*\\n\\n'
                 '$dueFlats flats have pending maintenance dues. Please open DigiNest → Bills to check your payment status. '
                 'If you have already paid, please ignore this message. 🙏';
@@ -209,7 +209,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
       ));
       children.add(SectionTitle(tr(context, 'This month')));
       if (s != null) {
-        final net = (s['netPaise'] as num?) ?? 0;
+        final net = jsonNum(s['netPaise'], 0);
         children.add(StatGrid(children: [
           StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: brandBlue),
           StatBox(label: tr(context, 'Collected'), value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
@@ -218,7 +218,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
               accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
           StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
           // Online UPI was removed; this only shows if old UPI payments are still waiting.
-          if (((s['pendingVerificationCount'] as num?) ?? 0) > 0)
+          if ((jsonNum(s['pendingVerificationCount'], 0)) > 0)
             StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: const Color(0xFFD97706)),
         ]));
       }
@@ -237,7 +237,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
                 Text(rupees(p['amountPaise']), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ]),
               const SizedBox(height: 4),
-              Text('UTR ${p['utrReference'] ?? '—'} · ${shortDateTime(p['createdAt'] as String?)}'),
+              Text('UTR ${p['utrReference'] ?? '—'} · ${shortDateTimejsonText(p['createdAt'])}'),
               Text('Bill ${p['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (isAdmin) ...[
                 const SizedBox(height: 8),

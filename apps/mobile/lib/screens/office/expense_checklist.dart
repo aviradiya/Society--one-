@@ -42,8 +42,8 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
   }
 
   Future<List<Map<String, dynamic>>> _expenses(DateTime from, DateTime to) async {
-    final data = await Api.instance.get('/society/expenses?from=${isoDay(from)}&to=${isoDay(to)}&pageSize=100') as Map;
-    return [for (final i in (data['items'] as List? ?? const [])) Map<String, dynamic>.from(i as Map)];
+    final data = jsonMap(await Api.instance.get('/society/expenses?from=${isoDay(from)}&to=${isoDay(to)}&pageSize=100'));
+    return jsonItems(data);
   }
 
   Future<void> load() async {
@@ -78,11 +78,12 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
 
   Future<void> pay(_Row row) async {
     final e = row.last;
-    final amount = TextEditingController(text: (((e['amountPaise'] as num?) ?? 0) / 100).toStringAsFixed(0));
+    final amount = TextEditingController(text: ((jsonNum(e['amountPaise'], 0)) / 100).toStringAsFixed(0));
+    try {
     final ok = await showFormSheet<bool>(context, title: '${e['vendorName']}', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('${tr(ctx, e['category'] as String? ?? '')} · ${e['description'] ?? ''}'),
+        Text('${tr(ctx, jsonText(e['category']) ?? '')} · ${e['description'] ?? ''}'),
         fieldGap,
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: box(tr(ctx, 'Amount'), prefix: '₹ ')),
         fieldGap,
@@ -105,6 +106,9 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
           'amountPaise': paise, 'expenseDate': isoDay(DateTime.now()), 'paymentMethod': 'cash',
         }));
     if (saved) dataChanged.value++;
+    } finally {
+      disposeLater([amount]);
+    }
   }
 
   @override
@@ -133,7 +137,7 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
             leading: Icon(paid ? Icons.check_circle : Icons.error, color: color.shade700, size: 30),
             title: Text('${e['vendorName']}', style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text([
-              tr(context, e['category'] as String? ?? ''),
+              tr(context, jsonText(e['category']) ?? ''),
               if (paid) shortDate('${_day(e['expenseDate'])}T12:00:00') else '${tr(context, 'Last time')} ${shortDate('${_day(row.last['expenseDate'])}T12:00:00')}',
             ].where((t) => t.isNotEmpty).join(' · ')),
             trailing: Text(rupees(e['amountPaise']), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color.shade800)),

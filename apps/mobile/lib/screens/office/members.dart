@@ -44,24 +44,24 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     try {
       final allMembers = <dynamic>[];
       for (var page = 1; page <= 50; page++) {
-        final m = await Api.instance.get('/society/invitations/members?page=$page&pageSize=100&search=${Uri.encodeQueryComponent(search)}') as Map;
-        final items = m['items'] as List? ?? [];
+        final m = jsonMap(await Api.instance.get('/society/invitations/members?page=$page&pageSize=100&search=${Uri.encodeQueryComponent(search)}'));
+        final items = jsonItems(m);
         allMembers.addAll(items);
         if (items.length < 100) break;
       }
       final allUnits = <dynamic>[];
       for (var page = 1; page <= 50; page++) {
-        final u = await Api.instance.get('/society/units?page=$page&pageSize=100') as Map;
-        final items = u['items'] as List? ?? [];
+        final u = jsonMap(await Api.instance.get('/society/units?page=$page&pageSize=100'));
+        final items = jsonItems(u);
         allUnits.addAll(items);
         if (items.length < 100) break;
       }
-      final i = await Api.instance.get('/society/invitations?page=1&pageSize=50') as Map;
+      final i = jsonMap(await Api.instance.get('/society/invitations?page=1&pageSize=50'));
       if (!mounted) return;
       setState(() {
         members = allMembers;
         units = allUnits;
-        invitations = i['items'] as List? ?? [];
+        invitations = jsonItems(i);
         error = null;
       });
     } catch (e) {
@@ -78,6 +78,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   Future<void> invite() async {
     final phone = TextEditingController(text: '+91');
     final guardName = TextEditingController();
+    try {
     var role = 'resident';
     String? unitId;
     final go = await showFormSheet<bool>(context, title: tr(context, 'Add a member'), builder: (ctx, setSheet) => Column(
@@ -136,12 +137,15 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     }
     Map? result;
     final ok = await attempt(context, () async {
-      result = await Api.instance.post('/society/invitations', {'phoneE164': e164, 'roleCode': role, 'unitId': unitId, if (role == 'guard') 'displayName': guardName.text.trim()}) as Map?;
+      result = jsonMapOrNull(await Api.instance.post('/society/invitations', {'phoneE164': e164, 'roleCode': role, 'unitId': unitId, if (role == 'guard') 'displayName': guardName.text.trim()}));
     });
     if (!ok || !mounted) return;
-    final secret = result?['secret'] as String? ?? '';
+    final secret = jsonText(result?['secret']) ?? '';
     loadAll();
-    await showInvitationCode(e164, roleLabels[role]!, secret, result?['expiresAt'] as String?);
+    await showInvitationCode(e164, roleLabels[role]!, secret, jsonText(result?['expiresAt']));
+    } finally {
+      disposeLater([phone, guardName]);
+    }
   }
 
   Future<void> showInvitationCode(String phone, String role, String secret, String? expiresAt) async {
@@ -193,6 +197,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     final number = TextEditingController();
     final floor = TextEditingController();
     final area = TextEditingController();
+    try {
     final go = await showFormSheet<bool>(context, title: tr(context, 'Add a flat'), builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -214,6 +219,9 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       'areaSqft': num.tryParse(area.text.trim()),
     }), success: '${tr(context, 'Flat')} ${number.text.trim()} ${tr(context, 'added.')}');
     loadAll();
+    } finally {
+      disposeLater([number, floor, area]);
+    }
   }
 
   /// Many flats at once: by wing + floors, or by pasting a list.
@@ -224,6 +232,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     final perFloor = TextEditingController(text: '4');
     final area = TextEditingController();
     final pasted = TextEditingController();
+    try {
     var byFloors = true;
     List<String> preview() {
       if (!byFloors) return parseFlatList(pasted.text);
@@ -278,14 +287,17 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     final areaValue = num.tryParse(area.text.trim());
     Map? result;
     final ok = await attempt(context, () async {
-      result = await Api.instance.post('/society/units/bulk', {
+      result = jsonMapOrNull(await Api.instance.post('/society/units/bulk', {
         'units': [for (final f in flats) {'unitNumber': f, 'floorNumber': byFloors ? floorOf(f) : null, 'areaSqft': areaValue}],
-      }) as Map?;
+      }));
     });
     if (!ok || !mounted) return;
     final skipped = (result?['skippedExisting'] as List?) ?? const [];
     showMessage(context, '${result?['created'] ?? 0} ${tr(context, 'flats added')}${skipped.isEmpty ? '' : ' · ${skipped.length} ${tr(context, 'already existed')}'}');
     loadAll();
+    } finally {
+      disposeLater([wing, fromFloor, toFloor, perFloor, area, pasted]);
+    }
   }
 
   Future<void> chooseFlatAdd() async {
@@ -293,7 +305,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       ListTile(leading: const Icon(Icons.add_home_outlined), title: Text(tr(context, 'One flat')), onTap: () => Navigator.pop(ctx, false)),
       ListTile(leading: const Icon(Icons.apartment), title: Text(tr(context, 'Many flats at once')), subtitle: Text(tr(context, 'Whole wing by floors, or paste a list')), onTap: () => Navigator.pop(ctx, true)),
     ])));
-    if (many == null) return;
+    if (many == null || !mounted) return;
     if (many) {
       await addManyFlats();
     } else {
@@ -317,7 +329,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       children: [
         SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: Text(tr(context, 'No flat'))),
         for (final u in activeUnits)
-          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, u['unitId'] as String), child: Text(u['unitNumber'] as String)),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, '${u['unitId']}'), child: Text('${u['unitNumber'] ?? ''}')),
       ],
     ));
     if (picked == null || !mounted) return;
@@ -327,7 +339,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   }
 
   Future<void> transferAdmin(Map<String, dynamic> m) async {
-    final who = (m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String;
+    final who = jsonText(m['name'])?.isNotEmpty == true ? '${m['name']}' : '${m['phone'] ?? ''}';
     final ok = await confirm(context, 'Make $who the Society Admin?',
       body: 'Admin rights will move to this member. Your account will remain a resident with its flat access.',
       yes: 'Transfer Admin');
@@ -338,7 +350,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
 
   /// Tenant moved out, guard quit: they lose access at once. Can be undone.
   Future<void> setMemberActive(Map<String, dynamic> m, bool active) async {
-    final who = (m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String;
+    final who = jsonText(m['name'])?.isNotEmpty == true ? '${m['name']}' : '${m['phone'] ?? ''}';
     if (!active) {
       final ok = await confirm(context, '${tr(context, 'Remove')} $who?',
           body: tr(context, 'They will not be able to open the society in the app any more. You can bring them back later.'), yes: tr(context, 'Remove'));
@@ -383,7 +395,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
               return ListTile(
                 title: Text('${i['phone']}'),
                 subtitle: Text('${tr(context, roleLabels[i['role']] ?? i['role'])}${i['unit'] != null ? ' · ${tr(context, 'Flat')} ${i['unit']}' : ''} · '
-                    '${pending ? '${tr(context, 'valid till')} ${shortDate(i['expiresAt'] as String?)}' : i['status']}'),
+                    '${pending ? '${tr(context, 'valid till')} ${shortDatejsonText(i['expiresAt'])}' : i['status']}'),
                 trailing: pending ? TextButton(onPressed: () => revoke(i), child: Text(tr(context, 'Cancel'))) : null,
               );
             }),
@@ -404,7 +416,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
             Builder(builder: (context) {
               final m = Map<String, dynamic>.from(raw as Map);
               final active = m['status'] == 'active';
-              final hasName = (m['name'] as String?)?.isNotEmpty == true;
+              final hasName = jsonText(m['name'])?.isNotEmpty == true;
               return ListTile(
                 title: Text(hasName ? '${m['name']}' : '${m['phone'] ?? ''}',
                     style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),

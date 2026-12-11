@@ -55,8 +55,8 @@ class _GateScreenState extends State<GateScreen> {
     final query = await askText(context, tr(context, 'Search vehicles'), hint: tr(context, 'Vehicle number, flat or owner name'));
     if (query == null || query.trim().isEmpty || !mounted) return;
     try {
-      final data = await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(query.trim())}') as Map;
-      final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
+      final data = jsonMap(await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(query.trim())}'));
+      final items = jsonItems(data);
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
         title: Text(tr(ctx, 'Vehicle Directory')),
@@ -79,9 +79,9 @@ class _GateScreenState extends State<GateScreen> {
   Future<void> _loadUnits() async {
     try {
       // Directory = every active flat (the paged list stops at 100, so big societies lost flats here).
-      final data = await Api.instance.get('/society/units/directory') as Map;
+      final data = jsonMap(await Api.instance.get('/society/units/directory'));
       if (!mounted) return;
-      setState(() => units = [for (final u in data['items'] as List? ?? const []) if (u is Map && u['unitId'] is String) Map<String, dynamic>.from(u)]);
+      setState(() => units = [for (final u in jsonItems(data)) if (u is Map && u['unitId'] is String) Map<String, dynamic>.from(u)]);
     } catch (e) {
       if (mounted) showMessage(context, '${tr(context, 'Could not load flats')}: ${friendlyError(e)}');
     }
@@ -92,6 +92,7 @@ class _GateScreenState extends State<GateScreen> {
     final phone = TextEditingController(text: '+91');
     final purpose = TextEditingController();
     final vehicle = TextEditingController();
+    try {
     String? unitId;
     String type = 'guest';
     Uint8List? photo;
@@ -180,6 +181,9 @@ class _GateScreenState extends State<GateScreen> {
       showMessage(context, tr(context, 'Sent to the flat owner. Let them in only after approval.'));
       _refresh();
     }
+    } finally {
+      disposeLater([name, phone, purpose, vehicle]);
+    }
   }
 
   /// Guard taps "Scan Guest QR": camera opens, the first DigiNest pass QR is verified right away.
@@ -215,7 +219,7 @@ class _GateScreenState extends State<GateScreen> {
     if (_verifying) return;
     _verifying = true;
     try {
-      final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/verify-pass', {'passCode': code}) as Map);
+      final result = Map<String, dynamic>.from(jsonMap(await Api.instance.post('/visitors/verify-pass', {'passCode': code})));
       if (!mounted) return;
       _refresh();
       await _showPassResult(result: result);
@@ -266,7 +270,7 @@ class _GateScreenState extends State<GateScreen> {
     return Stack(children: [
       LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/visitors/today')) as Map)['items'] as List,
+        load: () async => jsonItems(await Api.instance.get('/visitors/today')),
         // The server shows the last 24 hours only, so forgotten exits don't pile up.
         empty: tr(context, 'No gate entries recorded today.'),
         header: Padding(

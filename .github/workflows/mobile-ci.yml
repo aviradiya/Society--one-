@@ -54,6 +54,15 @@ jobs:
           # Firebase Auth needs Android 6+ (API 23).
           sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
           grep -n "minSdk" "$GRADLE"
+          # Google Play target API: pin targetSdk to 36 (Android 16); compile against at least 36.
+          sed -i -E 's/targetSdk( = |Version )flutter\.targetSdkVersion/targetSdk\1 36/' "$GRADLE"
+          if [[ "$GRADLE" == *.kts ]]; then
+            sed -i -E 's/compileSdk = flutter\.compileSdkVersion/compileSdk = maxOf(flutter.compileSdkVersion, 36)/' "$GRADLE"
+          else
+            sed -i -E 's/compileSdk( = |Version )flutter\.compileSdkVersion/compileSdk\1 Math.max(flutter.compileSdkVersion, 36)/' "$GRADLE"
+          fi
+          grep -nE "targetSdk|compileSdk" "$GRADLE"
+          grep -qE "targetSdk( = |Version )36" "$GRADLE" || { echo "::error::targetSdk could not be pinned to 36"; exit 1; }
           # Release builds run Android lint on plugins; its image_picker check crashes on JDK 17 (List.removeLast).
           # Lint is not needed to produce the APK, so skip it for release builds.
           if [[ "$GRADLE" == *.kts ]]; then
@@ -259,6 +268,39 @@ jobs:
           mkdir -p play
           cp "$AAB" "play/diginest-${GITHUB_RUN_NUMBER}.aab"
           ls -la play/
+
+      # Release check of what actually ships: SDK levels, permissions, no debug flags, and the
+      # bundle signed by the permanent DigiNest upload key (same key as the APK).
+      - name: Verify release manifest and signing
+        if: hashFiles('apps/mobile/play/*.aab') != ''
+        env:
+          EXPECTED_UPLOAD_SHA256: "70:2F:44:97:43:C5:A7:F5:DE:9C:B2:63:D0:89:00:1A:B8:01:E0:60:E3:6B:EF:24:19:BB:E7:29:25:46:87:5D"
+        run: |
+          set -euo pipefail
+          AAB=$(ls play/*.aab | head -1)
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          curl -sSL -o /tmp/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+          java -jar /tmp/bundletool.jar dump manifest --bundle "$AAB" > /tmp/aab-manifest.xml
+          echo "── AAB manifest (key lines) ──"
+          grep -oE 'android:(minSdkVersion|targetSdkVersion)="[0-9]+"|uses-permission android:name="[^"]+"|android:debuggable="[a-z]+"|package="[^"]+"|android:versionCode="[0-9]+"|android:versionName="[^"]+"' /tmp/aab-manifest.xml | sort -u
+          grep -q 'android:minSdkVersion="23"' /tmp/aab-manifest.xml || { echo "::error::AAB minSdk is not 23"; exit 1; }
+          grep -q 'android:targetSdkVersion="36"' /tmp/aab-manifest.xml || { echo "::error::AAB targetSdk is not 36"; exit 1; }
+          if grep -q 'android:debuggable="true"' /tmp/aab-manifest.xml; then echo "::error::AAB is debuggable"; exit 1; fi
+          for perm in android.permission.INTERNET android.permission.CAMERA; do
+            grep -q "uses-permission android:name=\"$perm\"" /tmp/aab-manifest.xml || { echo "::error::AAB is missing $perm"; exit 1; }
+          done
+          echo "── APK badging ──"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable|uses-permission)" | sort -u
+          "$BT/aapt2" dump badging "$APK" | grep -q "targetSdkVersion:'36'" || { echo "::error::APK targetSdk is not 36"; exit 1; }
+          if "$BT/aapt2" dump badging "$APK" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          AAB_SHA=$(keytool -printcert -jarfile "$AAB" | grep -m1 "SHA256:" | awk '{print $2}')
+          APK_SHA=$("$BT/apksigner" verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print toupper($NF)}' | sed 's/../&:/g; s/:$//')
+          echo "AAB upload certificate SHA-256: $AAB_SHA"
+          echo "APK signing certificate SHA-256: $APK_SHA"
+          [ "$AAB_SHA" = "$EXPECTED_UPLOAD_SHA256" ] || { echo "::error::AAB is not signed with the permanent DigiNest upload key"; exit 1; }
+          [ "$APK_SHA" = "$EXPECTED_UPLOAD_SHA256" ] || { echo "::error::APK is not signed with the permanent DigiNest key"; exit 1; }
+          echo "Release verified: minSdk 23, targetSdk 36, not debuggable, INTERNET+CAMERA, permanent upload key."
 
       - uses: actions/upload-artifact@v4
         if: hashFiles('apps/mobile/play/*.aab') != ''

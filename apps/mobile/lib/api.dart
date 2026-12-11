@@ -22,12 +22,12 @@ class ApiException implements Exception {
 class Membership {
   Membership(this.json);
   final Map<String, dynamic> json;
-  String get societyId => json['societyId'] as String;
-  String get societyName => (json['societyName'] as String?) ?? 'Society';
-  String get role => json['role'] as String;
-  String? get unitNumber => json['unitNumber'] as String?;
-  String? get unitId => json['unitId'] as String?;
-  String? get name => json['name'] as String?;
+  String get societyId => jsonText(json['societyId']) ?? '';
+  String get societyName => jsonText(json['societyName']) ?? 'Society';
+  String get role => jsonText(json['role']) ?? '';
+  String? get unitNumber => jsonText(json['unitNumber']);
+  String? get unitId => jsonText(json['unitId']);
+  String? get name => jsonText(json['name']);
   bool get isGuard => role == 'SECURITY_GUARD' || role == 'guard';
   bool get isOffice => role == 'society_admin' || role == 'committee_member';
 }
@@ -140,21 +140,55 @@ class Api {
     return data;
   }
 
-  Future<Membership> me() async => Membership(Map<String, dynamic>.from(await get('/society/me') as Map));
+  /// The signed-in member's society and role. A reply without them is an error, not a blank screen.
+  Future<Membership> me() async {
+    final membership = Membership(jsonMap(await get('/society/me')));
+    if (membership.societyId.isEmpty || membership.role.isEmpty) {
+      throw ApiException('Your society details could not be read. Please try again.');
+    }
+    return membership;
+  }
 
   /// Platform-level society directory. The server verifies Firebase identity and active platform-admin status.
   Future<List<Map<String, dynamic>>> platformSocieties() async {
-    final data = await get('/platform/societies') as Map;
-    final items = data['items'];
-    if (items is! List) throw ApiException('Invalid platform society response.');
-    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    return jsonItems(await get('/platform/societies'));
   }
 
   Future<Map<String, dynamic>> createPlatformSociety(Map<String, dynamic> body) async =>
-      Map<String, dynamic>.from(await post('/platform/societies', body) as Map);
+      jsonMap(await post('/platform/societies', body));
 
   Future<Map<String, dynamic>> updatePlatformSociety(String societyId, Map<String, dynamic> body) async =>
-      Map<String, dynamic>.from(await patch('/platform/societies/$societyId', body) as Map);
+      jsonMap(await patch('/platform/societies/$societyId', body));
+}
+
+/// Shown when the server answers with data the app cannot read (old server, proxy page, bug).
+const unexpectedResponseMessage = 'The server sent an unexpected reply. Please try again.';
+
+/// A JSON object from the server, or an [ApiException] (never a TypeError) if it is anything else.
+Map<String, dynamic> jsonMap(Object? data) {
+  if (data is Map) return Map<String, dynamic>.from(data);
+  throw ApiException(unexpectedResponseMessage);
+}
+
+/// Like [jsonMap], but an empty reply is allowed.
+Map<String, dynamic>? jsonMapOrNull(Object? data) => data == null ? null : jsonMap(data);
+
+/// The `items` list of a paged reply. Rows that are not objects are skipped; a missing list is empty.
+List<Map<String, dynamic>> jsonItems(Object? data, [String key = 'items']) {
+  final items = jsonMap(data)[key];
+  if (items == null) return [];
+  if (items is! List) throw ApiException(unexpectedResponseMessage);
+  return [for (final item in items) if (item is Map) Map<String, dynamic>.from(item)];
+}
+
+/// A number from JSON that may arrive as a number, a numeric string or nothing.
+num jsonNum(Object? value, [num fallback = 0]) => value is num ? value : num.tryParse('${value ?? ''}') ?? fallback;
+
+/// A text value from JSON, or null when missing/empty.
+String? jsonText(Object? value) {
+  if (value == null) return null;
+  final text = '$value';
+  return text.isEmpty ? null : text;
 }
 
 /// Accepts how people type an Indian mobile number: 9876543210, 98765 43210, 919876543210, +91 98765-43210.

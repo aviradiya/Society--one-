@@ -16,7 +16,7 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
   void initState() { super.initState(); load(); }
   Future<void> load() async {
     try {
-      final result = await Api.instance.get('/society/subscription') as Map;
+      final result = jsonMap(await Api.instance.get('/society/subscription'));
       if (mounted) setState(() { data = Map<String, dynamic>.from(result); error = null; });
     } catch (e) { if (mounted) setState(() => error = friendlyError(e)); }
   }

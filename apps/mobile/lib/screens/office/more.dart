@@ -85,6 +85,7 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
   Future<void> post() async {
     final title = TextEditingController();
     final body = TextEditingController();
+    try {
     var priority = 'normal';
     DateTime? until;
     final go = await showFormSheet<bool>(context, title: 'New notice', builder: (ctx, setSheet) => Column(
@@ -104,7 +105,7 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
           onPressed: () async {
             final now = DateTime.now();
             final picked = await showDatePicker(context: ctx, initialDate: now.add(const Duration(days: 7)), firstDate: now, lastDate: DateTime(now.year + 2));
-            setSheet(() => until = picked);
+            if (ctx.mounted) setSheet(() => until = picked);
           },
         ),
         fieldGap,
@@ -126,6 +127,9 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
     final message = noticeMessage({'title': title.text.trim(), 'body': body.text.trim(), 'priority': priority});
     final share = await confirm(context, 'Also post it in the society WhatsApp group?', yes: 'Open WhatsApp');
     if (share && mounted) await shareToWhatsApp(context, message);
+    } finally {
+      disposeLater([title, body]);
+    }
   }
 
   String noticeMessage(Map<String, dynamic> n) {
@@ -134,7 +138,7 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
   }
 
   Future<void> withdraw(Map<String, dynamic> n) async {
-    if (!await confirm(context, 'Remove this notice?', body: n['title'] as String?)) return;
+    if (!await confirm(context, 'Remove this notice?', body: jsonText(n['title']))) return;
     if (!mounted) return;
     await attempt(context, () => Api.instance.patch('/society/notices/${n['noticeId']}/withdraw'), success: 'Notice removed.');
     listKey.currentState?.refresh();
@@ -150,7 +154,7 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
     return Scaffold(
       body: LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/society/notices?includeAll=true&pageSize=100')) as Map)['items'] as List,
+        load: () async => jsonItems(await Api.instance.get('/society/notices?includeAll=true&pageSize=100')),
         empty: 'No notices yet. Tap + to post one.',
         itemBuilder: (context, n, refresh) {
           final s = state(n);
@@ -160,13 +164,13 @@ class _NoticesManageScreenState extends State<NoticesManageScreen> {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Expanded(child: Text(n['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                  Expanded(child: Text(jsonText(n['title']) ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                   Text(s, style: TextStyle(color: s == 'Live' ? Colors.green.shade700 : Colors.blueGrey)),
                 ]),
                 const SizedBox(height: 4),
-                Text(n['body'] as String? ?? ''),
+                Text(jsonText(n['body']) ?? ''),
                 const SizedBox(height: 4),
-                Text('${n['priority']} · ${shortDateTime((n['publishedAt'] ?? n['createdAt']) as String?)}', style: Theme.of(context).textTheme.bodySmall),
+                Text('${n['priority']} · ${shortDateTime(jsonText(n['publishedAt'] ?? n['createdAt']))}', style: Theme.of(context).textTheme.bodySmall),
                 Wrap(spacing: 4, children: [
                   if (s == 'Live') WhatsAppShareButton(compact: true, label: 'WhatsApp group', text: () => noticeMessage(n)),
                   if (s == 'Draft') TextButton(onPressed: () => publish(n), child: const Text('Publish')),
@@ -212,10 +216,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
     if (!mounted) return;
     setState(() => loading = true);
     try {
-      final s = await Api.instance.get('/society/reports/summary?from=$from&to=$to') as Map;
-      final e = await Api.instance.get('/society/expenses?from=$from&to=$to&pageSize=100') as Map;
+      final s = jsonMap(await Api.instance.get('/society/reports/summary?from=$from&to=$to'));
+      final e = jsonMap(await Api.instance.get('/society/expenses?from=$from&to=$to&pageSize=100'));
       if (!mounted) return;
-      setState(() { summary = Map<String, dynamic>.from(s); expenses = e['items'] as List? ?? []; error = null; loading = false; });
+      setState(() { summary = Map<String, dynamic>.from(s); expenses = jsonItems(e); error = null; loading = false; });
     } catch (e) {
       if (mounted) setState(() { error = friendlyError(e); loading = false; });
     }
@@ -234,6 +238,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final amount = TextEditingController();
     final description = TextEditingController();
     final vendor = TextEditingController();
+    try {
     var category = expenseCategories.first;
     var date = DateTime.now();
     final go = await showFormSheet<bool>(context, title: 'Add expense', builder: (ctx, setSheet) => Column(
@@ -254,7 +259,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           label: Text('Date: ${isoDay(date)}'),
           onPressed: () async {
             final picked = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime(2020), lastDate: DateTime.now());
-            if (picked != null) setSheet(() => date = picked);
+            if (picked != null && ctx.mounted) setSheet(() => date = picked);
           },
         ),
         fieldGap,
@@ -272,6 +277,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
       'expenseDate': isoDay(date), 'vendorName': vendor.text.trim().isEmpty ? null : vendor.text.trim(),
     }), success: 'Expense saved.');
     load();
+    } finally {
+      disposeLater([amount, description, vendor]);
+    }
   }
 
   @override
@@ -290,7 +298,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
     } else {
       if (s != null) {
-        final net = (s['netPaise'] as num?) ?? 0;
+        final net = jsonNum(s['netPaise'], 0);
         children.add(StatGrid(children: [
           StatBox(label: 'Collected', value: rupees(s['collectedPaise']), color: Colors.green.shade50),
           StatBox(label: 'Expenses', value: rupees(s['expensePaise'])),
@@ -308,7 +316,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         final x = Map<String, dynamic>.from(raw as Map);
         children.add(ListTile(
           title: Text('${x['category']} · ${x['description']}'),
-          subtitle: Text('${shortDate(x['expenseDate'] as String?)}${x['vendorName'] != null ? ' · ${x['vendorName']}' : ''}'),
+          subtitle: Text('${shortDatejsonText(x['expenseDate'])}${x['vendorName'] != null ? ' · ${x['vendorName']}' : ''}'),
           trailing: Text(rupees(x['amountPaise']), style: const TextStyle(fontWeight: FontWeight.bold)),
           onLongPress: () => cancelExpense(x),
         ));
@@ -336,7 +344,7 @@ class _VisitorLogScreenState extends State<VisitorLogScreen> {
   Widget build(BuildContext context) {
     return LoadingList(
       key: ValueKey(isoDay(day)),
-      load: () async => ((await Api.instance.get('/society/visitors?date=${isoDay(day)}&pageSize=100')) as Map)['items'] as List,
+      load: () async => jsonItems(await Api.instance.get('/society/visitors?date=${isoDay(day)}&pageSize=100')),
       empty: 'No visitors on this day.',
       header: Row(children: [
         IconButton(onPressed: () => setState(() => day = day.subtract(const Duration(days: 1))), icon: const Icon(Icons.chevron_left)),
@@ -345,8 +353,8 @@ class _VisitorLogScreenState extends State<VisitorLogScreen> {
       ]),
       itemBuilder: (context, v, refresh) => ListTile(
         title: Text('${v['visitorName']} · ${v['visitorType'] ?? ''}'),
-        subtitle: Text('Flat ${v['unitNumber'] ?? '—'} · in ${shortDateTime(v['entryAt'] as String?)}${v['exitAt'] != null ? ' · out ${shortDateTime(v['exitAt'] as String?)}' : ''}'),
-        trailing: StatusChip(v['approvalStatus'] as String? ?? 'pending'),
+        subtitle: Text('Flat ${v['unitNumber'] ?? '—'} · in ${shortDateTimejsonText(v['entryAt'])}${v['exitAt'] != null ? ' · out ${shortDateTimejsonText(v['exitAt'])}' : ''}'),
+        trailing: StatusChip(jsonText(v['approvalStatus']) ?? 'pending'),
       ),
     );
   }
@@ -382,6 +390,7 @@ class _ChargesScreenState extends State<ChargesScreen> {
   Future<void> add() async {
     final name = TextEditingController(text: 'Maintenance');
     final amount = TextEditingController();
+    try {
     var method = 'fixed';
     final go = await showFormSheet<bool>(context, title: 'Add a monthly charge', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -405,6 +414,9 @@ class _ChargesScreenState extends State<ChargesScreen> {
       'name': name.text.trim(), 'calculationMethod': method, 'defaultAmountPaise': paise,
     }), success: 'Charge added.');
     listKey.currentState?.refresh();
+    } finally {
+      disposeLater([name, amount]);
+    }
   }
 
   @override
@@ -412,10 +424,10 @@ class _ChargesScreenState extends State<ChargesScreen> {
     return Scaffold(
       body: LoadingList(
         key: listKey,
-        load: () async => ((await Api.instance.get('/society/billing/charge-heads')) as Map)['items'] as List,
+        load: () async => jsonItems(await Api.instance.get('/society/billing/charge-heads')),
         empty: 'No charges yet. Add "Maintenance" first, then create bills.',
         itemBuilder: (context, h, refresh) => ListTile(
-          title: Text(h['name'] as String? ?? ''),
+          title: Text(jsonText(h['name']) ?? ''),
           subtitle: Text('${h['calculationMethod'] == 'per_sqft' ? '${rupees(h['defaultAmountPaise'])} per sq.ft.' : '${rupees(h['defaultAmountPaise'])} per flat'} · tap to change'),
           onTap: () async {
             if (await changeAmount(h)) refresh();
@@ -448,12 +460,19 @@ class _UpiSettingsScreenState extends State<UpiSettingsScreen> {
   bool loading = true;
 
   @override
+  void dispose() {
+    upiId.dispose();
+    payee.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     Api.instance.get('/society/billing/upi-settings').then((s) {
       if (!mounted) return;
       final m = s as Map;
-      setState(() { upiId.text = (m['upiId'] as String?) ?? ''; payee.text = (m['payeeName'] as String?) ?? ''; loading = false; });
+      setState(() { upiId.text = jsonText(m['upiId']) ?? ''; payee.text = jsonText(m['payeeName']) ?? ''; loading = false; });
     }).catchError((Object e) {
       if (mounted) { setState(() => loading = false); showMessage(context, e.toString()); }
     });
@@ -500,7 +519,7 @@ class _ComplaintSettingsScreenState extends State<ComplaintSettingsScreen> {
     super.initState();
     Api.instance.get('/society/complaints/settings').then((s) {
       final m = s as Map;
-      if (mounted) setState(() { allow = m['allowAnonymous'] != false; limit = (m['anonymousMonthlyLimit'] as num?)?.toInt() ?? 3; });
+      if (mounted) setState(() { allow = m['allowAnonymous'] != false; limit = jsonNum(m['anonymousMonthlyLimit'], 3).toInt(); });
     }).catchError((Object e) {
       if (mounted) { setState(() => allow = true); showMessage(context, e.toString()); }
     });

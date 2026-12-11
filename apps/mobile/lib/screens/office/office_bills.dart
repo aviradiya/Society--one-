@@ -42,8 +42,8 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       // The server returns at most 100 per page; big societies need every page.
       final all = <dynamic>[];
       for (var page = 1; page <= 50; page++) {
-        final data = await Api.instance.get('/society/billing/invoices?period=${isoMonth(month)}&page=$page&pageSize=100') as Map;
-        final items = data['items'] as List? ?? [];
+        final data = jsonMap(await Api.instance.get('/society/billing/invoices?period=${isoMonth(month)}&page=$page&pageSize=100'));
+        final items = jsonItems(data);
         all.addAll(items);
         if (items.length < 100) break;
       }
@@ -70,7 +70,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
           label: Text('${tr(context, 'Due date:')} ${isoDay(due)}'),
           onPressed: () async {
             final picked = await showDatePicker(context: ctx, initialDate: due, firstDate: DateTime(month.year, month.month), lastDate: DateTime(month.year + 1, 12, 31));
-            if (picked != null) setSheet(() => due = picked);
+            if (picked != null && ctx.mounted) setSheet(() => due = picked);
           },
         ),
         fieldGap,
@@ -80,7 +80,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
     if (go != true || !mounted) return;
     Map? result;
     final ok = await attempt(context, () async {
-      result = await Api.instance.post('/society/billing/invoices/generate', {'billingPeriod': isoMonth(month), 'dueDate': isoDay(due)}) as Map?;
+      result = jsonMapOrNull(await Api.instance.post('/society/billing/invoices/generate', {'billingPeriod': isoMonth(month), 'dueDate': isoDay(due)}));
     });
     if (!ok || !mounted) return;
     final r = result ?? {};
@@ -89,7 +89,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       title: Text(tr(context, 'Bills created')),
       content: Text([
         '${r['created'] ?? 0} ${tr(context, 'new bills')} · ${tr(context, 'Total')} ${rupees(r['totalPaise'])}',
-        if ((r['alreadyBilled'] as num? ?? 0) > 0) '${r['alreadyBilled']} ${tr(context, 'flats were already billed.')}',
+        if (jsonNum(r['alreadyBilled']) > 0) '${r['alreadyBilled']} ${tr(context, 'flats were already billed.')}',
         if (missing.isNotEmpty) '${tr(context, 'Skipped (area missing):')} $missing',
       ].join('\n\n')),
       actions: [
@@ -116,9 +116,10 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       'If you have already paid, please enter your UTR in the app so the office can confirm. 🙏';
 
   Future<void> recordPayment(Map<String, dynamic> inv) async {
-    final payable = (inv['payablePaise'] as num?) ?? (inv['balancePaise'] as num?) ?? 0;
+    final payable = jsonNum(inv['payablePaise'], jsonNum(inv['balancePaise']));
     final amount = TextEditingController(text: (payable / 100).toStringAsFixed(0));
     final reference = TextEditingController();
+    try {
     var method = 'cash';
     final go = await showFormSheet<bool>(context, title: '${tr(context, 'Payment from flat')} ${inv['unitNumber']}', builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,6 +155,9 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       'idempotencyKey': '${inv['invoiceId']}-${DateTime.now().millisecondsSinceEpoch}', 'verifyNow': true,
     }), success: tr(context, 'Payment saved. Bill updated.'));
     load();
+    } finally {
+      disposeLater([amount, reference]);
+    }
   }
 
   Future<void> cancelBill(Map<String, dynamic> inv) async {
@@ -170,10 +174,10 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
     for (final raw in list ?? const []) {
       final i = raw as Map;
       if (i['status'] == 'void') continue;
-      total += ((i['totalPaise'] as num?) ?? 0).toInt();
-      paid += ((i['paidPaise'] as num?) ?? 0).toInt();
-      due += ((i['balancePaise'] as num?) ?? 0).toInt();
-      if ((((i['payablePaise'] ?? i['balancePaise']) as num?) ?? 0) > 0) {
+      total += (jsonNum(i['totalPaise'], 0)).toInt();
+      paid += (jsonNum(i['paidPaise'], 0)).toInt();
+      due += (jsonNum(i['balancePaise'], 0)).toInt();
+      if (jsonNum(i['payablePaise'] ?? i['balancePaise']) > 0) {
         dueFlats++;
       } else {
         paidFlats++;
@@ -222,7 +226,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
             })),
             const SizedBox(width: 8),
             Expanded(child: WhatsAppShareButton(label: tr(context, 'Reminder'), text: () => reminderMessage(
-                list.cast<Map>().where((i) => i['status'] != 'void' && ((i['balancePaise'] as num?) ?? 0) > 0).length))),
+                list.cast<Map>().where((i) => i['status'] != 'void' && (jsonNum(i['balancePaise'], 0)) > 0).length))),
           ]),
         ),
     ];
@@ -235,10 +239,10 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
     } else {
       for (final raw in list) {
         final inv = Map<String, dynamic>.from(raw as Map);
-        final balance = (inv['balancePaise'] as num?) ?? 0;
+        final balance = jsonNum(inv['balancePaise'], 0);
         // Reported by the flat (UTR entered), not yet checked: verify it under Office → UPI payments to check.
-        final waiting = (inv['claimedPaise'] as num?) ?? 0;
-        final payable = (inv['payablePaise'] as num?) ?? balance;
+        final waiting = jsonNum(inv['claimedPaise'], 0);
+        final payable = jsonNum(inv['payablePaise'], balance);
         final open = payable > 0 && inv['status'] != 'void';
         // Red = not paid, green = paid, orange = paid by UPI and waiting to be checked, grey = cancelled.
         final voided = inv['status'] == 'void';
@@ -253,14 +257,14 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               Row(children: [
                 Icon(voided ? Icons.block : !open ? Icons.check_circle : waiting > 0 ? Icons.hourglass_top : Icons.error, color: color.shade700, size: 28),
                 const SizedBox(width: 10),
-                Expanded(child: Text(inv['unitNumber'] as String? ?? '—', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+                Expanded(child: Text(jsonText(inv['unitNumber']) ?? '—', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
                 Text(rupees(open ? payable : inv['totalPaise']), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: color.shade800)),
               ]),
               const SizedBox(height: 4),
               // The big amount above says it all; the breakdown only matters for a part payment.
-              if (open && ((inv['paidPaise'] as num?) ?? 0) > 0)
+              if (open && (jsonNum(inv['paidPaise'], 0)) > 0)
                 Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
-              Text('${tr(context, 'Due date')} ${shortDate(inv['dueDate'] as String?)} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${tr(context, 'Due date')} ${shortDatejsonText(inv['dueDate'])} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void')
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -270,7 +274,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               if (isAdmin && open)
                 Wrap(spacing: 4, children: [
                   TextButton.icon(onPressed: () => recordPayment(inv), icon: const Icon(Icons.payments_outlined), label: Text(tr(context, 'Record payment'))),
-                  if (((inv['paidPaise'] as num?) ?? 0) == 0 && waiting == 0) TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red), onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
+                  if ((jsonNum(inv['paidPaise'], 0)) == 0 && waiting == 0) TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red), onPressed: () => cancelBill(inv), child: Text(tr(context, 'Cancel bill'))),
                 ]),
             ]),
           ),

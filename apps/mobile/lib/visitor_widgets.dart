@@ -51,7 +51,7 @@ bool canDecide(Map v) {
 Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
   Map<String, dynamic> v;
   try {
-    v = Map<String, dynamic>.from(await Api.instance.get('/society/visitors/$visitorId') as Map);
+    v = Map<String, dynamic>.from(jsonMap(await Api.instance.get('/society/visitors/$visitorId')));
   } catch (e) {
     if (context.mounted) showMessage(context, friendlyError(e));
     return false;
@@ -76,7 +76,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
             child: _row(Icons.phone, '${v['phone']}  ${tr(ctx, '(copy)')}'),
           ),
         _row(Icons.home_outlined, '${tr(ctx, 'Flat')} ${v['unitNumber'] ?? ''}'),
-        _row(Icons.schedule, shortDateTime(v['entryAt'] as String?)),
+        _row(Icons.schedule, shortDateTimejsonText(v['entryAt'])),
         const SizedBox(height: 20),
         if (pending)
           Row(children: [

@@ -132,7 +132,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     final merged = <Map<String, dynamic>>[];
     var serverOk = false;
     try {
-      final data = await Api.instance.get('/visitors/passes?pageSize=50') as Map;
+      final data = jsonMap(await Api.instance.get('/visitors/passes?pageSize=50'));
       final items = (data['items'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e));
       final seen = <String>{};
       for (final item in items) {
@@ -170,11 +170,13 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 30)),
     );
+    if (!mounted) return;
     if (picked != null) setState(() => date = picked);
   }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: time ?? TimeOfDay.now());
+    if (!mounted) return;
     if (picked != null) setState(() => time = picked);
   }
 
@@ -191,12 +193,12 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     final expectedTime = time?.format(context);
     setState(() => sending = true);
     try {
-      final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/pre-approve', {
+      final result = Map<String, dynamic>.from(jsonMap(await Api.instance.post('/visitors/pre-approve', {
         'visitorName': name.text.trim(),
         'purpose': purpose,
         'validDate': _isoDay(date),
         if (isAdmin) 'flatNumber': flat.text.trim().toUpperCase(),
-      }) as Map);
+      })));
       final pass = <String, dynamic>{
         ...result,
         'validDate': result['validDate'] ?? _isoDay(date),

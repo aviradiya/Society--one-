@@ -33,12 +33,10 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
 
   Future<void> load() async {
     try {
-      final data = await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(search.text)}') as Map;
+      final data = jsonMap(await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(search.text)}'));
       if (mounted) {
         setState(() {
-          items = (data['items'] as List? ?? [])
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
+          items = jsonItems(data);
           loading = false;
         });
       }
@@ -49,11 +47,9 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
 
   Future<void> loadFlats() async {
     try {
-      final data = await Api.instance.get('/society/units/directory') as Map;
+      final data = jsonMap(await Api.instance.get('/society/units/directory'));
       if (mounted) {
-        setState(() => flats = (data['items'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList());
+        setState(() => flats = jsonItems(data));
       }
     } catch (_) {}
   }
@@ -64,6 +60,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
     final number = TextEditingController();
     final owner = TextEditingController(text: widget.membership.name ?? '');
     final phone = TextEditingController(text: widget.membership.json['phone']?.toString() ?? '');
+    try {
     final formKey = GlobalKey<FormState>();
 
     final saved = await showDialog<bool>(
@@ -148,7 +145,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
       ),
     );
 
-    if (saved == true) {
+    if (saved == true && mounted) {
       await attempt(
         context,
         () => Api.instance.post('/vehicles', {
@@ -162,9 +159,9 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
       );
       load();
     }
-    number.dispose();
-    owner.dispose();
-    phone.dispose();
+    } finally {
+      disposeLater([number, owner, phone]);
+    }
   }
 
   @override
@@ -231,7 +228,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                                             ],
                                           ),
                                         );
-                                        if (ok == true) {
+                                        if (ok == true && context.mounted) {
                                           await attempt(context, () async => Api.instance.delete('/vehicles/${v['id']}'), success: 'Vehicle deleted');
                                           load();
                                         }

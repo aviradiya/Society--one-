@@ -40,6 +40,7 @@ import 'package:society_one/screens/polls.dart';
 import 'package:society_one/screens/resident_home.dart';
 import 'package:society_one/screens/vehicles.dart';
 import 'package:society_one/theme.dart';
+import 'package:society_one/visitor_widgets.dart';
 import 'package:society_one/widgets.dart';
 
 // ───────────────────────── Fake server ─────────────────────────
@@ -121,13 +122,24 @@ void useScreen(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-Widget app(Widget home, {Locale locale = const Locale('en')}) => MaterialApp(
+/// [textScale] 1.15 is the largest the app allows (DigiNestApp clamps the phone's font size).
+Widget app(Widget home, {Locale locale = const Locale('en'), double textScale = 1.0}) => MaterialApp(
       locale: locale,
       supportedLocales: supportedAppLocales,
       localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
       theme: buildAppTheme(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: home,
     );
+
+/// Simulates the on-screen keyboard taking the bottom of the phone.
+void openKeyboard(WidgetTester tester, {double height = 320}) {
+  tester.view.viewInsets = FakeViewPadding(bottom: height);
+  addTearDown(tester.view.resetViewInsets);
+}
 
 /// A screen as the app shows it from a menu: with its own top bar.
 Widget page(String title, Widget body, {Locale locale = const Locale('en')}) =>
@@ -818,6 +830,264 @@ void main() {
       await tapText(tester, 'Generate QR Pass');
       expect(find.textContaining('Internet connection problem'), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
+      await finish(tester);
+    });
+  });
+
+  // ───────────────────────── 6. Gujarati / English layout sweep ─────────────────────────
+
+  group('Gujarati & English layout sweep (360x800, largest app text size)', () {
+    for (final language in ['en', 'gu']) {
+      for (final scale in [1.0, 1.15]) {
+        for (final role in {'resident': residentJson, 'admin': adminJson, 'guard': guardJson}.entries) {
+          testWidgets('${role.key}: every tab, language and logout dialogs ($language, text x$scale)', (tester) async {
+            useScreen(tester, phone360);
+            final server = startServer();
+            server.on('GET', '/society/billing/invoices', {
+              'items': [{'invoiceId': 'i-1', 'status': 'issued', 'billingPeriod': '2026-12-01', 'totalPaise': 1250000, 'paidPaise': 0, 'balancePaise': 1250000, 'dueDate': '2026-12-10', 'invoiceNumber': 'GP-2026-12-A-101'}],
+            });
+            server.on('GET', '/society/notices', {
+              'items': [{'noticeId': 'n-1', 'title': 'પાણી પુરવઠો આવતીકાલે સવારે ૧૦ થી બપોરે ૨ વાગ્યા સુધી બંધ રહેશે', 'body': 'કૃપા કરીને અગાઉથી પાણી ભરી રાખો.', 'priority': 'important', 'publishedAt': '2026-12-10T05:00:00Z'}],
+            });
+            server.on('GET', '/society/polls', {
+              'items': [{'pollId': 'p-1', 'title': 'શું આપણે સોસાયટીમાં CCTV કેમેરા લગાવવા જોઈએ?', 'isOpen': true, 'canVote': true, 'options': [{'optionId': 'y', 'label': 'હા'}, {'optionId': 'n', 'label': 'ના'}]}],
+            });
+            server.on('GET', '/visitors/today', {
+              'items': [{'visitorId': 'v-1', 'visitorName': 'રમેશભાઈ પટેલ (કુરિયર ડિલિવરી)', 'unitNumber': 'B-1204', 'visitorType': 'delivery', 'purpose': 'Parcel', 'approvalStatus': 'pending'}],
+            });
+            final locale = Locale(language);
+            appLocale.value = locale;
+            await tester.pumpWidget(app(HomeScreen(membership: member(role.value), onLogout: () {}), locale: locale, textScale: scale));
+            await settle(tester);
+
+            final bar = find.byType(NavigationBar);
+            if (role.key == 'guard') {
+              expect(bar, findsNothing);
+              expect(find.byType(GateScreen), findsOneWidget);
+            } else {
+              final count = tester.widget<NavigationBar>(bar).destinations.length;
+              expect(count, 5);
+              for (var i = 0; i < count; i++) {
+                await tester.tap(find.descendant(of: bar, matching: find.byType(NavigationDestination)).at(i));
+                await settle(tester);
+                expect(tester.takeException(), isNull, reason: 'tab $i');
+              }
+            }
+
+            // Language dialog (top bar) and logout confirmation.
+            await tester.tap(find.text(language == 'gu' ? 'ગુ' : 'EN'));
+            await settle(tester);
+            expect(find.text(t(tester, 'Choose language')), findsOneWidget);
+            expect(find.text('ગુજરાતી'), findsOneWidget);
+            await tester.tapAt(const Offset(5, 5));
+            await settle(tester);
+            await tester.tap(find.byIcon(Icons.logout));
+            await settle(tester);
+            expect(find.text(t(tester, 'Log out?')), findsOneWidget);
+            await tester.tap(find.widgetWithText(TextButton, t(tester, 'No')));
+            await settle(tester);
+            await finish(tester);
+          });
+        }
+      }
+
+      testWidgets('guard New entry sheet with the keyboard open ($language)', (tester) async {
+        useScreen(tester, phone360);
+        final server = startServer();
+        server.on('GET', '/society/units/directory', {'items': [{'unitId': 'u-1', 'unitNumber': 'A-101'}]});
+        final locale = Locale(language);
+        await tester.pumpWidget(app(Scaffold(body: GuardGateScreen(scanner: (_) async => null)), locale: locale, textScale: 1.15));
+        await settle(tester);
+        await tapText(tester, t(tester, 'New entry'));
+        openKeyboard(tester);
+        await settle(tester);
+        final send = find.text(t(tester, 'Send to flat owner'));
+        await tester.ensureVisible(send);
+        await settle(tester);
+        expect(send.hitTestable(), findsOneWidget);
+        expect(tester.getRect(send).bottom, lessThanOrEqualTo(800 - 320));
+        // Required fields are checked on the phone, inside the sheet.
+        await tester.tap(send);
+        await settle(tester);
+        expect(find.text(t(tester, 'Enter the name')), findsOneWidget);
+        await finish(tester);
+      });
+
+      testWidgets('admin Create poll and New notice sheets with the keyboard open ($language)', (tester) async {
+        useScreen(tester, phone360);
+        startServer();
+        final locale = Locale(language);
+        await tester.pumpWidget(page('Polls', PollsScreen(membership: member(adminJson)), locale: locale));
+        await settle(tester);
+        await tapText(tester, t(tester, 'Create poll'));
+        openKeyboard(tester);
+        await settle(tester);
+        await tester.enterText(find.byType(TextField).first, 'શું આપણે સોસાયટીના મુખ્ય દરવાજા પર નવો CCTV કેમેરા લગાવવો જોઈએ?');
+        final publish = find.text(t(tester, 'Publish poll'));
+        await tester.ensureVisible(publish);
+        await settle(tester);
+        expect(publish.hitTestable(), findsOneWidget);
+        await finish(tester);
+
+        await tester.pumpWidget(page('Notices', const NoticesManageScreen(), locale: locale));
+        await settle(tester);
+        await tapText(tester, 'New notice');
+        await settle(tester);
+        final publishNotice = find.text('Publish to all members');
+        await tester.ensureVisible(publishNotice);
+        await settle(tester);
+        expect(publishNotice.hitTestable(), findsOneWidget);
+        await finish(tester);
+      });
+
+      testWidgets('resident visitor approval sheet ($language)', (tester) async {
+        useScreen(tester, phone360);
+        final server = startServer();
+        server.on('GET', '/society/visitors/v-9', {
+          'visitorId': 'v-9', 'visitorName': 'સુરેશભાઈ ગોવિંદભાઈ પ્રજાપતિ', 'visitorType': 'service', 'purpose': 'પ્લમ્બર - રસોડાનો નળ',
+          'phone': '+919876543210', 'unitNumber': 'A-101', 'approvalStatus': 'pending', 'entryAt': DateTime.now().toIso8601String(),
+        });
+        final locale = Locale(language);
+        await tester.pumpWidget(app(Scaffold(body: Builder(builder: (context) => Center(
+          child: FilledButton(onPressed: () => showVisitorApproval(context, 'v-9'), child: const Text('open')),
+        ))), locale: locale, textScale: 1.15));
+        await tester.tap(find.text('open'));
+        await settle(tester);
+        expect(find.text('સુરેશભાઈ ગોવિંદભાઈ પ્રજાપતિ'), findsOneWidget);
+        expect(find.text(t(tester, 'Approve')).hitTestable(), findsOneWidget);
+        expect(find.text(t(tester, 'Deny')).hitTestable(), findsOneWidget);
+        await finish(tester);
+      });
+    }
+  });
+
+  // ───────────────────────── 7. Malformed server data ─────────────────────────
+
+  group('Malformed server responses give controlled errors, never a TypeError', () {
+    test('JSON helpers', () {
+      expect(jsonMap({'a': 1}), {'a': 1});
+      expect(() => jsonMap(['x']), throwsA(isA<ApiException>()));
+      expect(() => jsonMap(null), throwsA(isA<ApiException>()));
+      expect(jsonMapOrNull(null), isNull);
+      expect(jsonItems({'items': [{'a': 1}, 'junk', 3, null]}), [{'a': 1}]);
+      expect(jsonItems({}), isEmpty);
+      expect(() => jsonItems({'items': 'oops'}), throwsA(isA<ApiException>()));
+      expect(jsonNum(150000), 150000);
+      expect(jsonNum('1500'), 1500);
+      expect(jsonNum('abc'), 0);
+      expect(jsonNum(null, 7), 7);
+      expect(jsonText(12), '12');
+      expect(jsonText(''), isNull);
+      expect(jsonText(null), isNull);
+    });
+
+    test('membership with missing or wrong-typed fields does not throw', () {
+      final empty = Membership({});
+      expect(empty.societyId, '');
+      expect(empty.role, '');
+      expect(empty.societyName, 'Society');
+      expect(empty.unitNumber, isNull);
+      expect(empty.isGuard, isFalse);
+      final odd = Membership({'societyId': 42, 'role': 'resident', 'unitNumber': 101, 'name': null});
+      expect(odd.societyId, '42');
+      expect(odd.unitNumber, '101');
+    });
+
+    for (final reply in <String, Object?>{'empty object': {}, 'list': ['x'], 'no role': {'societyId': 'soc-1'}}.entries) {
+      testWidgets('membership reply: ${reply.key}', (tester) async {
+        useScreen(tester, phone360);
+        final server = startServer(savedSocietyId: 'soc-1');
+        await Api.instance.loadSociety();
+        server.on('GET', '/society/me', reply.value);
+        await tester.pumpWidget(app(SocietyAuthGate(authStates: Stream<Object?>.value('uid'))));
+        await settle(tester, frames: 20);
+        expect(find.byType(HomeScreen), findsNothing);
+        expect(find.text('Try again'), findsOneWidget);
+        final shown = find.text('Your society details could not be read. Please try again.').evaluate().length +
+            find.text(unexpectedResponseMessage).evaluate().length;
+        expect(shown, 1);
+        await finish(tester);
+      });
+    }
+
+    testWidgets('visitor list: items is not a list, and rows with wrong types', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/visitors/today', {'items': 'oops'});
+      await tester.pumpWidget(app(Scaffold(body: GuardGateScreen(scanner: (_) async => null))));
+      await settle(tester);
+      expect(find.text(unexpectedResponseMessage), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+
+      server.on('GET', '/visitors/today', {
+        'items': ['junk', 7, {'visitorId': 5, 'visitorName': 12, 'approvalStatus': 3, 'hasPhoto': 'yes', 'visitorType': 9}],
+      });
+      await tapText(tester, 'Try again');
+      expect(find.textContaining('12 →'), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets('visitor approval sheet with missing fields', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/society/visitors/v-1', {'visitorName': null, 'approvalStatus': null, 'phone': 98765, 'entryAt': 5});
+      await tester.pumpWidget(app(Scaffold(body: Builder(builder: (context) => Center(
+        child: FilledButton(onPressed: () => showVisitorApproval(context, 'v-1'), child: const Text('open')),
+      )))));
+      await tester.tap(find.text('open'));
+      await settle(tester);
+      expect(find.text('Someone is at the gate'), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets('invoices with strings where numbers belong', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/society/billing/invoices', {
+        'items': [
+          {'invoiceId': 'i-1', 'status': 5, 'billingPeriod': 7, 'totalPaise': '150000', 'paidPaise': null, 'balancePaise': 'abc', 'claimedPaise': '0', 'dueDate': 20261210},
+          {'invoiceId': 'i-2', 'status': 'issued', 'payablePaise': '50000', 'balancePaise': '50000'},
+        ],
+      });
+      await tester.pumpWidget(page('Bills', BillsScreen(membership: member(residentJson))));
+      await settle(tester);
+      expect(find.textContaining('Maintenance'), findsNWidgets(2));
+      expect(find.textContaining('₹1,500'), findsWidgets);
+      await finish(tester);
+
+      await tester.pumpWidget(app(Scaffold(body: ResidentHomeScreen(membership: member(residentJson), goTo: (_) {}))));
+      await settle(tester);
+      expect(find.textContaining('₹500'), findsWidgets);
+      await finish(tester);
+    });
+
+    testWidgets('vehicles with numbers, nulls and junk rows', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/vehicles', {
+        'items': ['junk', {'id': 1, 'vehicleNumber': 1234, 'vehicleType': null, 'flatNumber': null, 'ownerName': 5, 'phoneNumber': null}],
+      });
+      await tester.pumpWidget(page('Vehicles', VehiclesScreen(membership: member(residentJson))));
+      await settle(tester);
+      expect(find.text('1234'), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets('polls with options that are not a list, junk options and numeric labels', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/society/polls', {
+        'items': [
+          {'pollId': 'p-1', 'title': 'Broken options', 'isOpen': true, 'canVote': true, 'options': {'a': 1}},
+          {'pollId': 'p-2', 'title': 99, 'isOpen': true, 'canVote': true, 'options': ['junk', {'optionId': 1, 'label': 2026}]},
+          'junk',
+        ],
+      });
+      await tester.pumpWidget(page('Polls', PollsScreen(membership: member(residentJson))));
+      await settle(tester);
+      expect(find.text('Broken options'), findsOneWidget);
+      expect(find.text('99'), findsOneWidget);
+      expect(find.text('2026'), findsOneWidget);
       await finish(tester);
     });
   });
