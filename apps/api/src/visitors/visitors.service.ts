@@ -222,7 +222,20 @@ export class VisitorsService {
   /** Create a flat-linked visitor pass valid for one Indian calendar date. */
   async createPass(ctx: TenantContext, body: Record<string, unknown>) {
     requireRole(ctx, ['resident', 'society_admin'], 'Only residents and society admins can pre-approve guests');
-    if (!ctx.membership.unitId) throw new ForbiddenException('Your account must be linked to a flat to create a guest pass');
+    let unitId = ctx.membership.unitId;
+    if (!unitId && ctx.membership.role === 'society_admin') {
+      const requestedUnit = typeof body.unitId === 'string' ? body.unitId : null;
+      const requestedFlat = typeof body.flatNumber === 'string' ? body.flatNumber.trim() : '';
+      unitId = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
+        const result = requestedUnit
+          ? await client.query(`SELECT id FROM units WHERE society_id=$1 AND id=$2 AND status='active' LIMIT 1`, [ctx.societyId, requestedUnit])
+          : requestedFlat
+          ? await client.query(`SELECT id FROM units WHERE society_id=$1 AND unit_number=$2 AND status='active' LIMIT 1`, [ctx.societyId, requestedFlat])
+          : { rows: [], rowCount: 0 };
+        return result.rows[0]?.id as string ?? null;
+      });
+    }
+    if (!unitId) throw new ForbiddenException('Society Admin must specify a valid unitId or flatNumber when creating a pass');
     const visitorName = requiredText(body.visitorName, 'Visitor name', 160);
     const purpose = oneOf(
       typeof body.purpose === 'string' ? body.purpose.toLowerCase() : body.purpose,
@@ -236,7 +249,7 @@ export class VisitorsService {
         `SELECT un.unit_number AS "flatNumber", s.name AS "societyName"
          FROM units un JOIN societies s ON s.id = un.society_id
          WHERE un.society_id = $1 AND un.id = $2 AND un.status = 'active'`,
-        [ctx.societyId, ctx.membership.unitId],
+        [ctx.societyId, unitId],
       );
       if (!unit.rowCount) throw new ForbiddenException('Your flat is not active');
       for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -249,7 +262,7 @@ export class VisitorsService {
               (id, society_id, unit_id, pass_code_hash, expires_at, created_by, visitor_name, purpose, valid_date, is_pre_approved)
              VALUES ($1,$2,$3,$4, (($5::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata'), $6,$7,$8,$5,true)
              RETURNING id, valid_date AS "validDate"`,
-            [id, ctx.societyId, ctx.membership.unitId, hash, validDate, ctx.membership.userId, visitorName, purpose],
+            [id, ctx.societyId, unitId, hash, validDate, ctx.membership.userId, visitorName, purpose],
           );
           await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor_pass.created', 'visitor_pass', id, { purpose, validDate });
           const flatNumber = unit.rows[0].flatNumber as string;
