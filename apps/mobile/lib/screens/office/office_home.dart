@@ -8,6 +8,8 @@ import 'expense_checklist.dart';
 import 'accounts.dart';
 import 'members.dart';
 import '../rules.dart';
+import '../gate.dart';
+import '../resident_home.dart';
 
 /// Office dashboard: this month's money and the UPI payments waiting to be checked.
 class OfficeHomeScreen extends StatefulWidget {
@@ -143,6 +145,40 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
               style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
         ]),
       ));
+      if (isAdmin) ...[
+        Card(
+          margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Row(children: [
+                Icon(Icons.door_front_door_outlined, color: Color(0xFF244E9A)),
+                SizedBox(width: 8),
+                Text('Visitor Entry', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 8),
+              const Text('Record visitors at the gate or create a QR pass for an expected guest.'),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _openQuickAction(const GuardGateScreen(), 'Visitor Entry'),
+                  icon: const Icon(Icons.login),
+                  label: const Text('Gate Entry'),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton.icon(
+                  onPressed: () => _openQuickAction(
+                    ResidentHomeScreen(membership: widget.membership, goTo: (_) {}),
+                    'Pre-Approve Guest',
+                  ),
+                  icon: const Icon(Icons.qr_code_2),
+                  label: const Text('Pre-Approve'),
+                )),
+              ]),
+            ]),
+          ),
+        ),
+      ],
       children.add(Padding(
         padding: const EdgeInsets.fromLTRB(9, 8, 9, 4),
         child: Row(children: [
