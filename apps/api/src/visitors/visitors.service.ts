@@ -231,7 +231,6 @@ export class VisitorsService {
     const validDate = optionalIsoDate(body.validDate, 'validDate') ?? new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(new Date());
-    const id = randomUUID();
     return this.tenantDb.withSociety(ctx.societyId, async (client) => {
       const unit = await client.query(
         `SELECT un.unit_number AS "flatNumber", s.name AS "societyName"
@@ -241,6 +240,7 @@ export class VisitorsService {
       );
       if (!unit.rowCount) throw new ForbiddenException('Your flat is not active');
       for (let attempt = 0; attempt < 10; attempt += 1) {
+        const id = randomUUID();
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         const hash = hashPassCode(ctx.societyId, code);
         try {
