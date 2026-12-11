@@ -145,7 +145,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
               style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
         ]),
       ));
-      if (isAdmin) ...[
+      if (isAdmin) {
+        children.add(
         Card(
           margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
           child: Padding(
@@ -178,7 +179,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
             ]),
           ),
         ),
-      ],
+      );
+      }
       children.add(Padding(
         padding: const EdgeInsets.fromLTRB(9, 8, 9, 4),
         child: Row(children: [
