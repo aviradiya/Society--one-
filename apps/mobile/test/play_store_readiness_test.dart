@@ -904,6 +904,8 @@ void main() {
         final send = find.text(t(tester, 'Send to flat owner'));
         await tester.ensureVisible(send);
         await settle(tester);
+        final gscroll = find.ancestor(of: send, matching: find.byType(Scrollable)).first;
+        debugPrint('DIAG gate sheet=${tester.getRect(find.byType(BottomSheet))} viewport=${tester.getRect(gscroll)} send=${tester.getRect(send)} insets=${MediaQuery.viewInsetsOf(tester.element(send))}');
         expect(send.hitTestable(), findsOneWidget);
         expect(tester.getRect(send).bottom, lessThanOrEqualTo(800 - 320));
         // Required fields are checked on the phone, inside the sheet.
@@ -928,6 +930,11 @@ void main() {
         await settle(tester);
         final rect = tester.getRect(publish);
         debugPrint('Publish poll button at $rect');
+        final scroll = find.ancestor(of: publish, matching: find.byType(Scrollable)).first;
+        final pos = tester.state<ScrollableState>(scroll).position;
+        debugPrint('DIAG sheet=${tester.getRect(find.byType(BottomSheet))} viewport=${tester.getRect(scroll)} '
+            'pixels=${pos.pixels} max=${pos.maxScrollExtent} insets=${MediaQuery.viewInsetsOf(tester.element(publish))} '
+            'pad=${MediaQuery.viewPaddingOf(tester.element(publish))} size=${MediaQuery.sizeOf(tester.element(publish))}');
         expect(rect.top, greaterThanOrEqualTo(0));
         expect(rect.bottom, lessThanOrEqualTo(800 - 320), reason: 'Publish button hidden under the keyboard');
         // Reachable means it works: tapping it publishes the Yes/No poll.
