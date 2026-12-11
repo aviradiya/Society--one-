@@ -36,6 +36,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
   }
 
   Future<void> load() async {
+    if (!mounted) return;
     setState(() { invoices = null; error = null; });
     try {
       // The server returns at most 100 per page; big societies need every page.
@@ -48,7 +49,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       }
       if (mounted) setState(() => invoices = all);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyError(e));
     }
   }
 

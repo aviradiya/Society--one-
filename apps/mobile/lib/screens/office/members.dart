@@ -65,7 +65,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyError(e));
     }
   }
 
@@ -104,11 +104,11 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         if (role == 'resident') ...[
           fieldGap,
           DropdownButtonFormField<String?>(
-            value: unitId,
+            initialValue: unitId,
             decoration: box(tr(context, 'Flat')),
             items: [
               DropdownMenuItem<String?>(value: null, child: Text(tr(context, 'No flat'))),
-              for (final u in activeUnits) DropdownMenuItem<String?>(value: u['unitId'] as String, child: Text(u['unitNumber'] as String)),
+              for (final u in activeUnits) DropdownMenuItem<String?>(value: '${u['unitId']}', child: Text('${u['unitNumber'] ?? ''}')),
             ],
             onChanged: (v) => setSheet(() => unitId = v),
           ),
@@ -406,7 +406,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
               final active = m['status'] == 'active';
               final hasName = (m['name'] as String?)?.isNotEmpty == true;
               return ListTile(
-                title: Text((m['name'] as String?)?.isNotEmpty == true ? m['name'] as String : m['phone'] as String,
+                title: Text(hasName ? '${m['name']}' : '${m['phone'] ?? ''}',
                     style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
                 subtitle: Text('${tr(context, roleLabels[m['role']] ?? m['role'])} · ${m['unit'] != null ? '${tr(context, 'Flat')} ${m['unit']}' : tr(context, 'No flat')}${hasName ? ' · ${m['phone']}' : ''}${active ? '' : ' · ${tr(context, 'Removed')}'}'),
                 trailing: PopupMenuButton<String>(

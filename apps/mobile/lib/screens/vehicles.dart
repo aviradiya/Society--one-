@@ -100,7 +100,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                       const SizedBox(height: 12),
                       if (isAdmin)
                         DropdownButtonFormField<String>(
-                          value: unitId.isEmpty ? null : unitId,
+                          initialValue: unitId.isEmpty ? null : unitId,
                           decoration: const InputDecoration(labelText: 'Select Flat'),
                           items: [
                             for (final f in flats)

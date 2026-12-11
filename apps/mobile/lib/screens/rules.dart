@@ -19,11 +19,12 @@ class _RulesScreenState extends State<RulesScreen> {
   @override
   void initState() { super.initState(); load(); }
   Future<void> load() async {
+    if (!mounted) return;
     setState(() { loading = true; error = null; });
     try {
       final data = await Api.instance.get('/rules') as Map;
       if (mounted) setState(() { items = ((data['items'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(); loading = false; });
-    } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
+    } catch (e) { if (mounted) setState(() { error = friendlyError(e); loading = false; }); }
   }
   Future<void> addRule() async {
     final title = TextEditingController(), description = TextEditingController();
@@ -33,7 +34,7 @@ class _RulesScreenState extends State<RulesScreen> {
         TextField(controller: title, maxLength: 180, decoration: box('Rule title')),
         TextField(controller: description, minLines: 3, maxLines: 6, decoration: box('Description')),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(value: category, decoration: box('Category'), items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) { if (v != null) setSheet(() => category = v); }),
+        DropdownButtonFormField<String>(initialValue: category, decoration: box('Category'), items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) { if (v != null) setSheet(() => category = v); }),
         const SizedBox(height: 12),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save rule')),
       ],

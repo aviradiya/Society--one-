@@ -22,9 +22,9 @@ class NoticesScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(n['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('${n['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 6),
-              Text(n['body'] as String),
+              Text('${n['body'] ?? ''}'),
               const SizedBox(height: 8),
               Text('${n['createdByName'] ?? tr(context, 'Society office')} · ${shortDateTime(n['publishedAt'] as String?)}', style: Theme.of(context).textTheme.bodySmall),
             ]),

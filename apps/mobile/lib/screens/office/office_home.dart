@@ -55,7 +55,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (mounted) setState(() { error = friendlyError(e); loading = false; });
     }
   }
 
@@ -111,7 +111,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
     if (loading) {
       children.add(const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())));
     } else if (error != null) {
-      children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
+      children.add(ErrorRetry(message: error!, onRetry: load));
     } else {
       final billed = ((s?['billedPaise'] as num?) ?? 0).toDouble();
       final collected = ((s?['collectedPaise'] as num?) ?? 0).toDouble();

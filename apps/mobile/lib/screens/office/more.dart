@@ -209,6 +209,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> load() async {
+    if (!mounted) return;
     setState(() => loading = true);
     try {
       final s = await Api.instance.get('/society/reports/summary?from=$from&to=$to') as Map;
@@ -216,7 +217,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       if (!mounted) return;
       setState(() { summary = Map<String, dynamic>.from(s); expenses = e['items'] as List? ?? []; error = null; loading = false; });
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (mounted) setState(() { error = friendlyError(e); loading = false; });
     }
   }
 

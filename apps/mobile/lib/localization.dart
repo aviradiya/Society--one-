@@ -1229,7 +1229,7 @@ const _visitorTranslations = <String, Map<String, String>>{
     'Checked in': 'અંદર આવ્યા',
     'PIN': 'PIN',
     'on the phone that created it': 'જે ફોનથી બન્યો તેમાં',
-    'Share on WhatsApp': 'WhatsApp પર મોકલો',
+    'Share on WhatsApp': 'WhatsApp પર શેર કરો',
     'Visitor QR Pass': 'મુલાકાતી QR પાસ',
     'PASS CODE': 'પાસ કોડ',
     'Valid': 'માન્ય',

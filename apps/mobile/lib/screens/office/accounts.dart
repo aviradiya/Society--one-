@@ -30,6 +30,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
   void initState() { super.initState(); load(); }
 
   Future<void> load() async {
+    if (!mounted) return;
     setState(() { loading = true; error = null; });
     try {
       final results = await Future.wait([
@@ -48,7 +49,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (mounted) setState(() { error = friendlyError(e); loading = false; });
     }
   }
 
@@ -65,7 +66,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
       children: [
         TextField(controller: agency, decoration: box('Agency / Vendor Name', hint: 'e.g. ABC Security Agency')),
         fieldGap,
-        DropdownButtonFormField<String>(value: category, decoration: box('Expense Category'),
+        DropdownButtonFormField<String>(initialValue: category, decoration: box('Expense Category'),
           items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
           onChanged: (v) { if (v != null) setSheet(() => category = v); }),
         fieldGap,

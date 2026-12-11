@@ -14,9 +14,10 @@ class _PollsScreenState extends State<PollsScreen>{
  bool get canManage=>['society_admin','committee_member'].contains(widget.membership.role);
  @override void initState(){super.initState();load();}
  Future<void> load() async {
+  if(!mounted)return;
   setState(()=>loading=true);
   try{final r=await Api.instance.get('/society/polls') as Map; if(mounted)setState(() { items=r['items'] as List? ?? []; error=null; loading=false; });}
-  catch(e){if(mounted)setState(() { error=e.toString(); loading=false; });}
+  catch(e){if(mounted)setState(() { error=friendlyError(e); loading=false; });}
  }
  Future<void> createPoll() async {
   final title=TextEditingController(), desc=TextEditingController();
@@ -52,26 +53,27 @@ class _PollsScreenState extends State<PollsScreen>{
  @override Widget build(BuildContext context){
   return Scaffold(
    floatingActionButton:canManage?FloatingActionButton.extended(heroTag:'poll-create',onPressed:createPoll,icon:const Icon(Icons.add),label:Text(tr(context, 'Create poll'))):null,
-   body:RefreshIndicator(onRefresh:load,child:loading?const Center(child:CircularProgressIndicator()):error!=null?ListView(children:[Padding(padding:const EdgeInsets.all(20),child:Text(error!))]):items.isEmpty?ListView(children:[const SizedBox(height:90),Center(child:Text(tr(context, 'No polls yet.')))]):ListView.builder(itemCount:items.length,itemBuilder:(ctx,i){
+   body:RefreshIndicator(onRefresh:load,child:loading?const Center(child:CircularProgressIndicator()):error!=null?ListView(children:[ErrorRetry(message:error!,onRetry:load)]):items.isEmpty?ListView(children:[const SizedBox(height:90),Center(child:Text(tr(context, 'No polls yet.')))]):ListView.builder(itemCount:items.length,itemBuilder:(ctx,i){
     final p=Map<String,dynamic>.from(items[i] as Map), options=p['options'] as List? ?? [];
     final open=p['isOpen']==true, voted=p['hasVoted']==true, results=p['resultsVisible']==true;
     return Card(margin:const EdgeInsets.fromLTRB(12,8,12,0),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Row(children:[Expanded(child:Text(p['title'] as String? ?? '',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17))),Text(results?tr(ctx, 'Closed'):open?tr(ctx, 'Open'):tr(ctx, 'Upcoming'),style:TextStyle(color:results?Colors.blueGrey:open?Colors.green:Colors.orange))]),
+     Row(children:[Expanded(child:Text('${p['title'] ?? ''}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17))),Text(results?tr(ctx, 'Closed'):open?tr(ctx, 'Open'):tr(ctx, 'Upcoming'),style:TextStyle(color:results?Colors.blueGrey:open?Colors.green:Colors.orange))]),
      if(!results&&p['endsAt']!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text('${tr(ctx, 'Voting closes:')} ${shortDate(p['endsAt'] as String?)}',style:Theme.of(ctx).textTheme.bodySmall)),
-     if((p['description'] as String? ?? '').isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(p['description'] as String)),
+     if('${p['description'] ?? ''}'.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text('${p['description']}')),
      const SizedBox(height:8),
      for(final raw in options) Builder(builder:(context){
       final o=raw as Map, count=o['votes'];
+      final label='${o['label'] ?? ''}', optionId='${o['optionId'] ?? ''}';
       return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:results
-       ? Row(children:[Expanded(child:Text(o['label'] as String)),Text('${count??0} ${tr(context, 'votes')}')])
-       : p['canVote']==true ? RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,title:Text(o['label'] as String),value:o['optionId'] as String,groupValue:null,onChanged:(v){if(v!=null)vote(p,v);})
+       ? Row(children:[Expanded(child:Text(label)),Text('${count??0} ${tr(context, 'votes')}')])
+       : p['canVote']==true ? RadioGroup<String>(groupValue:null,onChanged:(v){if(v!=null&&v.isNotEmpty)vote(p,v);},child:RadioListTile<String>(dense:true,contentPadding:EdgeInsets.zero,title:Text(label),value:optionId))
        : voted ? Padding(padding:const EdgeInsets.symmetric(vertical:7),child:o['optionId']==p['myOptionId']
          // The flat's own choice, so they can see what they voted.
-         ? Row(children:[const Icon(Icons.check_circle,color:Colors.green,size:20),const SizedBox(width:8),Expanded(child:Text(o['label'] as String,style:const TextStyle(fontWeight:FontWeight.bold)))])
-         : Text(o['label'] as String)) : ListTile(dense:true,title:Text(o['label'] as String),subtitle:Text(open?tr(context, 'Voting unavailable'):tr(context, 'Results will appear after voting closes'))));
+         ? Row(children:[const Icon(Icons.check_circle,color:Colors.green,size:20),const SizedBox(width:8),Expanded(child:Text(label,style:const TextStyle(fontWeight:FontWeight.bold)))])
+         : Text(label)) : ListTile(dense:true,title:Text(label),subtitle:Text(open?tr(context, 'Voting unavailable'):tr(context, 'Results will appear after voting closes'))));
      }),
      if(canManage&&open)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>cancel(p),child:Text(tr(ctx, 'Close poll')))),
-     if(voted&&!results)Text(tr(ctx, 'Thank you. Your flat has voted.'),style:TextStyle(color:Colors.green)),
+     if(voted&&!results)Text(tr(ctx, 'Thank you. Your flat has voted.'),style:const TextStyle(color:Colors.green)),
     ])));
    })),
   );

@@ -53,7 +53,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
   try {
     v = Map<String, dynamic>.from(await Api.instance.get('/society/visitors/$visitorId') as Map);
   } catch (e) {
-    if (context.mounted) showMessage(context, e.toString());
+    if (context.mounted) showMessage(context, friendlyError(e));
     return false;
   }
   if (!context.mounted) return false;
@@ -67,12 +67,12 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
         const SizedBox(height: 16),
         Center(child: v['hasPhoto'] == true ? VisitorPhoto(visitorId: visitorId, size: 220) : const Icon(Icons.person, size: 120, color: Colors.grey)),
         const SizedBox(height: 16),
-        Text(v['visitorName'] as String, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.headlineSmall),
+        Text('${v['visitorName'] ?? ''}', textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.headlineSmall),
         const SizedBox(height: 8),
         _row(Icons.work_outline, '${v['visitorType'] != null ? tr(ctx, visitorTypeLabels[v['visitorType']] ?? '') : ''} · ${v['purpose'] ?? ''}'),
         if (v['phone'] != null)
           InkWell(
-            onTap: () => Clipboard.setData(ClipboardData(text: v['phone'] as String)),
+            onTap: () => Clipboard.setData(ClipboardData(text: '${v['phone']}')),
             child: _row(Icons.phone, '${v['phone']}  ${tr(ctx, '(copy)')}'),
           ),
         _row(Icons.home_outlined, '${tr(ctx, 'Flat')} ${v['unitNumber'] ?? ''}'),
@@ -99,7 +99,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
             )),
           ])
         else
-          Center(child: StatusChip(v['approvalStatus'] as String)),
+          Center(child: StatusChip('${v['approvalStatus'] ?? 'pending'}')),
       ]),
     ),
   );

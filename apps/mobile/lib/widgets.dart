@@ -17,6 +17,34 @@ void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
+/// Text for an error shown to people: the server's or connection message for [ApiException],
+/// a plain retry hint for anything unexpected (never a Dart type error or stack text).
+String friendlyError(Object error) {
+  if (error is ApiException) return error.message;
+  return 'Something went wrong. Please try again.';
+}
+
+/// Error text with a "Try again" button, used when a screen could not load.
+class ErrorRetry extends StatelessWidget {
+  const ErrorRetry({super.key, required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.cloud_off_outlined, size: 40, color: Colors.black45),
+        const SizedBox(height: 10),
+        Text(message, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(tr(context, 'Try again'))),
+      ]),
+    );
+  }
+}
+
 /// Runs an action, shows any error as a message, and returns true on success.
 Future<bool> attempt(BuildContext context, Future<void> Function() work, {String? success}) async {
   try {
@@ -24,7 +52,7 @@ Future<bool> attempt(BuildContext context, Future<void> Function() work, {String
     if (success != null && context.mounted) showMessage(context, success);
     return true;
   } catch (e) {
-    if (context.mounted) showMessage(context, e.toString());
+    if (context.mounted) showMessage(context, friendlyError(e));
     return false;
   }
 }
@@ -90,7 +118,7 @@ class LoadingListState extends State<LoadingList> {
       final data = await widget.load();
       if (mounted) setState(() { items = data; error = null; });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyError(e));
     }
   }
 
@@ -99,7 +127,7 @@ class LoadingListState extends State<LoadingList> {
     final children = <Widget>[];
     if (widget.header != null) children.add(widget.header!);
     if (error != null) {
-      children.add(Padding(padding: const EdgeInsets.all(24), child: Text(error!, textAlign: TextAlign.center)));
+      children.add(ErrorRetry(message: error!, onRetry: refresh));
     } else if (items == null) {
       children.add(const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())));
     } else if (items!.isEmpty) {

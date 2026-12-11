@@ -18,7 +18,7 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
     try {
       final result = await Api.instance.get('/society/subscription') as Map;
       if (mounted) setState(() { data = Map<String, dynamic>.from(result); error = null; });
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    } catch (e) { if (mounted) setState(() => error = friendlyError(e)); }
   }
   String get supportMessage => 'Hello DigiNest Support, please help activate or renew our DigiNest Annual Plan. Plan: ₹3,000/year.';
   @override

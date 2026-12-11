@@ -31,6 +31,15 @@ jobs:
           channel: stable
           cache: true
 
+      # Release gate: no APK is built unless analysis has zero warnings/errors and the whole
+      # automated suite (test/play_store_readiness_test.dart + unit tests) passes.
+      - name: Install packages
+        run: flutter pub get
+      - name: Analyze (warnings fail the build)
+        run: flutter analyze --no-fatal-infos
+      - name: Automated bug, crash & widget test suite
+        run: flutter test --reporter expanded
+
       # Android project files are generated, not stored, so only our Dart code lives in git.
       - name: Generate Android project
         run: |
@@ -205,8 +214,6 @@ jobs:
           dart run flutter_launcher_icons
           ls android/app/src/main/res/mipmap-anydpi-v26/ || true
           test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
 
       # config/prod.json holds only public client values (live API URL + Firebase Android app IDs).
       # Release build, one APK per phone type: ~20-25 MB instead of the ~150 MB debug build.

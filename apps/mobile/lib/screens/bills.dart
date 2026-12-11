@@ -40,7 +40,7 @@ class _BillsScreenState extends State<BillsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text('${tr(context, 'Maintenance')} · ${billMonth(context, inv['billingPeriod'] as String?)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-                StatusChip(inv['status'] as String),
+                StatusChip('${inv['status'] ?? 'issued'}'),
               ]),
               const SizedBox(height: 6),
               Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),

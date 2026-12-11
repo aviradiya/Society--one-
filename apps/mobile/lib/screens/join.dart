@@ -21,6 +21,10 @@ class _JoinScreenState extends State<JoinScreen> {
   // (e.g. paused) shows the choices instead of trying again and again.
   static bool _autoOpened = false;
 
+  /// Tests start each run as a fresh app start.
+  @visibleForTesting
+  static void resetAutoOpen() => _autoOpened = false;
+
   final code = TextEditingController();
   final societyId = TextEditingController();
   bool busy = false;
@@ -31,6 +35,13 @@ class _JoinScreenState extends State<JoinScreen> {
   void initState() {
     super.initState();
     findMySocieties();
+  }
+
+  @override
+  void dispose() {
+    code.dispose();
+    societyId.dispose();
+    super.dispose();
   }
 
   /// Societies this phone number already belongs to. One → open it straight away.
@@ -95,10 +106,12 @@ class _JoinScreenState extends State<JoinScreen> {
             TextFormField(controller: president, decoration: const InputDecoration(labelText: "President's Name"), validator: (v) => v == null || v.trim().isEmpty ? 'Enter president name' : null),
             const SizedBox(height: 18),
             FilledButton(onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(ctx, {
-                'societyName': society.text.trim(), 'cityAddress': address.text.trim(),
-                'flatNumber': flat.text.trim(), 'presidentName': president.text.trim(),
-              });
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, {
+                  'societyName': society.text.trim(), 'cityAddress': address.text.trim(),
+                  'flatNumber': flat.text.trim(), 'presidentName': president.text.trim(),
+                });
+              }
             }, child: const Text('Create Society & Continue')),
           ])),
         ),

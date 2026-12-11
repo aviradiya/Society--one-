@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +40,16 @@ class Api {
 
   String? societyId;
 
+  /// Tests replace the network, the sign-in token and the server address; the app never sets these.
+  @visibleForTesting
+  http.Client? httpClient;
+  @visibleForTesting
+  Future<String?> Function()? idTokenOverride;
+  @visibleForTesting
+  String? baseUrlOverride;
+
+  String get baseUrl => baseUrlOverride ?? apiBaseUrl;
+
   Future<void> loadSociety() async {
     final prefs = await SharedPreferences.getInstance();
     societyId = prefs.getString('societyId');
@@ -61,14 +72,21 @@ class Api {
 
   /// Login + society headers, also used to load private photos.
   Future<Map<String, String>> authHeaders() async {
-    if (apiBaseUrl.isEmpty) throw ApiException('App setup is incomplete (API address missing).');
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) throw ApiException('Please log in again.');
-    final token = await user.getIdToken();
+    if (baseUrl.isEmpty) throw ApiException('App setup is incomplete (API address missing).');
+    final String? token;
+    final override = idTokenOverride;
+    if (override != null) {
+      token = await override();
+    } else {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw ApiException('Please log in again.');
+      token = await user.getIdToken();
+    }
+    if (token == null) throw ApiException('Please log in again.');
     return {'Authorization': 'Bearer $token', if (societyId != null) 'X-Society-Id': societyId!};
   }
 
-  String url(String path) => '$apiBaseUrl$path';
+  String url(String path) => '$baseUrl$path';
 
   /// Form fields plus one JPEG photo.
   Future<dynamic> postWithPhoto(String path, Map<String, String> fields, List<int> photoBytes) async {
@@ -98,7 +116,9 @@ class Api {
   Future<dynamic> _finish(http.BaseRequest request, Duration timeout, {bool wakeUpRetry = false}) async {
     http.Response response;
     try {
-      response = await http.Response.fromStream(await request.send().timeout(timeout));
+      final client = httpClient;
+      final streamed = await (client == null ? request.send() : client.send(request)).timeout(timeout);
+      response = await http.Response.fromStream(streamed).timeout(timeout);
     } on TimeoutException {
       if (wakeUpRetry) throw _ServerWaking();
       throw ApiException('The server is starting up. Please wait a minute and try again.');

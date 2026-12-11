@@ -390,7 +390,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                 if (widget.membership.isOffice && shareable)
                   Padding(padding: const EdgeInsets.only(top: 8), child: WhatsAppShareButton(
                     compact: true, label: 'Tell the WhatsApp group',
-                    text: () => groupMessage(status ?? 'open'),
+                    text: () => groupMessage(status),
                   )),
                 if (widget.membership.isOffice && !mine)
                   Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 8, runSpacing: 4, children: [

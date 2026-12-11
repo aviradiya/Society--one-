@@ -67,12 +67,14 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
       final requests = await Api.instance.get('/platform/subscription-requests') as Map;
       if (mounted) setState(() { societies = data; subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList(); authorized = true; unauthorized = false; });
     } on ApiException catch (e) {
-      if (mounted) setState(() {
-        authorized = false;
-        unauthorized = e.status == 401 || e.status == 403;
-        error = unauthorized ? 'Unauthorized. This app is only for DigiNest Platform Super Admins.' : e.message;
-        if (!unauthorized) checkedUid = null;
-      });
+      if (mounted) {
+        setState(() {
+          authorized = false;
+          unauthorized = e.status == 401 || e.status == 403;
+          error = unauthorized ? 'Unauthorized. This app is only for DigiNest Platform Super Admins.' : e.message;
+          if (!unauthorized) checkedUid = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); checkedUid = null; });
     } finally { if (mounted) setState(() => checking = false); }
@@ -81,10 +83,12 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
   Future<void> _refresh() async {
     final data = await Api.instance.platformSocieties();
     final requests = await Api.instance.get('/platform/subscription-requests') as Map;
-    if (mounted) setState(() {
-      societies = data;
-      subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    });
+    if (mounted) {
+      setState(() {
+        societies = data;
+        subscriptionRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      });
+    }
   }
 
   Future<void> _logout() async {
@@ -102,7 +106,8 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
       if (checkedUid != user.uid && !checking) WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlatformRole(user));
       if (checking) return const Scaffold(body: Center(child: CircularProgressIndicator()));
       if (unauthorized) return _AccessMessage(title: 'Unauthorized', message: error ?? 'This account is not a DigiNest Platform Super Admin.', onLogout: _logout);
-      if (authorized) return PlatformAdminScreen(
+      if (authorized) {
+        return PlatformAdminScreen(
         societies: societies,
         subscriptionRequests: subscriptionRequests,
         onRefresh: _refresh,
@@ -111,7 +116,8 @@ class _PlatformAuthGateState extends State<PlatformAuthGate> {
         onResolveRequest: (id, status) async { await Api.instance.patch('/platform/subscription-requests/$id', {'status': status}); await _refresh(); },
         onOpenSociety: (_) async {},
         onLogout: _logout,
-      );
+        );
+      }
       return _AccessMessage(title: 'Connection error', message: error ?? 'Could not verify platform access.', onRetry: () => setState(() { checkedUid = null; error = null; }), onLogout: _logout);
     },
   );

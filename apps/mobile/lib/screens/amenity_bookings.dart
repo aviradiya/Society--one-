@@ -17,11 +17,12 @@ class _AmenityBookingsScreenState extends State<AmenityBookingsScreen> {
   @override
   void initState() { super.initState(); load(); }
   Future<void> load() async {
+    if (!mounted) return;
     setState(() { loading = true; error = null; });
     try {
       final data = await Api.instance.get('/amenity-bookings') as Map;
       if (mounted) setState(() { items = ((data['items'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList(); loading = false; });
-    } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
+    } catch (e) { if (mounted) setState(() { error = friendlyError(e); loading = false; }); }
   }
   Future<void> book() async {
     final amenity = TextEditingController(text: 'Club House');

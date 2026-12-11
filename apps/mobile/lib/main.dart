@@ -10,6 +10,7 @@ import 'screens/join.dart';
 import 'screens/login.dart';
 import 'screens/platform_admin.dart';
 import 'theme.dart';
+import 'widgets.dart';
 import 'localization.dart';
 
 const _firebaseOptions = FirebaseOptions(
@@ -56,7 +57,11 @@ class DigiNestApp extends StatelessWidget {
 }
 
 class SocietyAuthGate extends StatefulWidget {
-  const SocietyAuthGate({super.key});
+  const SocietyAuthGate({super.key, this.authStates});
+
+  /// Signed-in user stream (null = logged out). Tests pass their own; the app uses Firebase.
+  @visibleForTesting
+  final Stream<Object?>? authStates;
   @override
   State<SocietyAuthGate> createState() => _SocietyAuthGateState();
 }
@@ -69,6 +74,8 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
   bool platformAccess = false;
   List<Map<String, dynamic>> platformSocieties = [];
   List<Map<String, dynamic>> platformRequests = [];
+  bool _signedIn = false;
+  late final Stream<Object?> _authStates = widget.authStates ?? FirebaseAuth.instance.authStateChanges();
 
   Future<void> _loadMembership() async {
     if (checking) return;
@@ -87,12 +94,12 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
       if (e.status == 400 || e.status == 403) await Api.instance.saveSociety(null);
       if (mounted) setState(() => error = e.message);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyError(e));
     } finally { if (mounted) setState(() => checking = false); }
   }
 
   Future<void> _checkPlatformAdmin() async {
-    if (platformChecked || platformChecking || FirebaseAuth.instance.currentUser == null || Api.instance.societyId != null) return;
+    if (platformChecked || platformChecking || !_signedIn || Api.instance.societyId != null) return;
     setState(() => platformChecking = true);
     try {
       final result = await Api.instance.get('/platform/societies') as Map;
@@ -111,10 +118,12 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
   Future<void> _refreshPlatformSocieties() async {
     final result = await Api.instance.get('/platform/societies') as Map;
     final requests = await Api.instance.get('/platform/subscription-requests') as Map;
-    if (mounted) setState(() {
+    if (mounted) {
+      setState(() {
       platformSocieties = (result['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       platformRequests = (requests['items'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    });
+      });
+    }
   }
 
   Future<void> _logout() async {
@@ -125,11 +134,12 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<User?>(
-    stream: FirebaseAuth.instance.authStateChanges(),
+  Widget build(BuildContext context) => StreamBuilder<Object?>(
+    stream: _authStates,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      if (snapshot.data == null) return const LoginScreen();
+      _signedIn = snapshot.data != null;
+      if (!_signedIn) return const LoginScreen();
       if (membership != null) return HomeScreen(membership: membership!, onLogout: _logout);
       if (Api.instance.societyId == null && !platformChecked && !platformChecking) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlatformAdmin());
@@ -163,7 +173,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
       if (!checking && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembership());
       return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (error == null) const CircularProgressIndicator() else Text(error!, textAlign: TextAlign.center),
-        if (error != null) ...[const SizedBox(height: 16), FilledButton(onPressed: _loadMembership, child: const Text('Try again')), TextButton(onPressed: _logout, child: const Text('Logout'))],
+        if (error != null) ...[const SizedBox(height: 16), FilledButton(onPressed: _loadMembership, child: Text(tr(context, 'Try again'))), TextButton(onPressed: _logout, child: Text(tr(context, 'Logout')))],
       ]))));
     },
   );

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/services.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,13 +12,11 @@ import '../push.dart';
 import 'bills.dart';
 import 'gate.dart';
 import 'resident_home.dart';
-import 'about.dart';
 import 'office/more.dart';
 import 'office/office_bills.dart';
 import 'office/office_home.dart';
 import 'notices.dart';
 import 'polls.dart';
-import 'office/members.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
 import '../theme.dart';
@@ -381,7 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: IndexedStack(index: current, children: [for (final t in tabs) t.$3]),
       // Large phone font settings made tab labels wrap ("Complaint / s"), so cap scaling here only.
-      bottomNavigationBar: SafeArea(
+      // NavigationBar needs at least two destinations; the guard has one screen, so no bar.
+      bottomNavigationBar: tabs.length < 2 ? null : SafeArea(
         top: false,
         child: NavigationBar(
           height: 72,

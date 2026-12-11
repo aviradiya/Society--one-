@@ -18,6 +18,13 @@ class _LoginScreenState extends State<LoginScreen> {
   String? verificationId;
   bool busy = false;
 
+  @override
+  void dispose() {
+    phone.dispose();
+    otp.dispose();
+    super.dispose();
+  }
+
   Future<void> sendOtp() async {
     final number = normalizePhone(phone.text.trim());
     if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) {
@@ -89,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        BrandHeader(title: 'DigiNest', subtitle: 'Manage your society digitally'),
+        const BrandHeader(title: 'DigiNest', subtitle: 'Manage your society digitally'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Card(

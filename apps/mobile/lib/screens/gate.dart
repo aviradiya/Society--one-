@@ -17,7 +17,11 @@ final gateRefresh = ValueNotifier<int>(0);
 
 /// Guard: record anyone at the gate with a photo, wait for the flat's OK, then let them in.
 class GateScreen extends StatefulWidget {
-  const GateScreen({super.key});
+  const GateScreen({super.key, this.scanner});
+
+  /// Opens the camera and returns the scanned QR text. Tests pass a fake camera.
+  @visibleForTesting
+  final Future<String?> Function(BuildContext context)? scanner;
   @override
   State<GateScreen> createState() => _GateScreenState();
 }
@@ -26,6 +30,8 @@ class _GateScreenState extends State<GateScreen> {
   final listKey = GlobalKey<LoadingListState>();
   List<Map<String, dynamic>> units = [];
   Timer? timer;
+  /// A pass is being checked: further scans / codes wait, so one QR is never sent twice.
+  bool _verifying = false;
 
   @override
   void initState() {
@@ -67,7 +73,7 @@ class _GateScreenState extends State<GateScreen> {
             )])),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Close')))],
       ));
-    } catch (e) { if (mounted) showMessage(context, '${tr(context, 'Could not search vehicles')}: $e'); }
+    } catch (e) { if (mounted) showMessage(context, '${tr(context, 'Could not search vehicles')}: ${friendlyError(e)}'); }
   }
 
   Future<void> _loadUnits() async {
@@ -75,9 +81,9 @@ class _GateScreenState extends State<GateScreen> {
       // Directory = every active flat (the paged list stops at 100, so big societies lost flats here).
       final data = await Api.instance.get('/society/units/directory') as Map;
       if (!mounted) return;
-      setState(() => units = [for (final u in data['items'] as List) Map<String, dynamic>.from(u as Map)]);
+      setState(() => units = [for (final u in data['items'] as List? ?? const []) if (u is Map && u['unitId'] is String) Map<String, dynamic>.from(u)]);
     } catch (e) {
-      if (mounted) showMessage(context, '${tr(context, 'Could not load flats')}: $e');
+      if (mounted) showMessage(context, '${tr(context, 'Could not load flats')}: ${friendlyError(e)}');
     }
   }
 
@@ -157,7 +163,7 @@ class _GateScreenState extends State<GateScreen> {
             TextField(controller: vehicle, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: tr(ctx, 'Vehicle No. (optional)'))),
             DropdownButtonFormField<String>(
               initialValue: unitId, isExpanded: true, decoration: InputDecoration(labelText: tr(ctx, 'Flat / house number *')),
-              items: [for (final u in units) DropdownMenuItem(value: u['unitId'] as String, child: Text(u['unitNumber'] as String))],
+              items: [for (final u in units) DropdownMenuItem(value: u['unitId'] as String, child: Text('${u['unitNumber'] ?? ''}'))],
               onChanged: (v) => setSheet(() => unitId = v),
             ),
             const SizedBox(height: 16),
@@ -178,7 +184,11 @@ class _GateScreenState extends State<GateScreen> {
 
   /// Guard taps "Scan Guest QR": camera opens, the first DigiNest pass QR is verified right away.
   Future<void> scanPass() async {
-    final raw = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const GuestQrScanPage()));
+    if (_verifying) return;
+    final scanner = widget.scanner;
+    final raw = scanner != null
+        ? await scanner(context)
+        : await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const GuestQrScanPage()));
     if (raw == null || !mounted) return;
     final code = passCodeFromQr(raw);
     if (code == null) {
@@ -201,6 +211,9 @@ class _GateScreenState extends State<GateScreen> {
   }
 
   Future<void> _verifyCode(String code) async {
+    // Rapid duplicate camera callbacks / double taps: only the first check goes to the server.
+    if (_verifying) return;
+    _verifying = true;
     try {
       final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/verify-pass', {'passCode': code}) as Map);
       if (!mounted) return;
@@ -209,7 +222,9 @@ class _GateScreenState extends State<GateScreen> {
     } on ApiException catch (e) {
       if (mounted) await _showPassResult(error: e.message);
     } catch (e) {
-      if (mounted) await _showPassResult(error: '${tr(context, 'Pass verification failed')}: $e');
+      if (mounted) await _showPassResult(error: '${tr(context, 'Pass verification failed')}: ${friendlyError(e)}');
+    } finally {
+      _verifying = false;
     }
   }
 
@@ -287,7 +302,7 @@ class _GateScreenState extends State<GateScreen> {
           ]),
         ),
         itemBuilder: (context, v, refresh) {
-          final status = v['approvalStatus'] as String;
+          final status = '${v['approvalStatus'] ?? 'pending'}';
           final (Color color, String label) = switch (status) {
             'approved' => (Colors.green, '✅ ${tr(context, 'Approved: let them in')}'),
             'rejected' => (Colors.red, '❌ ${tr(context, 'Denied: do not let them in')}'),
@@ -299,7 +314,7 @@ class _GateScreenState extends State<GateScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                v['hasPhoto'] == true ? VisitorPhoto(visitorId: v['visitorId'] as String, size: 64) : const CircleAvatar(radius: 32, child: Icon(Icons.person)),
+                v['hasPhoto'] == true && v['visitorId'] is String ? VisitorPhoto(visitorId: v['visitorId'] as String, size: 64) : const CircleAvatar(radius: 32, child: Icon(Icons.person)),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${v['visitorName']} → ${v['unitNumber'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -309,7 +324,7 @@ class _GateScreenState extends State<GateScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () => markExit(v['visitorId'] as String, sentAway: status == 'rejected'),
+                      onPressed: v['visitorId'] is! String ? null : () => markExit(v['visitorId'] as String, sentAway: status == 'rejected'),
                       child: Text(tr(context, status == 'rejected' ? 'Sent back' : 'Mark exit')),
                     ),
                   ),
@@ -342,6 +357,24 @@ String? passCodeFromQr(String raw) {
   return null;
 }
 
+/// Debounces the camera: the first non-empty QR text is accepted, every later callback is ignored
+/// (the scanner can report the same code many times a second).
+class ScanOnce {
+  bool _done = false;
+  bool get done => _done;
+
+  String? accept(Iterable<String?> values) {
+    if (_done) return null;
+    for (final value in values) {
+      if (value != null && value.trim().isNotEmpty) {
+        _done = true;
+        return value;
+      }
+    }
+    return null;
+  }
+}
+
 /// Full-screen camera scanner. Returns the first QR text it reads (only once).
 class GuestQrScanPage extends StatefulWidget {
   const GuestQrScanPage({super.key});
@@ -351,7 +384,7 @@ class GuestQrScanPage extends StatefulWidget {
 
 class _GuestQrScanPageState extends State<GuestQrScanPage> {
   final controller = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, formats: const [BarcodeFormat.qrCode]);
-  bool done = false;
+  final _once = ScanOnce();
 
   @override
   void dispose() {
@@ -360,15 +393,8 @@ class _GuestQrScanPageState extends State<GuestQrScanPage> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (done) return;
-    for (final barcode in capture.barcodes) {
-      final value = barcode.rawValue;
-      if (value != null && value.trim().isNotEmpty) {
-        done = true;
-        Navigator.pop(context, value);
-        return;
-      }
-    }
+    final value = _once.accept(capture.barcodes.map((b) => b.rawValue));
+    if (value != null && mounted) Navigator.pop(context, value);
   }
 
   @override

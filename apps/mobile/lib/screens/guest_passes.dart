@@ -15,6 +15,9 @@ import '../widgets.dart';
 import '../localization.dart';
 import 'office/office_widgets.dart' show shareToWhatsApp;
 
+/// Marks the square WhatsApp share image so tests can measure and capture it.
+const passShareImageKey = ValueKey('diginest-pass-share-image');
+
 /// Pre-Approve Guest: create a QR pass for an expected visitor and see every pass made so far.
 /// Only the pass form and the pass list live here — no Home widgets.
 class GuestPassesScreen extends StatefulWidget {
@@ -335,7 +338,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
             Positioned(
               left: -5000,
               top: 0,
-              child: RepaintBoundary(key: boundaryKey, child: _squarePassImage(ctx, p)),
+              child: RepaintBoundary(key: boundaryKey, child: KeyedSubtree(key: passShareImageKey, child: _squarePassImage(ctx, p))),
             ),
             // Compact on-screen pass: buttons visible without scrolling on normal phones.
             SingleChildScrollView(

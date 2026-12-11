@@ -72,7 +72,7 @@ class _ExpenseChecklistState extends State<ExpenseChecklist> {
         });
       if (mounted) setState(() { rows = sorted; error = null; });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = friendlyError(e));
     }
   }
 

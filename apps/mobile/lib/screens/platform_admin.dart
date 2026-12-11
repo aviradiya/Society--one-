@@ -169,7 +169,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           dense: false,
           visualDensity: VisualDensity.standard,
           minVerticalPadding: 12,
-          trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (choice) { if (choice == 'status') _changeStatus(item); else _subscriptionAction(item, choice); }, itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change society status')), PopupMenuItem(value: 'activate', child: Text('Activate 1-year annual plan')), PopupMenuItem(value: 'extend', child: Text('Extend by days…')), PopupMenuItem(value: 'pause', child: Text('Pause subscription'))]),
+          trailing: PopupMenuButton<String>(enabled: !busy, onSelected: (choice) { if (choice == 'status') { _changeStatus(item); } else { _subscriptionAction(item, choice); } }, itemBuilder: (_) => const [PopupMenuItem(value: 'status', child: Text('Change society status')), PopupMenuItem(value: 'activate', child: Text('Activate 1-year annual plan')), PopupMenuItem(value: 'extend', child: Text('Extend by days…')), PopupMenuItem(value: 'pause', child: Text('Pause subscription'))]),
         ))),
       ])),
     );
