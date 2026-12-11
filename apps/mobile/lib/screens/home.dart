@@ -304,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
               margin: const EdgeInsets.only(top: 3),
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white70)),
-              child: const Text('SECURITY GATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.7)),
+              child: Text(tr(context, 'SECURITY GATE'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.7)),
             )
           else
             Text(m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member')), style: const TextStyle(fontSize: 13)),
@@ -357,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
-            child: Text(appLocale.value.languageCode.toUpperCase(), maxLines: 1),
+            child: Text(appLanguageShort[appLocale.value.languageCode] ?? appLocale.value.languageCode.toUpperCase(), maxLines: 1),
           ),
           ),
           IconButton(

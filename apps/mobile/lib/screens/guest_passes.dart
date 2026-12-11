@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../localization.dart';
 import 'office/office_widgets.dart' show shareToWhatsApp;
 
 /// Pre-Approve Guest: create a QR pass for an expected visitor and see every pass made so far.
@@ -153,11 +154,11 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
   Future<void> _generate() async {
     FocusScope.of(context).unfocus();
     if (name.text.trim().isEmpty) {
-      showMessage(context, 'Enter the guest name');
+      showMessage(context, tr(context, 'Enter the guest name'));
       return;
     }
     if (isAdmin && flat.text.trim().isEmpty) {
-      showMessage(context, 'Enter the flat number');
+      showMessage(context, tr(context, 'Enter the flat number'));
       return;
     }
     final expectedTime = time?.format(context);
@@ -195,7 +196,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => sending = false);
-        showMessage(context, 'Could not create pass: $e');
+        showMessage(context, '${tr(context, 'Could not create pass')}: $e');
       }
     }
   }
@@ -222,18 +223,18 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Visitor QR Pass'),
+        title: Text(tr(ctx, 'Visitor QR Pass')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(widget.membership.societyName, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text('Flat ${p['flatNumber'] ?? ''}'),
+            Text('${tr(ctx, 'Flat')} ${p['flatNumber'] ?? ''}'),
             const SizedBox(height: 12),
             if (qr != null) QrImageView(data: qr, size: 190, backgroundColor: Colors.white),
             const SizedBox(height: 8),
-            const Text('PASS CODE', style: TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
+            Text(tr(ctx, 'PASS CODE'), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
             Text(code ?? '—', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, letterSpacing: 5)),
-            Text('${p['visitorName'] ?? ''} · ${p['purpose'] ?? ''}', textAlign: TextAlign.center),
-            Text('Valid: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}'),
+            Text('${p['visitorName'] ?? ''} · ${tr(ctx, '${p['purpose'] ?? ''}')}', textAlign: TextAlign.center),
+            Text('${tr(ctx, 'Valid')}: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}'),
             if (p['vehicleNumber'] != null) ...[
               const SizedBox(height: 6),
               PlateBadge(p['vehicleNumber'].toString()),
@@ -241,13 +242,13 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Close'))),
           if (code != null)
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF128C4A)),
               onPressed: () => shareToWhatsApp(ctx, _shareText(p)),
               icon: const Icon(Icons.share),
-              label: const Text('Share on WhatsApp', maxLines: 1, softWrap: false),
+              label: Text(tr(ctx, 'Share on WhatsApp'), maxLines: 1, softWrap: false),
             ),
         ],
       ),
@@ -267,22 +268,22 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
             child: const Icon(Icons.qr_code_2, color: brandBlue),
           ),
           const SizedBox(width: 12),
-          const Expanded(child: Text('+ Pre-Approve Guest', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(tr(context, '+ Pre-Approve Guest'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
         ]),
         const SizedBox(height: 4),
-        const Text('Create a QR pass for an expected visitor. The guard scans it or types the code.', style: TextStyle(color: Color(0xFF52605B))),
+        Text(tr(context, 'Create a QR pass for an expected visitor. The guard scans it or types the code.'), style: const TextStyle(color: Color(0xFF52605B))),
         const SizedBox(height: 14),
-        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Guest name *')),
+        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(context, 'Guest name *'))),
         if (isAdmin) ...[
           const SizedBox(height: 12),
-          TextField(controller: flat, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Flat number *', hintText: 'e.g. A-101')),
+          TextField(controller: flat, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: tr(context, 'Flat number *'), hintText: 'A-101')),
         ],
         const SizedBox(height: 12),
-        const Text('Purpose', style: TextStyle(fontWeight: FontWeight.w600)),
+        Text(tr(context, 'Purpose'), style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 4, children: [
           for (final p in purposes)
-            ChoiceChip(label: Text(p), selected: purpose == p, onSelected: (_) => setState(() => purpose = p)),
+            ChoiceChip(label: Text(tr(context, p)), selected: purpose == p, onSelected: (_) => setState(() => purpose = p)),
         ]),
         const SizedBox(height: 12),
         Row(children: [
@@ -300,19 +301,19 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
               onPressed: _pickTime,
               icon: const Icon(Icons.schedule, size: 18),
-              label: Text(time == null ? 'Any time' : time!.format(context), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+              label: Text(time == null ? tr(context, 'Any time') : time!.format(context), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
             ),
           ),
         ]),
         const SizedBox(height: 12),
-        TextField(controller: vehicle, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Vehicle No. (optional)', hintText: 'e.g. GJ05AD1414')),
+        TextField(controller: vehicle, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: tr(context, 'Vehicle No. (optional)'), hintText: 'GJ05AD1414')),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: sending ? null : _generate,
           icon: sending
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
               : const Icon(Icons.qr_code_2),
-          label: Text(sending ? 'Creating…' : 'Generate QR Pass', maxLines: 1, softWrap: false),
+          label: Text(tr(context, sending ? 'Creating…' : 'Generate QR Pass'), maxLines: 1, softWrap: false),
         ),
       ]),
     );
@@ -353,7 +354,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                 Text('${p['visitorName'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text(
-                  [p['purpose'], if (p['flatNumber'] != null) 'Flat ${p['flatNumber']}'].whereType<Object>().join(' · '),
+                  [if (p['purpose'] != null) tr(context, '${p['purpose']}'), if (p['flatNumber'] != null) '${tr(context, 'Flat')} ${p['flatNumber']}'].join(' · '),
                   style: const TextStyle(color: Color(0xFF52605B)),
                 ),
                 Text(
@@ -361,14 +362,14 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                   style: const TextStyle(color: Color(0xFF52605B), fontSize: 13),
                 ),
                 const SizedBox(height: 4),
-                Text(code == null ? 'PIN: on the phone that created it' : 'PIN: $code',
+                Text(code == null ? '${tr(context, 'PIN')}: ${tr(context, 'on the phone that created it')}' : '${tr(context, 'PIN')}: $code',
                     style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: code == null ? 0.0 : 2.0, fontSize: code == null ? 12.0 : 15.0)),
               ]),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-              child: Text(label, maxLines: 1, softWrap: false, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+              child: Text(tr(context, label), maxLines: 1, softWrap: false, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
             ),
           ]),
           if (p['vehicleNumber'] != null) ...[
@@ -382,7 +383,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                 style: TextButton.styleFrom(foregroundColor: const Color(0xFF128C4A)),
                 onPressed: () => shareToWhatsApp(context, _shareText(p)),
                 icon: const Icon(Icons.share, size: 18),
-                label: const Text('Share on WhatsApp', maxLines: 1, softWrap: false),
+                label: Text(tr(context, 'Share on WhatsApp'), maxLines: 1, softWrap: false),
               ),
             ),
         ]),
@@ -394,26 +395,26 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+      child: ListView(padding: EdgeInsets.only(bottom: 36 + MediaQuery.viewPaddingOf(context).bottom), children: [
         _formCard(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 2),
           child: Row(children: [
-            const Expanded(child: Text('Active & Past Guest Passes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+            Expanded(child: Text(tr(context, 'Active & Past Guest Passes'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
             Text('${passes.length}', style: const TextStyle(color: Color(0xFF52605B), fontWeight: FontWeight.w600)),
           ]),
         ),
         if (offline && !loading)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('Showing passes saved on this phone. Pull down to refresh.', style: TextStyle(color: Color(0xFF52605B), fontSize: 12)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(tr(context, 'Showing passes saved on this phone. Pull down to refresh.'), style: const TextStyle(color: Color(0xFF52605B), fontSize: 12)),
           ),
         if (loading)
           const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
         else if (passes.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Text('No guest passes yet. Create one above.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF52605B))),
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(tr(context, 'No guest passes yet. Create one above.'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF52605B))),
           )
         else
           for (final p in passes) _passTile(p),

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../visitor_widgets.dart';
 import '../widgets.dart';
+import '../localization.dart';
 
 /// Lets the home screen refresh the gate list when a push arrives.
 final gateRefresh = ValueNotifier<int>(0);
@@ -45,28 +46,28 @@ class _GateScreenState extends State<GateScreen> {
   void _refresh() => listKey.currentState?.refresh();
 
   Future<void> _searchVehicles() async {
-    final query = await askText(context, 'Search vehicles', hint: 'Vehicle number, flat or owner name');
+    final query = await askText(context, tr(context, 'Search vehicles'), hint: tr(context, 'Vehicle number, flat or owner name'));
     if (query == null || query.trim().isEmpty || !mounted) return;
     try {
       final data = await Api.instance.get('/vehicles?search=${Uri.encodeQueryComponent(query.trim())}') as Map;
       final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-        title: const Text('Vehicle Directory'),
+        title: Text(tr(ctx, 'Vehicle Directory')),
         content: SizedBox(width: double.maxFinite, child: items.isEmpty
-          ? const Text('No vehicles found.')
+          ? Text(tr(ctx, 'No vehicles found.'))
           : ListView(shrinkWrap: true, children: [for (final v in items) ListTile(
               leading: Icon(v['vehicleType'] == 'CAR' ? Icons.directions_car : v['vehicleType'] == 'BIKE' ? Icons.two_wheeler : Icons.electric_car),
               title: Align(alignment: Alignment.centerLeft, child: PlateBadge('${v['vehicleNumber']}')),
-              subtitle: Text('Flat ${v['flatNumber']} · ${v['ownerName']}'),
+              subtitle: Text('${tr(ctx, 'Flat')} ${v['flatNumber']} · ${v['ownerName']}'),
               trailing: IconButton(icon: const Icon(Icons.call, color: Colors.green), onPressed: () async {
                 final uri = Uri(scheme: 'tel', path: v['phoneNumber']?.toString() ?? '');
                 if (await canLaunchUrl(uri)) await launchUrl(uri);
               }),
             )])),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Close')))],
       ));
-    } catch (e) { if (mounted) showMessage(context, 'Could not search vehicles: $e'); }
+    } catch (e) { if (mounted) showMessage(context, '${tr(context, 'Could not search vehicles')}: $e'); }
   }
 
   Future<void> _loadUnits() async {
@@ -76,7 +77,7 @@ class _GateScreenState extends State<GateScreen> {
       if (!mounted) return;
       setState(() => units = [for (final u in data['items'] as List) Map<String, dynamic>.from(u as Map)]);
     } catch (e) {
-      if (mounted) showMessage(context, 'Could not load flats: $e');
+      if (mounted) showMessage(context, '${tr(context, 'Could not load flats')}: $e');
     }
   }
 
@@ -102,9 +103,9 @@ class _GateScreenState extends State<GateScreen> {
 
         Future<void> send() async {
           final number = normalizePhone(phone.text);
-          if (name.text.trim().isEmpty) return showMessage(ctx, 'Enter the name');
-          if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, 'Enter a 10-digit mobile number');
-          if (unitId == null) return showMessage(ctx, 'Choose the flat / house number');
+          if (name.text.trim().isEmpty) return showMessage(ctx, tr(ctx, 'Enter the name'));
+          if (!RegExp(r'^\+[1-9]\d{9,14}$').hasMatch(number)) return showMessage(ctx, tr(ctx, 'Enter a 10-digit mobile number'));
+          if (unitId == null) return showMessage(ctx, tr(ctx, 'Choose the flat / house number'));
           setSheet(() => sending = true);
           final ok = await attempt(ctx, () async {
             final body = {
@@ -127,7 +128,7 @@ class _GateScreenState extends State<GateScreen> {
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 16, 20, sheetBottom(ctx) + 20),
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Row(children: [Icon(Icons.security, color: Color(0xFF0B3B2E)), SizedBox(width: 8), Text('Security Gate · New Visitor Entry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))]),
+            Row(children: [const Icon(Icons.security, color: Color(0xFF0B3B2E)), const SizedBox(width: 8), Expanded(child: Text(tr(ctx, 'Security Gate · New Visitor Entry'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
             const SizedBox(height: 12),
             GestureDetector(
               onTap: takePhoto,
@@ -135,7 +136,7 @@ class _GateScreenState extends State<GateScreen> {
                 height: 160,
                 decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
                 child: photo == null
-                    ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_camera, size: 48), Text('Tap to add a photo (optional)')])
+                    ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.photo_camera, size: 48), Text(tr(ctx, 'Tap to add a photo (optional)'))])
                     : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo!, fit: BoxFit.cover, width: double.infinity)),
               ),
             ),
@@ -143,19 +144,19 @@ class _GateScreenState extends State<GateScreen> {
             OutlinedButton.icon(
               onPressed: sending ? null : takePhoto,
               icon: const Icon(Icons.camera_alt),
-              label: Text(photo == null ? 'Take Photo' : 'Retake Photo'),
+              label: Text(tr(ctx, photo == null ? 'Take Photo' : 'Retake Photo')),
             ),
-            TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name *')),
-            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number *')),
-            const Text('Purpose', style: TextStyle(fontWeight: FontWeight.w600)),
+            TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(ctx, 'Name *'))),
+            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr(ctx, 'Mobile number *'))),
+            Text(tr(ctx, 'Purpose'), style: const TextStyle(fontWeight: FontWeight.w600)),
             Wrap(spacing: 8, children: [
               for (final item in const {'guest': 'Guest', 'delivery': 'Delivery', 'cab': 'Cab', 'service': 'Service'}.entries)
-                ChoiceChip(label: Text(item.value), selected: type == item.key, onSelected: (_) => setSheet(() => type = item.key)),
+                ChoiceChip(label: Text(tr(ctx, item.value)), selected: type == item.key, onSelected: (_) => setSheet(() => type = item.key)),
             ]),
-            TextField(controller: purpose, decoration: const InputDecoration(labelText: 'Purpose details (optional)')),
-            TextField(controller: vehicle, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Vehicle No. (optional)')),
+            TextField(controller: purpose, decoration: InputDecoration(labelText: tr(ctx, 'Purpose details (optional)'))),
+            TextField(controller: vehicle, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: tr(ctx, 'Vehicle No. (optional)'))),
             DropdownButtonFormField<String>(
-              initialValue: unitId, isExpanded: true, decoration: const InputDecoration(labelText: 'Flat / house number *'),
+              initialValue: unitId, isExpanded: true, decoration: InputDecoration(labelText: tr(ctx, 'Flat / house number *')),
               items: [for (final u in units) DropdownMenuItem(value: u['unitId'] as String, child: Text(u['unitNumber'] as String))],
               onChanged: (v) => setSheet(() => unitId = v),
             ),
@@ -163,14 +164,14 @@ class _GateScreenState extends State<GateScreen> {
             FilledButton.icon(
               onPressed: sending ? null : send,
               icon: const Icon(Icons.send),
-              label: Padding(padding: const EdgeInsets.all(12), child: Text(sending ? 'Sending…' : 'Send to flat owner')),
+              label: Padding(padding: const EdgeInsets.all(12), child: Text(tr(ctx, sending ? 'Sending…' : 'Send to flat owner'))),
             ),
           ])),
         );
       }),
     );
     if (saved == true && mounted) {
-      showMessage(context, 'Sent to the flat owner. Let them in only after approval.');
+      showMessage(context, tr(context, 'Sent to the flat owner. Let them in only after approval.'));
       _refresh();
     }
   }
@@ -179,9 +180,9 @@ class _GateScreenState extends State<GateScreen> {
     final choice = await showModalBottomSheet<String>(
       context: context, showDragHandle: true,
       builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const ListTile(title: Text('Verify QR / Pass Code', style: TextStyle(fontWeight: FontWeight.bold))),
-        ListTile(leading: const Icon(Icons.qr_code_scanner), title: const Text('Scan visitor QR code'), onTap: () => Navigator.pop(ctx, 'scan')),
-        ListTile(leading: const Icon(Icons.pin), title: const Text('Enter 6-digit pass code'), onTap: () => Navigator.pop(ctx, 'manual')),
+        ListTile(title: Text(tr(ctx, 'Verify QR / Pass Code'), style: const TextStyle(fontWeight: FontWeight.bold))),
+        ListTile(leading: const Icon(Icons.qr_code_scanner), title: Text(tr(ctx, 'Scan visitor QR code')), onTap: () => Navigator.pop(ctx, 'scan')),
+        ListTile(leading: const Icon(Icons.pin), title: Text(tr(ctx, 'Enter 6-digit pass code')), onTap: () => Navigator.pop(ctx, 'manual')),
         const SizedBox(height: 8),
       ])),
     );
@@ -193,13 +194,13 @@ class _GateScreenState extends State<GateScreen> {
         builder: (ctx) => Dialog(
           insetPadding: const EdgeInsets.all(16),
           child: SizedBox(height: 420, child: Column(children: [
-            const Padding(padding: EdgeInsets.all(12), child: Text('Scan Visitor QR', style: TextStyle(fontWeight: FontWeight.bold))),
+            Padding(padding: const EdgeInsets.all(12), child: Text(tr(ctx, 'Scan Visitor QR'), style: const TextStyle(fontWeight: FontWeight.bold))),
             Expanded(child: MobileScanner(onDetect: (capture) {
               if (capture.barcodes.isEmpty) return;
               final rawValue = capture.barcodes.first.rawValue;
               if (rawValue != null && ctx.mounted) Navigator.pop(ctx, rawValue);
             })),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Cancel'))),
           ])),
         ),
       );
@@ -209,12 +210,12 @@ class _GateScreenState extends State<GateScreen> {
         code = (decoded?['passCode'] ?? raw).toString().trim();
       } catch (_) { code = raw.trim(); }
     } else {
-      code = await askText(context, 'Enter 6-digit pass code', keyboard: TextInputType.number);
+      code = await askText(context, tr(context, 'Enter 6-digit pass code'), keyboard: TextInputType.number);
     }
     if (code == null || !mounted) return;
     code = code!.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      showMessage(context, 'Enter or scan a valid 6-digit pass code');
+      showMessage(context, tr(context, 'Enter or scan a valid 6-digit pass code'));
       return;
     }
     try {
@@ -223,18 +224,18 @@ class _GateScreenState extends State<GateScreen> {
       final flat = result['flatNumber']?.toString() ?? '';
       await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: Colors.green, size: 52),
-        title: const Text('Entry Approved', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-        content: Text('${result['visitorName'] ?? 'Visitor'}\nEntry Approved — Flat $flat', textAlign: TextAlign.center),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+        title: Text(tr(ctx, 'Entry Approved'), style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+        content: Text('${result['visitorName'] ?? tr(ctx, 'Visitor')}\n${tr(ctx, 'Entry Approved')} — ${tr(ctx, 'Flat')} $flat', textAlign: TextAlign.center),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Done')))],
       ));
       _refresh();
     } catch (e) {
-      if (mounted) showMessage(context, 'Pass verification failed: $e');
+      if (mounted) showMessage(context, '${tr(context, 'Pass verification failed')}: $e');
     }
   }
 
   Future<void> markExit(String id, {bool sentAway = false}) async {
-    await attempt(context, () => Api.instance.patch('/society/visitors/$id/exit'), success: sentAway ? 'Recorded as sent back' : 'Exit recorded');
+    await attempt(context, () => Api.instance.patch('/society/visitors/$id/exit'), success: tr(context, sentAway ? 'Recorded as sent back' : 'Exit recorded'));
     _refresh();
   }
 
@@ -245,24 +246,24 @@ class _GateScreenState extends State<GateScreen> {
         key: listKey,
         load: () async => ((await Api.instance.get('/visitors/today')) as Map)['items'] as List,
         // The server shows the last 24 hours only, so forgotten exits don't pile up.
-        empty: 'No gate entries recorded today.',
+        empty: tr(context, 'No gate entries recorded today.'),
         header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _searchVehicles, icon: const Icon(Icons.directions_car_outlined), label: const Text('Search Vehicles'))),
+              Expanded(child: OutlinedButton.icon(onPressed: _searchVehicles, icon: const Icon(Icons.directions_car_outlined), label: Text(tr(context, 'Search Vehicles')))),
               const SizedBox(width: 8),
-              IconButton(tooltip: 'Refresh today’s entries', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+              IconButton(tooltip: tr(context, 'Refresh today’s entries'), onPressed: _refresh, icon: const Icon(Icons.refresh)),
             ]),
-            FilledButton.icon(onPressed: checkPass, icon: const Icon(Icons.qr_code_scanner), label: const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Verify QR / Pass Code'))),
+            FilledButton.icon(onPressed: checkPass, icon: const Icon(Icons.qr_code_scanner), label: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tr(context, 'Verify QR / Pass Code')))),
           ]),
         ),
         itemBuilder: (context, v, refresh) {
           final status = v['approvalStatus'] as String;
           final (Color color, String label) = switch (status) {
-            'approved' => (Colors.green, '✅ Approved: let them in'),
-            'rejected' => (Colors.red, '❌ Denied: do not let them in'),
-            _ => (Colors.orange, '⏳ Waiting for the flat owner'),
+            'approved' => (Colors.green, '✅ ${tr(context, 'Approved: let them in')}'),
+            'rejected' => (Colors.red, '❌ ${tr(context, 'Denied: do not let them in')}'),
+            _ => (Colors.orange, '⏳ ${tr(context, 'Waiting for the flat owner')}'),
           };
           return Card(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -274,14 +275,14 @@ class _GateScreenState extends State<GateScreen> {
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${v['visitorName']} → ${v['unitNumber'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  Text('${visitorTypeLabels[v['visitorType']] ?? ''} · ${v['purpose'] ?? ''}'),
+                  Text('${tr(context, visitorTypeLabels[v['visitorType']] ?? '')} · ${v['purpose'] ?? ''}'),
                   const SizedBox(height: 4),
                   Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => markExit(v['visitorId'] as String, sentAway: status == 'rejected'),
-                      child: Text(status == 'rejected' ? 'Sent back' : 'Mark exit'),
+                      child: Text(tr(context, status == 'rejected' ? 'Sent back' : 'Mark exit')),
                     ),
                   ),
                 ])),
@@ -290,7 +291,7 @@ class _GateScreenState extends State<GateScreen> {
           );
         },
       ),
-      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(onPressed: newVisitor, icon: const Icon(Icons.person_add), label: const Text('New entry'))),
+      Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: FloatingActionButton.extended(onPressed: newVisitor, icon: const Icon(Icons.person_add), label: Text(tr(context, 'New entry')))),
     ]);
   }
 }

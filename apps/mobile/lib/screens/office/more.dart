@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../about.dart';
+import '../../localization.dart';
 
 import '../../api.dart';
 import '../../widgets.dart';
@@ -8,6 +9,7 @@ import 'office_widgets.dart';
 import 'accounts.dart';
 import '../amenity_bookings.dart';
 import '../society_settings.dart';
+import '../rules.dart';
 
 
 /// Office More tab: one canonical entry per feature.
@@ -31,16 +33,17 @@ class OfficeMoreScreen extends StatelessWidget {
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
           child: Icon(icon, color: Theme.of(context).colorScheme.primary),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle),
+        title: Text(tr(context, title), style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(tr(context, subtitle)),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => open(context, title, screen),
+        onTap: () => open(context, tr(context, title), screen),
       ),
     );
     return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
       tile(Icons.directions_car_outlined, 'Vehicles', 'Society-wide vehicle directory', VehiclesScreen(membership: membership)),
       tile(Icons.account_balance_wallet_outlined, 'Accounts', 'Income vs Expense summary', const SocietyAccountsScreen()),
       tile(Icons.event_available_outlined, 'Amenity Booking', 'Common plot & club house booking', AmenityBookingsScreen(membership: membership)),
+      tile(Icons.menu_book_outlined, 'Society Rules & Documents', 'Parking, maintenance, gate security and other guidelines', RulesScreen(membership: membership)),
       if (isSuperAdmin) Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(

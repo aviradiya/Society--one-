@@ -199,6 +199,12 @@ jobs:
           echo "Permanent signing key in use."
 
       - run: flutter pub get
+      # Generate the DigiNest launcher icons (all densities + Android 8+ adaptive icon) from branding/.
+      - name: Generate launcher icons
+        run: |
+          dart run flutter_launcher_icons
+          ls android/app/src/main/res/mipmap-anydpi-v26/ || true
+          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 

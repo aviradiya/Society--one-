@@ -207,7 +207,41 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   }
 
   void _openGuestPasses() {
-    openResidentPage(context, 'Pre-Approve Guest', GuestPassesScreen(membership: widget.membership));
+    openResidentPage(context, tr(context, 'Pre-Approve Guest'), GuestPassesScreen(membership: widget.membership));
+  }
+
+  /// Quick card: one tap to the guest QR pass creator.
+  Widget _guestPassCard() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.circular(18), boxShadow: heroShadow),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _openGuestPasses,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: brandAmber, borderRadius: BorderRadius.circular(14)),
+                child: const Icon(Icons.qr_code_2, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr(context, '+ Pre-Approve Guest'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(tr(context, 'Create a QR pass for an expected visitor'), style: TextStyle(color: Colors.white.withValues(alpha: 0.85))),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.white),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _billCard() {
@@ -255,16 +289,8 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       onRefresh: refresh,
       child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         for (final v in waitingVisitors) _visitorCard(v),
-        Card(margin: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: ListTile(leading: const CircleAvatar(child: Icon(Icons.qr_code_2)), title: const Text('+ Pre-Approve Guest', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('Create a QR pass for an expected visitor'), trailing: const Icon(Icons.chevron_right), onTap: _openGuestPasses)),
+        _guestPassCard(),
         _billCard(),
-        _card(icon: Icons.menu_book_outlined, color: brandBlue, title: 'Society Rules & Documents', children: [
-          const Text('View parking, maintenance, gate security and other society guidelines.'),
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-            onPressed: () => openResidentPage(context, 'Society Rules & Documents', RulesScreen(membership: widget.membership)),
-            icon: const Icon(Icons.arrow_forward), label: const Text('View Rules'),
-          )),
-        ]),
       ]),
     );
   }
@@ -287,16 +313,17 @@ class ResidentMoreScreen extends StatelessWidget {
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
           child: Icon(icon, color: Theme.of(context).colorScheme.primary),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle),
+        title: Text(tr(context, title), style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(tr(context, subtitle)),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => openResidentPage(context, title, screen),
+        onTap: () => openResidentPage(context, tr(context, title), screen),
       ),
     );
     return ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
       tile(Icons.directions_car_outlined, 'Vehicles', 'Society-wide vehicle directory', VehiclesScreen(membership: membership)),
       tile(Icons.account_balance_wallet_outlined, 'Accounts', 'Income vs Expense summary', const SocietyAccountsScreen()),
       tile(Icons.event_available_outlined, 'Amenity Booking', 'Common plot & club house booking', AmenityBookingsScreen(membership: membership)),
+      tile(Icons.menu_book_outlined, 'Society Rules & Documents', 'Parking, maintenance, gate security and other guidelines', RulesScreen(membership: membership)),
       if (isSuperAdmin) Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: ListTile(

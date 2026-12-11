@@ -158,30 +158,30 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Row(children: [
-                Icon(Icons.door_front_door_outlined, color: brandBlue),
-                SizedBox(width: 8),
-                Text('Visitor Entry', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Row(children: [
+                const Icon(Icons.door_front_door_outlined, color: brandBlue),
+                const SizedBox(width: 8),
+                Text(tr(context, 'Visitor Entry'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ]),
               const SizedBox(height: 8),
-              const Text('Record visitors at the gate or create a QR pass for an expected guest.'),
+              Text(tr(context, 'Record visitors at the gate or create a QR pass for an expected guest.')),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 48)),
-                  onPressed: () => _openQuickAction(const GuardGateScreen(), 'Visitor Entry'),
+                  onPressed: () => _openQuickAction(const GuardGateScreen(), tr(context, 'Visitor Entry')),
                   icon: const Icon(Icons.login, size: 20),
-                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Gate Entry', maxLines: 1, softWrap: false)),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'Gate Entry'), maxLines: 1, softWrap: false)),
                 )),
                 const SizedBox(width: 10),
                 Expanded(child: FilledButton.icon(
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 48)),
                   onPressed: () => _openQuickAction(
                     GuestPassesScreen(membership: widget.membership),
-                    'Pre-Approve Guest',
+                    tr(context, 'Pre-Approve Guest'),
                   ),
                   icon: const Icon(Icons.qr_code_2, size: 20),
-                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Pre-Approve', maxLines: 1, softWrap: false)),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(context, 'Pre-Approve'), maxLines: 1, softWrap: false)),
                 )),
               ]),
             ]),
