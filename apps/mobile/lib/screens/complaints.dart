@@ -230,7 +230,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                 tr(context, jsonText(c['category']) ?? ''),
                 if (c['targetUnitNumber'] != null) '${tr(context, 'About flat')} ${c['targetUnitNumber']}',
                 if (widget.membership.isOffice && c['targetUnitNumber'] == null) c['isAnonymous'] == true ? tr(context, 'Anonymous') : (c['unitNumber'] ?? c['createdByName'] ?? tr(context, 'Common area')),
-                shortDatejsonText(c['createdAt']),
+                shortDate(jsonText(c['createdAt'])),
                 '${c['commentCount'] ?? 0} ${tr(context, 'replies')}',
               ].join(' · ')),
               const SizedBox(height: 6),
@@ -241,7 +241,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                   const Icon(Icons.block, color: Colors.grey, size: 18)
                 else
                   StatusChip('${c['status'] ?? 'open'}'),
-                if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') Text(tr(context, reviewLabeljsonText(c['reviewStatus']))),
+                if (c['reviewStatus'] != null && c['reviewStatus'] != 'approved') Text(tr(context, reviewLabel(jsonText(c['reviewStatus'])))),
               ]),
             ]),
             onTap: () async {
@@ -347,7 +347,7 @@ class _ComplaintDetailState extends State<ComplaintDetail> {
                 const SizedBox(height: 8),
                 Text('${d['description'] ?? ''}'),
                 const SizedBox(height: 8),
-                Text('${tr(context, jsonText(d['category']) ?? '')} · ${shortDateTimejsonText(d['createdAt'])}', style: Theme.of(context).textTheme.bodySmall),
+                Text('${tr(context, jsonText(d['category']) ?? '')} · ${shortDateTime(jsonText(d['createdAt']))}', style: Theme.of(context).textTheme.bodySmall),
                 if (anonymous)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
                     const Icon(Icons.visibility_off_outlined, size: 18),

@@ -237,7 +237,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
                 Text(rupees(p['amountPaise']), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ]),
               const SizedBox(height: 4),
-              Text('UTR ${p['utrReference'] ?? '—'} · ${shortDateTimejsonText(p['createdAt'])}'),
+              Text('UTR ${p['utrReference'] ?? '—'} · ${shortDateTime(jsonText(p['createdAt']))}'),
               Text('Bill ${p['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (isAdmin) ...[
                 const SizedBox(height: 8),

@@ -26,7 +26,7 @@ class NoticesScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text('${n['body'] ?? ''}'),
               const SizedBox(height: 8),
-              Text('${n['createdByName'] ?? tr(context, 'Society office')} · ${shortDateTimejsonText(n['publishedAt'])}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${n['createdByName'] ?? tr(context, 'Society office')} · ${shortDateTime(jsonText(n['publishedAt']))}', style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
         );
@@ -65,7 +65,7 @@ class FlatNoticesHeader extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text('${n['message']}'),
                     const SizedBox(height: 6),
-                    Text('${tr(context, 'Society office')} · ${shortDateTimejsonText(n['createdAt'])}', style: Theme.of(context).textTheme.bodySmall),
+                    Text('${tr(context, 'Society office')} · ${shortDateTime(jsonText(n['createdAt']))}', style: Theme.of(context).textTheme.bodySmall),
                   ]),
                 ),
               );

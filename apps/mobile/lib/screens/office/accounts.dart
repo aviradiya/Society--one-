@@ -158,7 +158,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
           for (final raw in expenses)
             Card(child: ListTile(
               title: Text('${raw['vendorName'] ?? 'Agency'} · ${rupees(raw['amountPaise'])}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${raw['category']} · ${raw['description']}\n${raw['paymentMethod'] == 'upi' ? 'UPI' : 'Cash'} · ${raw['utrReference'] ?? 'No UTR'} · ${shortDatejsonText(raw['expenseDate'])}'),
+              subtitle: Text('${raw['category']} · ${raw['description']}\n${raw['paymentMethod'] == 'upi' ? 'UPI' : 'Cash'} · ${raw['utrReference'] ?? 'No UTR'} · ${shortDate(jsonText(raw['expenseDate']))}'),
               isThreeLine: true,
             )),
         ],

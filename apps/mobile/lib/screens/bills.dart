@@ -45,7 +45,7 @@ class _BillsScreenState extends State<BillsScreen> {
               const SizedBox(height: 6),
               Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
               Text([
-                '${tr(context, 'Due date:')} ${shortDatejsonText(inv['dueDate'])}',
+                '${tr(context, 'Due date:')} ${shortDate(jsonText(inv['dueDate']))}',
                 if (inv['invoiceNumber'] != null) '${tr(context, 'Bill no.')} ${inv['invoiceNumber']}',
               ].join(' · '), style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void') ...[

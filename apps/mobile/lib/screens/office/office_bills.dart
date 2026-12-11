@@ -264,7 +264,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
               // The big amount above says it all; the breakdown only matters for a part payment.
               if (open && (jsonNum(inv['paidPaise'], 0)) > 0)
                 Text('${tr(context, 'Total')} ${rupees(inv['totalPaise'])} · ${tr(context, 'Paid')} ${rupees(inv['paidPaise'])} · ${tr(context, 'Due')} ${rupees(balance)}'),
-              Text('${tr(context, 'Due date')} ${shortDatejsonText(inv['dueDate'])} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
+              Text('${tr(context, 'Due date')} ${shortDate(jsonText(inv['dueDate']))} · ${inv['invoiceNumber'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void')
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

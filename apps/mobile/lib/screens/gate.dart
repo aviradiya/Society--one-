@@ -81,7 +81,7 @@ class _GateScreenState extends State<GateScreen> {
       // Directory = every active flat (the paged list stops at 100, so big societies lost flats here).
       final data = jsonMap(await Api.instance.get('/society/units/directory'));
       if (!mounted) return;
-      setState(() => units = [for (final u in jsonItems(data)) if (u is Map && u['unitId'] is String) Map<String, dynamic>.from(u)]);
+      setState(() => units = [for (final u in jsonItems(data)) if (u['unitId'] is String) Map<String, dynamic>.from(u)]);
     } catch (e) {
       if (mounted) showMessage(context, '${tr(context, 'Could not load flats')}: ${friendlyError(e)}');
     }

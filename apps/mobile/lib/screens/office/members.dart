@@ -395,7 +395,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
               return ListTile(
                 title: Text('${i['phone']}'),
                 subtitle: Text('${tr(context, roleLabels[i['role']] ?? i['role'])}${i['unit'] != null ? ' · ${tr(context, 'Flat')} ${i['unit']}' : ''} · '
-                    '${pending ? '${tr(context, 'valid till')} ${shortDatejsonText(i['expiresAt'])}' : i['status']}'),
+                    '${pending ? '${tr(context, 'valid till')} ${shortDate(jsonText(i['expiresAt']))}' : i['status']}'),
                 trailing: pending ? TextButton(onPressed: () => revoke(i), child: Text(tr(context, 'Cancel'))) : null,
               );
             }),

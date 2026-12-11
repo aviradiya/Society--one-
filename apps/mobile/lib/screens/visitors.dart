@@ -35,7 +35,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
           const SizedBox(height: 16),
           SelectableText('${pass['code'] ?? ''}', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, letterSpacing: 6)),
           const SizedBox(height: 8),
-          Text('${tr(ctx, 'Valid until')} ${shortDateTimejsonText(pass['expiresAt'])} ${tr(ctx, '· one-time use')}', style: Theme.of(ctx).textTheme.bodySmall),
+          Text('${tr(ctx, 'Valid until')} ${shortDateTime(jsonText(pass['expiresAt']))} ${tr(ctx, '· one-time use')}', style: Theme.of(ctx).textTheme.bodySmall),
         ]),
         actions: [
           TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: '${pass['code'] ?? ''}')), child: Text(tr(ctx, 'Copy'))),
@@ -65,7 +65,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                 title: Text('${v['visitorName'] ?? ''}'),
                 // Status goes under the text: beside it, it squeezed long names ("Chaturbh / ai").
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTimejsonText(v['entryAt'])].whereType<String>().join(' · ')),
+                  Text([v['visitorType'] != null ? tr(context, visitorTypeLabels[v['visitorType']] ?? '') : null, v['purpose'], shortDateTime(jsonText(v['entryAt']))].whereType<String>().join(' · ')),
                   if (!pending) ...[const SizedBox(height: 6), StatusChip(status)],
                 ]),
                 onTap: () async {

@@ -62,7 +62,7 @@ class _PollsScreenState extends State<PollsScreen>{
     final open=p['isOpen']==true, voted=p['hasVoted']==true, results=p['resultsVisible']==true;
     return Card(margin:const EdgeInsets.fromLTRB(12,8,12,0),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text('${p['title'] ?? ''}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17))),Text(results?tr(ctx, 'Closed'):open?tr(ctx, 'Open'):tr(ctx, 'Upcoming'),style:TextStyle(color:results?Colors.blueGrey:open?Colors.green:Colors.orange))]),
-     if(!results&&p['endsAt']!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text('${tr(ctx, 'Voting closes:')} ${shortDatejsonText(p['endsAt'])}',style:Theme.of(ctx).textTheme.bodySmall)),
+     if(!results&&p['endsAt']!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text('${tr(ctx, 'Voting closes:')} ${shortDate(jsonText(p['endsAt']))}',style:Theme.of(ctx).textTheme.bodySmall)),
      if('${p['description'] ?? ''}'.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text('${p['description']}')),
      const SizedBox(height:8),
      for(final raw in options) Builder(builder:(context){

@@ -64,7 +64,7 @@ class _AmenityBookingsScreenState extends State<AmenityBookingsScreen> {
         return Card(margin: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [Expanded(child: Text(jsonText(b['amenityName']) ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: statusColor(status).withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(status, style: TextStyle(color: statusColor(status), fontWeight: FontWeight.bold, fontSize: 11)))]),
           const SizedBox(height: 6),
-          Text('Date: ${shortDatejsonText(b['bookingDate'])} · Flat ${b['flatNumber']} · ${b['residentName']}'),
+          Text('Date: ${shortDate(jsonText(b['bookingDate']))} · Flat ${b['flatNumber']} · ${b['residentName']}'),
           Text(jsonText(b['purpose']) ?? ''),
           if (isAdmin && status == 'PENDING') ...[
             const SizedBox(height: 10),

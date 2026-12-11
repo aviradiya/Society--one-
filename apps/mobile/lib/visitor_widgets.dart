@@ -76,7 +76,7 @@ Future<bool> showVisitorApproval(BuildContext context, String visitorId) async {
             child: _row(Icons.phone, '${v['phone']}  ${tr(ctx, '(copy)')}'),
           ),
         _row(Icons.home_outlined, '${tr(ctx, 'Flat')} ${v['unitNumber'] ?? ''}'),
-        _row(Icons.schedule, shortDateTimejsonText(v['entryAt'])),
+        _row(Icons.schedule, shortDateTime(jsonText(v['entryAt']))),
         const SizedBox(height: 20),
         if (pending)
           Row(children: [

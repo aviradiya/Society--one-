@@ -163,7 +163,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(jsonText(v['visitorName']) ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                  Text([if (type != null) tr(context, type), v['purpose'], shortDateTimejsonText(v['entryAt']).split(' ').last]
+                  Text([if (type != null) tr(context, type), v['purpose'], shortDateTime(jsonText(v['entryAt'])).split(' ').last]
                       .whereType<String>()
                       .where((s) => s.isNotEmpty)
                       .join(' · ')),
@@ -268,7 +268,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
         else ...[
           Text('${tr(context, 'Due')} ${rupees(payable)}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: tone.shade800)),
           const SizedBox(height: 2),
-          Text('${tr(context, 'Last date')}: ${shortDatejsonText(b['dueDate'])}'),
+          Text('${tr(context, 'Last date')}: ${shortDate(jsonText(b['dueDate']))}'),
           if (waiting > 0) ...[
             const SizedBox(height: 6),
             Text('⏳ ${tr(context, 'Waiting for the office to verify your payment')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),

@@ -316,7 +316,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         final x = Map<String, dynamic>.from(raw as Map);
         children.add(ListTile(
           title: Text('${x['category']} · ${x['description']}'),
-          subtitle: Text('${shortDatejsonText(x['expenseDate'])}${x['vendorName'] != null ? ' · ${x['vendorName']}' : ''}'),
+          subtitle: Text('${shortDate(jsonText(x['expenseDate']))}${x['vendorName'] != null ? ' · ${x['vendorName']}' : ''}'),
           trailing: Text(rupees(x['amountPaise']), style: const TextStyle(fontWeight: FontWeight.bold)),
           onLongPress: () => cancelExpense(x),
         ));
@@ -353,7 +353,7 @@ class _VisitorLogScreenState extends State<VisitorLogScreen> {
       ]),
       itemBuilder: (context, v, refresh) => ListTile(
         title: Text('${v['visitorName']} · ${v['visitorType'] ?? ''}'),
-        subtitle: Text('Flat ${v['unitNumber'] ?? '—'} · in ${shortDateTimejsonText(v['entryAt'])}${v['exitAt'] != null ? ' · out ${shortDateTimejsonText(v['exitAt'])}' : ''}'),
+        subtitle: Text('Flat ${v['unitNumber'] ?? '—'} · in ${shortDateTime(jsonText(v['entryAt']))}${v['exitAt'] != null ? ' · out ${shortDateTime(jsonText(v['exitAt']))}' : ''}'),
         trailing: StatusChip(jsonText(v['approvalStatus']) ?? 'pending'),
       ),
     );
