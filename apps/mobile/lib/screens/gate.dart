@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -174,13 +176,61 @@ class _GateScreenState extends State<GateScreen> {
   }
 
   Future<void> checkPass() async {
-    final code = await askText(context, 'Guest pass code (6 digits)', keyboard: TextInputType.number);
-    if (code == null || code.isEmpty || !mounted) return;
-    final name = await askText(context, 'Guest name');
-    if (name == null || name.isEmpty || !mounted) return;
-    final ok = await attempt(context, () => Api.instance.post('/society/visitors/passes/redeem', {'code': code, 'visitorName': name}),
-        success: '✅ Valid pass. Let the guest in.');
-    if (ok) _refresh();
+    final choice = await showModalBottomSheet<String>(
+      context: context, showDragHandle: true,
+      builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const ListTile(title: Text('Verify QR / Pass Code', style: TextStyle(fontWeight: FontWeight.bold))),
+        ListTile(leading: const Icon(Icons.qr_code_scanner), title: const Text('Scan visitor QR code'), onTap: () => Navigator.pop(ctx, 'scan')),
+        ListTile(leading: const Icon(Icons.pin), title: const Text('Enter 6-digit pass code'), onTap: () => Navigator.pop(ctx, 'manual')),
+        const SizedBox(height: 8),
+      ])),
+    );
+    if (!mounted || choice == null) return;
+    String? code;
+    if (choice == 'scan') {
+      final raw = await showDialog<String>(
+        context: context,
+        builder: (ctx) => Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          child: SizedBox(height: 420, child: Column(children: [
+            const Padding(padding: EdgeInsets.all(12), child: Text('Scan Visitor QR', style: TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(child: MobileScanner(onDetect: (capture) {
+              if (capture.barcodes.isEmpty) return;
+              final rawValue = capture.barcodes.first.rawValue;
+              if (rawValue != null && ctx.mounted) Navigator.pop(ctx, rawValue);
+            })),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ])),
+        ),
+      );
+      if (raw == null) return;
+      try {
+        final decoded = raw.trim().startsWith('{') ? jsonDecode(raw) as Map : null;
+        code = (decoded?['passCode'] ?? raw).toString().trim();
+      } catch (_) { code = raw.trim(); }
+    } else {
+      code = await askText(context, 'Enter 6-digit pass code', keyboard: TextInputType.number);
+    }
+    if (code == null || !mounted) return;
+    code = code!.trim();
+    if (!RegExp(r'^\\d{6}$').hasMatch(code)) {
+      showMessage(context, 'Enter or scan a valid 6-digit pass code');
+      return;
+    }
+    try {
+      final result = Map<String, dynamic>.from(await Api.instance.post('/visitors/verify-pass', {'passCode': code}) as Map);
+      if (!mounted) return;
+      final flat = result['flatNumber']?.toString() ?? '';
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.check_circle, color: Colors.green, size: 52),
+        title: const Text('Entry Approved', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+        content: Text('${result['visitorName'] ?? 'Visitor'}\nEntry Approved — Flat $flat', textAlign: TextAlign.center),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+      ));
+      _refresh();
+    } catch (e) {
+      if (mounted) showMessage(context, 'Pass verification failed: $e');
+    }
   }
 
   Future<void> markExit(String id, {bool sentAway = false}) async {
@@ -204,7 +254,7 @@ class _GateScreenState extends State<GateScreen> {
               const SizedBox(width: 8),
               IconButton(tooltip: 'Refresh today’s entries', onPressed: _refresh, icon: const Icon(Icons.refresh)),
             ]),
-            OutlinedButton.icon(onPressed: checkPass, icon: const Icon(Icons.pin), label: const Text('Check guest pass code')),
+            FilledButton.icon(onPressed: checkPass, icon: const Icon(Icons.qr_code_scanner), label: const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Verify QR / Pass Code'))),
           ]),
         ),
         itemBuilder: (context, v, refresh) {
