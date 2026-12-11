@@ -46,6 +46,8 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
   @override
   void initState() {
     super.initState();
+    // The resident's own flat / house is filled in; residents cannot change it (the server uses their unit).
+    flat.text = widget.membership.unitNumber ?? '';
     _load();
   }
 
@@ -60,12 +62,29 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
   static String _isoDay(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  static String _prettyDay(String? iso) {
+  static const _monthNames = <String, List<String>>{
+    'en': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    'gu': ['જાન્યુ', 'ફેબ્રુ', 'માર્ચ', 'એપ્રિલ', 'મે', 'જૂન', 'જુલાઈ', 'ઑગસ્ટ', 'સપ્ટે', 'ઑક્ટો', 'નવે', 'ડિસે'],
+    'hi': ['जन', 'फ़र', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'],
+    'mr': ['जाने', 'फेब्रु', 'मार्च', 'एप्रिल', 'मे', 'जून', 'जुलै', 'ऑग', 'सप्टें', 'ऑक्टो', 'नोव्हें', 'डिसें'],
+  };
+
+  /// "11 Dec 2026" / "11 ડિસે 2026" in the app language.
+  static String _prettyDay(String? iso, [String language = 'en']) {
     final d = DateTime.tryParse(iso ?? '');
     if (d == null) return iso ?? '';
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final months = _monthNames[language] ?? _monthNames['en']!;
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
+
+  /// Server lists send 'guest'; labels are keyed 'Guest'.
+  static String _cap(String v) => v.isEmpty ? v : v[0].toUpperCase() + v.substring(1);
+
+  static String _lang(BuildContext context) => Localizations.localeOf(context).languageCode;
+
+  /// "Valid date" text: day, plus the expected time if one was chosen.
+  String _validText(BuildContext context, Map<String, dynamic> p) =>
+      '${_prettyDay(p['validDate']?.toString(), _lang(context))}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}';
 
   // ── Codes are stored hashed on the server, so this phone keeps the codes it created. ──
 
@@ -190,7 +209,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
       setState(() {
         sending = false;
         name.clear();
-        flat.clear();
+        flat.text = widget.membership.unitNumber ?? '';
         vehicle.clear();
         purpose = 'Guest';
         time = null;
@@ -206,26 +225,38 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     }
   }
 
-  String _shareText(Map<String, dynamic> p) {
+  /// WhatsApp message in the app language (Gujarati when ગુ is selected).
+  String _shareText(BuildContext context, Map<String, dynamic> p) {
+    String t(String english) => tr(context, english);
     final lines = <String>[
-      'DigiNest Visitor Pass',
-      'Society: ${widget.membership.societyName}',
-      'Flat / House No.: ${p['flatNumber'] ?? ''}',
-      'Visitor: ${p['visitorName'] ?? ''}',
-      'Purpose: ${p['purpose'] ?? ''}',
-      'Valid on: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · around ${p['expectedTime']}' : ''}',
-      if (p['vehicleNumber'] != null) 'Vehicle: ${p['vehicleNumber']}',
-      'Pass Code: ${p['passCode']}',
+      '*${t('DigiNest Visitor Pass')}*',
+      '${t('Society:')} ${widget.membership.societyName}',
+      '${t('Flat / House No.:')} ${p['flatNumber'] ?? ''}',
+      '${t('Visitor:')} ${p['visitorName'] ?? ''}',
+      '${t('Purpose:')} ${t(_cap('${p['purpose'] ?? ''}'))}',
+      '${t('Valid date:')} ${_validText(context, p)}',
+      if (p['vehicleNumber'] != null) '${t('Vehicle:')} ${p['vehicleNumber']}',
+      '${t('Pass Code:')} *${p['passCode']}*',
       '',
-      'Show this pass code at the society gate.',
+      t('Show this QR code or pass code at the society gate.'),
     ];
     return lines.join('\n');
   }
 
+  /// One "label: value" line on the pass card.
+  Widget _passRow(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 4, child: Text(label, style: const TextStyle(color: textMuted, fontSize: 13))),
+          const SizedBox(width: 8),
+          Expanded(flex: 6, child: Text(value, style: const TextStyle(color: textStrong, fontWeight: FontWeight.w600, fontSize: 14))),
+        ]),
+      );
+
   /// Saves the pass card (inside [boundaryKey]) as a PNG and opens the share sheet with
   /// the image and the pass text, so the guest gets a scannable QR on WhatsApp.
   Future<void> _sharePassImage(BuildContext ctx, GlobalKey boundaryKey, Map<String, dynamic> p) async {
-    final text = _shareText(p);
+    final text = _shareText(ctx, p);
     try {
       final boundary = boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) throw StateError('Pass is not on screen');
@@ -276,29 +307,29 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const DigiNestMark(size: 26),
                       const SizedBox(width: 8),
-                      Flexible(child: Text(tr(ctx, 'Visitor QR Pass'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textStrong))),
+                      Flexible(child: Text(tr(ctx, 'DigiNest Visitor Pass'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: textStrong))),
                     ]),
-                    const SizedBox(height: 8),
-                    Text(widget.membership.societyName, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: textStrong)),
-                    Text('${tr(ctx, 'Flat')} ${p['flatNumber'] ?? ''}', textAlign: TextAlign.center, style: const TextStyle(color: textStrong)),
                     const SizedBox(height: 10),
                     if (qr != null) Center(child: QrImageView(data: qr, size: qrSize, backgroundColor: Colors.white)),
-                    const SizedBox(height: 6),
-                    Text(tr(ctx, 'PASS CODE'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
+                    const SizedBox(height: 4),
+                    Text(tr(ctx, 'Pass Code:'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: textMuted)),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(code ?? '—', maxLines: 1, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: 5, color: textStrong)),
                     ),
-                    Text('${p['visitorName'] ?? ''} · ${tr(ctx, '${p['purpose'] ?? ''}')}', textAlign: TextAlign.center, style: const TextStyle(color: textStrong)),
-                    Text(
-                      '${tr(ctx, 'Valid')}: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: textMuted),
-                    ),
+                    const Divider(height: 18),
+                    _passRow(tr(ctx, 'Society:'), widget.membership.societyName),
+                    _passRow(tr(ctx, 'Flat / House No.:'), '${p['flatNumber'] ?? ''}'),
+                    _passRow(tr(ctx, 'Visitor:'), '${p['visitorName'] ?? ''}'),
+                    _passRow(tr(ctx, 'Purpose:'), tr(ctx, _cap('${p['purpose'] ?? ''}'))),
+                    _passRow(tr(ctx, 'Valid date:'), _validText(ctx, p)),
                     if (p['vehicleNumber'] != null) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Center(child: PlateBadge(p['vehicleNumber'].toString())),
                     ],
+                    const SizedBox(height: 10),
+                    Text(tr(ctx, 'Show this QR code or pass code at the society gate.'),
+                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: textMuted, fontWeight: FontWeight.w600)),
                   ]),
                 ),
               ),
@@ -337,9 +368,19 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
         Text(tr(context, 'Create a QR pass for an expected visitor. The guard scans it or types the code.'), style: const TextStyle(color: Color(0xFF52605B))),
         const SizedBox(height: 14),
         TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(context, 'Guest name *'))),
-        if (isAdmin) ...[
+        if (isAdmin || flat.text.isNotEmpty) ...[
           const SizedBox(height: 12),
-          TextField(controller: flat, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: tr(context, 'Flat number *'), hintText: 'A-101')),
+          TextField(
+            controller: flat,
+            readOnly: !isAdmin,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              labelText: tr(context, 'Flat number *'),
+              hintText: 'A-101',
+              prefixIcon: const Icon(Icons.home_outlined),
+              suffixIcon: isAdmin ? null : const Icon(Icons.lock_outline, size: 18),
+            ),
+          ),
         ],
         const SizedBox(height: 12),
         Text(tr(context, 'Purpose'), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -355,7 +396,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
               onPressed: _pickDate,
               icon: const Icon(Icons.event, size: 18),
-              label: Text(_prettyDay(_isoDay(date)), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+              label: Text(_prettyDay(_isoDay(date), _lang(context)), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
             ),
           ),
           const SizedBox(width: 8),
@@ -417,11 +458,11 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                 Text('${p['visitorName'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text(
-                  [if (p['purpose'] != null) tr(context, '${p['purpose']}'), if (p['flatNumber'] != null) '${tr(context, 'Flat')} ${p['flatNumber']}'].join(' · '),
+                  [if (p['purpose'] != null) tr(context, _cap('${p['purpose']}')), if (p['flatNumber'] != null) '${tr(context, 'Flat')} ${p['flatNumber']}'].join(' · '),
                   style: const TextStyle(color: Color(0xFF52605B)),
                 ),
                 Text(
-                  '${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}',
+                  _validText(context, p),
                   style: const TextStyle(color: Color(0xFF52605B), fontSize: 13),
                 ),
                 const SizedBox(height: 4),
