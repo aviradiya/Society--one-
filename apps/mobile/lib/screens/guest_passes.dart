@@ -406,7 +406,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
           Expanded(child: Text(tr(context, '+ Pre-Approve Guest'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
         ]),
         const SizedBox(height: 4),
-        Text(tr(context, 'Create a QR pass for an expected visitor. The guard scans it or types the code.'), style: const TextStyle(color: Color(0xFF52605B))),
+        Text(tr(context, 'Create a QR pass for an expected visitor. The guard scans it or types the code.'), style: const TextStyle(color: Color(0xFF5E5149))),
         const SizedBox(height: 14),
         TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(context, 'Guest name *'))),
         if (isAdmin || flat.text.isNotEmpty) ...[
@@ -467,9 +467,9 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
   Widget _passTile(Map<String, dynamic> p) {
     final status = '${p['status'] ?? 'ACTIVE'}'.toUpperCase();
     final (Color color, String label) = switch (status) {
-      'USED' => (const Color(0xFF16A34A), 'Checked in'),
-      'EXPIRED' => (const Color(0xFF94A3B8), 'Expired'),
-      _ => (brandAmber, 'Active'),
+      'USED' => (statusOkInk, 'Checked in'),
+      'EXPIRED' => (textMuted, 'Expired'),
+      _ => (brandGoldInk, 'Active'),
     };
     final code = p['passCode']?.toString();
     final qr = p['qrPayload']?.toString();
@@ -491,7 +491,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
               Container(
                 margin: const EdgeInsets.only(right: 12),
                 width: 64, height: 64,
-                decoration: BoxDecoration(color: const Color(0xFFF0F2EE), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: const Color(0xFFF3ECE2), borderRadius: BorderRadius.circular(8)),
                 child: const Icon(Icons.qr_code_2, color: Color(0xFF94A3B8), size: 34),
               ),
             Expanded(
@@ -500,11 +500,11 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                 const SizedBox(height: 2),
                 Text(
                   [if (p['purpose'] != null) tr(context, _cap('${p['purpose']}')), if (p['flatNumber'] != null) '${tr(context, 'Flat')} ${p['flatNumber']}'].join(' · '),
-                  style: const TextStyle(color: Color(0xFF52605B)),
+                  style: const TextStyle(color: Color(0xFF5E5149)),
                 ),
                 Text(
                   _validText(context, p),
-                  style: const TextStyle(color: Color(0xFF52605B), fontSize: 13),
+                  style: const TextStyle(color: Color(0xFF5E5149), fontSize: 13),
                 ),
                 const SizedBox(height: 4),
                 Text(code == null ? '${tr(context, 'PIN')}: ${tr(context, 'on the phone that created it')}' : '${tr(context, 'PIN')}: $code',
@@ -546,20 +546,20 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 2),
           child: Row(children: [
             Expanded(child: Text(tr(context, 'Active & Past Guest Passes'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-            Text('${passes.length}', style: const TextStyle(color: Color(0xFF52605B), fontWeight: FontWeight.w600)),
+            Text('${passes.length}', style: const TextStyle(color: Color(0xFF5E5149), fontWeight: FontWeight.w600)),
           ]),
         ),
         if (offline && !loading)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(tr(context, 'Showing passes saved on this phone. Pull down to refresh.'), style: const TextStyle(color: Color(0xFF52605B), fontSize: 12)),
+            child: Text(tr(context, 'Showing passes saved on this phone. Pull down to refresh.'), style: const TextStyle(color: Color(0xFF5E5149), fontSize: 12)),
           ),
         if (loading)
           const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
         else if (passes.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
-            child: Text(tr(context, 'No guest passes yet. Create one above.'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF52605B))),
+            child: Text(tr(context, 'No guest passes yet. Create one above.'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF5E5149))),
           )
         else
           for (final p in passes) _passTile(p),

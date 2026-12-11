@@ -116,9 +116,9 @@ class OfficeBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: brandGradient,
+        gradient: heroGradient,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x330B3B2E), blurRadius: 18, offset: Offset(0, 8))],
+        boxShadow: heroShadow,
       ),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

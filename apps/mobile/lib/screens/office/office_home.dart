@@ -120,8 +120,8 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: brandGradient,
-          boxShadow: const [BoxShadow(color: Color(0x330B3B2E), blurRadius: 18, offset: Offset(0, 8))],
+          gradient: heroGradient,
+          boxShadow: heroShadow,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -135,16 +135,16 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(color: brandAmber, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: brandGold, borderRadius: BorderRadius.circular(20)),
               child: Text('${collectionRatio == 0 ? 0 : (collectionRatio * 100).round()}%',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(color: brandEspresso, fontWeight: FontWeight.bold)),
             ),
           ]),
           const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: LinearProgressIndicator(value: collectionRatio, minHeight: 9,
-                backgroundColor: Colors.white.withValues(alpha: 0.25), valueColor: const AlwaysStoppedAnimation<Color>(brandAmber)),
+                backgroundColor: Colors.white.withValues(alpha: 0.25), valueColor: const AlwaysStoppedAnimation<Color>(brandGold)),
           ),
           const SizedBox(height: 6),
           Text('${tr(context, 'Billed')}  ${rupees(s?['billedPaise'])}',
@@ -213,13 +213,13 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
         children.add(StatGrid(children: [
           StatBox(label: tr(context, 'Billed'), value: rupees(s['billedPaise']), note: '${s['invoiceCount'] ?? 0} ${tr(context, 'bills')}', icon: Icons.receipt_long, accent: brandBlue),
           StatBox(label: tr(context, 'Collected'), value: rupees(s['collectedPaise']), icon: Icons.savings_outlined, accent: Colors.green.shade700),
-          StatBox(label: tr(context, 'Expenses'), value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: const Color(0xFF115E59)),
+          StatBox(label: tr(context, 'Expenses'), value: rupees(s['expensePaise']), icon: Icons.shopping_bag_outlined, accent: const Color(0xFFA65A32)),
           StatBox(label: net < 0 ? tr(context, 'Deficit') : tr(context, 'Surplus'), value: rupees(net.abs()), icon: net < 0 ? Icons.trending_down : Icons.trending_up,
               accent: net < 0 ? Colors.red.shade600 : Colors.teal.shade600),
           StatBox(label: tr(context, 'Total dues'), value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', icon: Icons.warning_amber_rounded, accent: Colors.orange.shade800),
           // Online UPI was removed; this only shows if old UPI payments are still waiting.
           if ((jsonNum(s['pendingVerificationCount'], 0)) > 0)
-            StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: const Color(0xFFD97706)),
+            StatBox(label: tr(context, 'To verify'), value: rupees(s['pendingVerificationPaise']), note: '${s['pendingVerificationCount'] ?? 0} ${tr(context, 'payments')}', icon: Icons.fact_check_outlined, accent: const Color(0xFFD4AF6A)),
         ]));
       }
       children.add(const ExpenseChecklist());

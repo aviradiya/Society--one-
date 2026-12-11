@@ -1,30 +1,52 @@
 import 'package:flutter/material.dart';
 
-/// DigiNest "Forest Pine & Marigold Amber" colour system (shared with the web).
-const brandDeep = Color(0xFF0B3B2E); // Deep Forest Pine: primary brand, headers.
-const brandJade = Color(0xFF115E59); // Rich Jade: gradient end.
-const brandAmber = Color(0xFFD97706); // Marigold Amber: progress, active badges, highlights.
-const pageBackground = Color(0xFFF7F8F5); // Warm Alabaster canvas.
-const cardBorder = Color(0xFFE4E7E2);
-const textStrong = Color(0xFF111827); // Obsidian Charcoal: headings and ₹ figures.
-const textMuted = Color(0xFF52605B); // Warm Slate: subtitles.
+/// DigiNest luxury architectural palette (shared with the web panel and posters):
+/// Warm Terracotta + Espresso Charcoal + Champagne Gold + Warm Ivory.
+const brandTerracotta = Color(0xFF8C4A27); // Deep Terracotta: app bar, primary buttons, key actions.
+const brandTerracottaLight = Color(0xFFA65A32); // Warm Terracotta: gradient end, links.
+const brandEspresso = Color(0xFF1E1A18); // Espresso Charcoal: dark hero cards, strong text.
+const brandEspressoSoft = Color(0xFF2C2522); // Espresso, lighter: dark gradient end.
+const brandGold = Color(0xFFD4AF6A); // Champagne Gold: borders, icons, highlights on dark.
+const brandGoldLight = Color(0xFFE6C88B); // Light gold: text/icons on espresso.
+/// Gold is too light for text on white (2.1:1). Gold-toned text on light cards uses this ink (6.3:1).
+const brandGoldInk = Color(0xFF7A5A1E);
+const pageBackground = Color(0xFFFAF7F2); // Warm Ivory canvas.
+const cardBorder = Color(0xFFE8DFD3);
+const textStrong = brandEspresso; // headings and ₹ figures (16:1 on ivory).
+const textMuted = Color(0xFF5E5149); // warm taupe subtitles (7.2:1 on ivory).
 
-/// Older names kept so every screen picks up the new palette.
-const brandBlue = brandDeep;
-const brandBright = brandJade;
-const brandTeal = brandJade;
+/// Status text on white / tinted pills (WCAG AA ≥ 4.5:1). Bright greens/oranges stay for bars and borders only.
+const statusOkInk = Color(0xFF1F6B35); // approved, paid, checked in
+const statusWaitInk = Color(0xFF8A4B00); // waiting, pending
+const statusBadInk = Color(0xFFA1261B); // denied, overdue
 
+/// Older names kept so every screen picks up the palette.
+const brandDeep = brandTerracotta;
+const brandJade = brandTerracottaLight;
+const brandAmber = brandGold;
+const brandBlue = brandTerracotta;
+const brandBright = brandTerracottaLight;
+const brandTeal = brandTerracottaLight;
+
+/// Terracotta: app bar and login/join headers.
 const brandGradient = LinearGradient(
-  colors: [brandDeep, brandJade],
+  colors: [brandTerracotta, brandTerracottaLight],
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+);
+
+/// Espresso: dashboard hero cards (white and light-gold text on top).
+const heroGradient = LinearGradient(
+  colors: [brandEspresso, brandEspressoSoft],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );
 
 /// Soft ambient shadow used under every white card.
-const cardShadow = [BoxShadow(color: Color(0x0D0B3B2E), blurRadius: 14, offset: Offset(0, 5))];
+const cardShadow = [BoxShadow(color: Color(0x0D1E1A18), blurRadius: 14, offset: Offset(0, 5))];
 
-/// Shadow under the green hero banners.
-const heroShadow = [BoxShadow(color: Color(0x330B3B2E), blurRadius: 18, offset: Offset(0, 8))];
+/// Shadow under the hero banners.
+const heroShadow = [BoxShadow(color: Color(0x331E1A18), blurRadius: 18, offset: Offset(0, 8))];
 
 /// Pure white, radius 18, 1px warm border, ambient shadow.
 BoxDecoration elevatedCardDecoration({Color color = Colors.white}) => BoxDecoration(
@@ -38,8 +60,10 @@ ThemeData buildAppTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: brandDeep,
     primary: brandDeep,
-    secondary: brandAmber,
-    tertiary: brandJade,
+    onPrimary: Colors.white,
+    secondary: brandGold,
+    onSecondary: brandEspresso,
+    tertiary: brandTerracottaLight,
     surface: Colors.white,
     onSurface: textStrong,
     onSurfaceVariant: textMuted,
@@ -55,24 +79,24 @@ ThemeData buildAppTheme() {
           bodySmall: base.textTheme.bodySmall?.copyWith(color: textMuted),
           labelSmall: base.textTheme.labelSmall?.copyWith(color: textMuted),
         ),
-    appBarTheme: const AppBarTheme(backgroundColor: brandDeep, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
+    appBarTheme: const AppBarTheme(backgroundColor: brandTerracotta, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
     cardTheme: CardThemeData(
       color: Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 1.5,
-      shadowColor: const Color(0x260B3B2E),
+      shadowColor: const Color(0x261E1A18),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: cardBorder)),
     ),
     listTileTheme: const ListTileThemeData(
       titleTextStyle: TextStyle(color: textStrong, fontSize: 16, fontWeight: FontWeight.w500),
       subtitleTextStyle: TextStyle(color: textMuted, fontSize: 14),
-      iconColor: brandDeep,
+      iconColor: brandTerracotta,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: brandDeep,
+      backgroundColor: brandEspresso,
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
-      actionTextColor: brandAmber,
+      actionTextColor: brandGoldLight,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
@@ -104,41 +128,41 @@ ThemeData buildAppTheme() {
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: brandJade)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: brandTerracotta)),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
       labelStyle: const TextStyle(color: textMuted),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: cardBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: brandJade, width: 2)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: brandTerracotta, width: 2)),
     ),
     chipTheme: ChipThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      selectedColor: brandAmber.withValues(alpha: 0.18),
-      checkmarkColor: brandAmber,
+      selectedColor: brandGold.withValues(alpha: 0.30),
+      checkmarkColor: brandEspresso,
       side: const BorderSide(color: cardBorder),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: brandAmber, linearTrackColor: Color(0xFFF3E8D6)),
-    badgeTheme: const BadgeThemeData(backgroundColor: brandAmber, textColor: Colors.white),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: brandTerracotta, linearTrackColor: Color(0xFFF1E7DA)),
+    badgeTheme: const BadgeThemeData(backgroundColor: brandGold, textColor: brandEspresso),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
-      indicatorColor: brandAmber.withValues(alpha: 0.16),
+      indicatorColor: brandGold.withValues(alpha: 0.35),
       elevation: 3,
       labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
             fontSize: 10,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? brandDeep : textMuted,
+            color: states.contains(WidgetState.selected) ? brandTerracotta : textMuted,
           )),
       iconTheme: WidgetStateProperty.resolveWith((states) =>
-          IconThemeData(color: states.contains(WidgetState.selected) ? brandDeep : textMuted)),
+          IconThemeData(color: states.contains(WidgetState.selected) ? brandTerracotta : textMuted)),
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: brandAmber, foregroundColor: Colors.white),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: brandTerracotta, foregroundColor: Colors.white),
     dividerTheme: const DividerThemeData(color: cardBorder),
   );
 }
 
-/// DigiNest mark: an apartment block resting in an amber nest, inside a forest-pine shield.
+/// DigiNest mark: an apartment block resting in a champagne-gold nest, inside a terracotta shield.
 /// Same drawing as branding/diginest_logo.svg (100 × 100 grid).
 class DigiNestMarkPainter extends CustomPainter {
   const DigiNestMarkPainter();
@@ -225,7 +249,7 @@ class AppLogo extends StatelessWidget {
   }
 }
 
-/// Green gradient header used at the top of the login and join screens.
+/// Terracotta gradient header used at the top of the login and join screens.
 class BrandHeader extends StatelessWidget {
   const BrandHeader({super.key, required this.title, required this.subtitle, this.trailing});
   final String title;

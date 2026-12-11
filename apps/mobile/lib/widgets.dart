@@ -225,7 +225,7 @@ class PlateBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFF111827), width: 1.6),
+        border: Border.all(color: const Color(0xFF1E1A18), width: 1.6),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -233,7 +233,7 @@ class PlateBadge extends StatelessWidget {
           formatPlate(number),
           maxLines: 1,
           softWrap: false,
-          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: fontSize, letterSpacing: 1.2, color: const Color(0xFF111827)),
+          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: fontSize, letterSpacing: 1.2, color: const Color(0xFF1E1A18)),
         ),
       ),
     );

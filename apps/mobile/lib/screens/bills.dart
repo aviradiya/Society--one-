@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import '../localization.dart';
 import 'resident_home.dart' show billMonth;
@@ -50,7 +51,7 @@ class _BillsScreenState extends State<BillsScreen> {
               ].join(' · '), style: Theme.of(context).textTheme.bodySmall),
               if (waiting > 0 && inv['status'] != 'void') ...[
                 const SizedBox(height: 6),
-                Text('⏳ ${rupees(waiting)} ${tr(context, 'paid, waiting for the office to verify')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+                Text('⏳ ${rupees(waiting)} ${tr(context, 'paid, waiting for the office to verify')}', style: const TextStyle(color: statusWaitInk, fontWeight: FontWeight.w600)),
               ],
               if (open && waiting == 0) ...[
                 const SizedBox(height: 10),

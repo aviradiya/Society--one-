@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../visitor_widgets.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import '../localization.dart';
 
@@ -135,7 +136,7 @@ class _GateScreenState extends State<GateScreen> {
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 16, 20, sheetBottom(ctx) + 20),
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [const Icon(Icons.security, color: Color(0xFF0B3B2E)), const SizedBox(width: 8), Expanded(child: Text(tr(ctx, 'Security Gate · New Visitor Entry'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
+            Row(children: [const Icon(Icons.security, color: Color(0xFF8C4A27)), const SizedBox(width: 8), Expanded(child: Text(tr(ctx, 'Security Gate · New Visitor Entry'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
             const SizedBox(height: 12),
             GestureDetector(
               onTap: takePhoto,
@@ -324,7 +325,7 @@ class _GateScreenState extends State<GateScreen> {
                   Text('${v['visitorName']} → ${v['unitNumber'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   Text('${tr(context, visitorTypeLabels[v['visitorType']] ?? '')} · ${v['purpose'] ?? ''}'),
                   const SizedBox(height: 4),
-                  Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+                  Text(label, style: TextStyle(color: status == 'approved' ? statusOkInk : status == 'rejected' ? statusBadInk : statusWaitInk, fontWeight: FontWeight.w600)),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -431,7 +432,7 @@ class _GuestQrScanPageState extends State<GuestQrScanPage> {
             child: Container(
               width: box,
               height: box,
-              decoration: BoxDecoration(border: Border.all(color: const Color(0xFFD97706), width: 4), borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(border: Border.all(color: const Color(0xFFD4AF6A), width: 4), borderRadius: BorderRadius.circular(20)),
             ),
           ),
         ),

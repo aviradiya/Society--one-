@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../localization.dart';
 
 import '../../api.dart';
+import '../../theme.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
 
@@ -270,7 +271,7 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('⏳ ${rupees(waiting)} ${tr(context, 'paid by UPI, waiting to verify')}',
-                      style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(color: statusWaitInk, fontWeight: FontWeight.w600)),
                 ),
               if (isAdmin && open)
                 Wrap(spacing: 4, children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import '../localization.dart';
 import 'office/office_widgets.dart' show box, confirm, showFormSheet;
@@ -61,7 +62,7 @@ class _PollsScreenState extends State<PollsScreen>{
     final p=Map<String,dynamic>.from(items[i] as Map), options=p['options'] is List ? (p['options'] as List).whereType<Map>().toList() : const <Map>[];
     final open=p['isOpen']==true, voted=p['hasVoted']==true, results=p['resultsVisible']==true;
     return Card(margin:const EdgeInsets.fromLTRB(12,8,12,0),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Row(children:[Expanded(child:Text('${p['title'] ?? ''}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17))),Text(results?tr(ctx, 'Closed'):open?tr(ctx, 'Open'):tr(ctx, 'Upcoming'),style:TextStyle(color:results?Colors.blueGrey:open?Colors.green:Colors.orange))]),
+     Row(children:[Expanded(child:Text('${p['title'] ?? ''}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17))),Text(results?tr(ctx, 'Closed'):open?tr(ctx, 'Open'):tr(ctx, 'Upcoming'),style:TextStyle(color:results?textMuted:open?statusOkInk:statusWaitInk))]),
      if(!results&&p['endsAt']!=null)Padding(padding:const EdgeInsets.only(top:4),child:Text('${tr(ctx, 'Voting closes:')} ${shortDate(jsonText(p['endsAt']))}',style:Theme.of(ctx).textTheme.bodySmall)),
      if('${p['description'] ?? ''}'.isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text('${p['description']}')),
      const SizedBox(height:8),
@@ -77,7 +78,7 @@ class _PollsScreenState extends State<PollsScreen>{
          : Text(label)) : ListTile(dense:true,title:Text(label),subtitle:Text(open?tr(context, 'Voting unavailable'):tr(context, 'Results will appear after voting closes'))));
      }),
      if(canManage&&open)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>cancel(p),child:Text(tr(ctx, 'Close poll')))),
-     if(voted&&!results)Text(tr(ctx, 'Thank you. Your flat has voted.'),style:const TextStyle(color:Colors.green)),
+     if(voted&&!results)Text(tr(ctx, 'Thank you. Your flat has voted.'),style:const TextStyle(color:statusOkInk)),
     ])));
    })),
   );

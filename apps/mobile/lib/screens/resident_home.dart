@@ -129,8 +129,8 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   Widget _visitorCard(Map<String, dynamic> v) {
     final id = '${v['visitorId'] ?? ''}';
     final type = visitorTypeLabels[v['visitorType']];
-    const royalBlue = Color(0xFF0B3B2E);
-    const iconBlue = Color(0xFF115E59);
+    const royalBlue = Color(0xFF8C4A27);
+    const iconBlue = Color(0xFFA65A32);
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       color: Colors.white,
@@ -146,7 +146,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
           Row(children: [
             Container(
               padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(color: const Color(0xFFE8F1EE), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: const Color(0xFFF3E6D3), borderRadius: BorderRadius.circular(10)),
               child: const Icon(Icons.doorbell_outlined, color: iconBlue),
             ),
             const SizedBox(width: 12),
@@ -213,7 +213,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   Widget _guestPassCard() {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-      decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.circular(18), boxShadow: heroShadow),
+      decoration: BoxDecoration(gradient: heroGradient, borderRadius: BorderRadius.circular(18), boxShadow: heroShadow),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -224,8 +224,8 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
             child: Row(children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: brandAmber, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.qr_code_2, color: Colors.white, size: 26),
+                decoration: BoxDecoration(color: brandGold, borderRadius: BorderRadius.circular(14)),
+                child: const Icon(Icons.qr_code_2, color: brandEspresso, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -264,14 +264,14 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
       title: '${tr(context, 'Maintenance')} · ${billMonth(context, jsonText(b['billingPeriod']))}',
       children: [
         if (paid)
-          Text('${tr(context, 'Paid')} ✓ ${rupees(b['totalPaise'])}', style: const TextStyle(color: Colors.green, fontSize: 20, fontWeight: FontWeight.bold))
+          Text('${tr(context, 'Paid')} ✓ ${rupees(b['totalPaise'])}', style: const TextStyle(color: statusOkInk, fontSize: 20, fontWeight: FontWeight.bold))
         else ...[
           Text('${tr(context, 'Due')} ${rupees(payable)}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: tone.shade800)),
           const SizedBox(height: 2),
           Text('${tr(context, 'Last date')}: ${shortDate(jsonText(b['dueDate']))}'),
           if (waiting > 0) ...[
             const SizedBox(height: 6),
-            Text('⏳ ${tr(context, 'Waiting for the office to verify your payment')}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
+            Text('⏳ ${tr(context, 'Waiting for the office to verify your payment')}', style: const TextStyle(color: statusWaitInk, fontWeight: FontWeight.w600)),
           ],
           if (waiting == 0) ...[
             const SizedBox(height: 8),

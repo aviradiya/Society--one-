@@ -13,6 +13,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -1221,6 +1222,87 @@ void main() {
       expect(find.text('2026'), findsOneWidget);
       await finish(tester);
     });
+  });
+
+  // ───────────────────────── 8. Brand palette & WCAG contrast ─────────────────────────
+
+  group('Terracotta / Espresso / Champagne Gold / Ivory palette', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    Color tint(Color c, double alpha) => Color.alphaBlend(c.withValues(alpha: alpha), Colors.white);
+
+    test('exact brand tokens', () {
+      expect(brandTerracotta, const Color(0xFF8C4A27));
+      expect(brandTerracottaLight, const Color(0xFFA65A32));
+      expect(brandEspresso, const Color(0xFF1E1A18));
+      expect(brandEspressoSoft, const Color(0xFF2C2522));
+      expect(brandGold, const Color(0xFFD4AF6A));
+      expect(brandGoldLight, const Color(0xFFE6C88B));
+      expect(pageBackground, const Color(0xFFFAF7F2));
+      expect(cardBorder, const Color(0xFFE8DFD3));
+    });
+
+    test('text and status pills meet WCAG AA (4.5:1)', () {
+      final pairs = <String, (Color, Color)>{
+        'white on terracotta app bar / buttons': (Colors.white, brandTerracotta),
+        'white on warm terracotta gradient end': (Colors.white, brandTerracottaLight),
+        'white on espresso hero': (Colors.white, brandEspresso),
+        'light gold on espresso': (brandGoldLight, brandEspressoSoft),
+        'espresso on gold badge / % pill': (brandEspresso, brandGold),
+        'headings on ivory': (textStrong, pageBackground),
+        'muted text on ivory': (textMuted, pageBackground),
+        'muted text on white card': (textMuted, Colors.white),
+        'terracotta links / selected tab on white': (brandTerracotta, Colors.white),
+        'ACTIVE pass pill': (brandGoldInk, tint(brandGoldInk, 0.12)),
+        'Checked in pill': (statusOkInk, tint(statusOkInk, 0.12)),
+        'Expired pill': (textMuted, tint(textMuted, 0.12)),
+        'APPROVED / paid chip': (Colors.green.shade800, tint(Colors.green, 0.12)),
+        'Denied / overdue chip': (Colors.red.shade800, tint(Colors.red, 0.12)),
+        'PENDING / other chip': (Colors.blueGrey.shade800, tint(Colors.blueGrey, 0.12)),
+        'waiting text': (statusWaitInk, Colors.white),
+        'denied text': (statusBadInk, Colors.white),
+        'approved text': (statusOkInk, Colors.white),
+        'snack bar': (Colors.white, brandEspresso),
+      };
+      for (final e in pairs.entries) {
+        expect(contrast(e.value.$1, e.value.$2), greaterThanOrEqualTo(4.5), reason: e.key);
+      }
+      // Icons need 3:1: selected tab icon on the gold indicator.
+      expect(contrast(brandTerracotta, tint(brandGold, 0.35)), greaterThanOrEqualTo(3.0));
+    });
+
+    test('theme wires the palette into the app bar, buttons and navigation', () {
+      final theme = buildAppTheme();
+      expect(theme.colorScheme.primary, brandTerracotta);
+      expect(theme.scaffoldBackgroundColor, pageBackground);
+      expect(theme.appBarTheme.backgroundColor, brandTerracotta);
+      expect(theme.filledButtonTheme.style!.backgroundColor!.resolve({}), brandTerracotta);
+      expect(theme.navigationBarTheme.indicatorColor, brandGold.withValues(alpha: 0.35));
+      expect(theme.navigationBarTheme.iconTheme!.resolve({WidgetState.selected})!.color, brandTerracotta);
+      expect(theme.cardTheme.color, Colors.white);
+    });
+
+    for (final language in ['en', 'gu']) {
+      testWidgets('home heroes use espresso with gold accents, app bar terracotta ($language)', (tester) async {
+        useScreen(tester, phone360);
+        startServer();
+        appLocale.value = Locale(language);
+        await tester.pumpWidget(app(HomeScreen(membership: member(residentJson), onLogout: () {}), locale: Locale(language)));
+        await settle(tester);
+        final gradients = tester.widgetList<Container>(find.byType(Container))
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .map((d) => d.gradient)
+            .whereType<LinearGradient>()
+            .toList();
+        expect(gradients, contains(brandGradient));
+        expect(gradients, contains(heroGradient));
+        await finish(tester);
+      });
+    }
   });
 
   test('friendlyError never shows Dart internals', () {

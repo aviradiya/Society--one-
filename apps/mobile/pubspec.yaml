@@ -39,7 +39,7 @@ flutter_launcher_icons:
   android: "ic_launcher"
   ios: false
   image_path: "branding/diginest_icon.png"
-  adaptive_icon_background: "#F7F8F5"
+  adaptive_icon_background: "#FAF7F2"
   adaptive_icon_foreground: "branding/diginest_adaptive_fg.png"
   min_sdk_android: 24
 
