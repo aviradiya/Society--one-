@@ -31,7 +31,7 @@ export function hashPassCode(societyId: string, code: string) {
 }
 
 const VISITOR_COLUMNS = `v.id AS "visitorId", v.visitor_name AS "visitorName", v.phone_e164 AS "phone",
-  v.visitor_type AS "visitorType", v.purpose, v.unit_id AS "unitId", un.unit_number AS "unitNumber",
+  v.visitor_type AS "visitorType", v.purpose, v.vehicle_number AS "vehicleNumber", v.unit_id AS "unitId", un.unit_number AS "unitNumber",
   v.approval_status AS "approvalStatus", v.entry_at AS "entryAt", v.exit_at AS "exitAt",
   v.decided_at AS "decidedAt", gu.display_name AS "enteredByName", (v.photo_object_key IS NOT NULL) AS "hasPhoto",
   CASE WHEN v.photo_object_key IS NOT NULL THEN '/society/visitors/' || v.id || '/photo' ELSE NULL END AS "photoUrl"`;
@@ -84,6 +84,7 @@ export class VisitorsService {
     const visitorType = oneOf(body.visitorType, VISITOR_TYPES, 'visitorType', 'guest');
     const purpose = requiredText(body.purpose, 'Work / purpose', 240);
     const unitId = assertUuid(body.unitId, 'unitId');
+    const vehicleNumber = optionalText(body.vehicleNumber, 'vehicleNumber', 32);
     const photoType = validatePhoto(photo);
 
     const visitorId = randomUUID();
@@ -97,10 +98,15 @@ export class VisitorsService {
       saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
         const unitNumber = await this.assertActiveUnit(client, ctx.societyId, unitId);
         const result = await client.query(
-          `INSERT INTO visitors (id, society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, photo_object_key, approval_status, entered_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9)
+          `INSERT INTO visitors (id, society_id, unit_id, visitor_name, phone_e164, visitor_type, purpose, vehicle_number, photo_object_key, approval_status, entered_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10)
            RETURNING id AS "visitorId", approval_status AS "approvalStatus", entry_at AS "entryAt"`,
-          [visitorId, ctx.societyId, unitId, visitorName, phone, visitorType, purpose, photoKey, ctx.membership.userId],
+          [visitorId, ctx.societyId, unitId, visitorName, phone, visitorType, purpose, vehicleNumber, photoKey, ctx.membership.userId],
+        );
+        await client.query(
+          `INSERT INTO visitor_entries (id, society_id, unit_id, flat_number, visitor_name, visitor_phone, purpose, vehicle_number, status, created_by_guard_id, created_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'PENDING',$9,now())`,
+          [visitorId, ctx.societyId, unitId, unitNumber, visitorName, phone, purpose, vehicleNumber, ctx.membership.userId],
         );
         if (photoKey && photo) {
           await client.query(
@@ -186,6 +192,7 @@ export class VisitorsService {
          RETURNING id AS "visitorId", approval_status AS "approvalStatus", decided_at AS "decidedAt"`,
         [ctx.societyId, visitorId, decision, ctx.membership.userId],
       );
+      await client.query('UPDATE visitor_entries SET status = $3 WHERE society_id = $1 AND id = $2', [ctx.societyId, visitorId, decision.toUpperCase()]);
       await writeAudit(client, ctx.societyId, ctx.membership.userId, `visitor.${decision}`, 'visitor', visitorId);
       return { ...result.rows[0], visitorName: visitor.visitorName };
     });
