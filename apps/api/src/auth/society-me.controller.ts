@@ -25,7 +25,7 @@ export class SocietyMeController {
       const row = result.rows[0] ?? {};
       return {
         societyId: ctx.societyId, societyName: row.societyName ?? null, userId: ctx.membership.userId,
-        name: row.name ?? null, phone: row.phone ?? null, role: ctx.membership.role,
+        name: row.name ?? null, phone: row.phone ?? null, role: ctx.membership.role === 'guard' ? 'SECURITY_GUARD' : ctx.membership.role,
         unitId: ctx.membership.unitId, unitNumber: row.unitNumber ?? null,
       };
     });
