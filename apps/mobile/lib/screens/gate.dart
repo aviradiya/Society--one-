@@ -82,6 +82,7 @@ class _GateScreenState extends State<GateScreen> {
     final name = TextEditingController();
     final phone = TextEditingController(text: '+91');
     final purpose = TextEditingController();
+    final vehicle = TextEditingController();
     String? unitId;
     String type = 'guest';
     Uint8List? photo;
@@ -107,7 +108,7 @@ class _GateScreenState extends State<GateScreen> {
           final ok = await attempt(ctx, () async {
             final body = {
               'visitorName': name.text.trim(), 'phone': number, 'purpose': purpose.text.trim(),
-              'unitId': unitId!, 'visitorType': type,
+              'unitId': unitId!, 'visitorType': type, 'vehicleNumber': vehicle.text.trim(),
             };
             if (photo == null) {
               await Api.instance.post('/society/visitors', body);
@@ -150,7 +151,8 @@ class _GateScreenState extends State<GateScreen> {
               for (final item in const {'guest': 'Guest', 'delivery': 'Delivery', 'cab': 'Cab', 'service': 'Service'}.entries)
                 ChoiceChip(label: Text(item.value), selected: type == item.key, onSelected: (_) => setSheet(() => type = item.key)),
             ]),
-            TextField(controller: purpose, decoration: const InputDecoration(labelText: 'Purpose * (e.g. plumber, Amazon parcel, visiting)')),
+            TextField(controller: purpose, decoration: const InputDecoration(labelText: 'Purpose details (optional)')),
+            TextField(controller: vehicle, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Vehicle No. (optional)')),
             DropdownButtonFormField<String>(
               initialValue: unitId, isExpanded: true, decoration: const InputDecoration(labelText: 'Flat / house number *'),
               items: [for (final u in units) DropdownMenuItem(value: u['unitId'] as String, child: Text(u['unitNumber'] as String))],
