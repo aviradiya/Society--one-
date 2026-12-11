@@ -222,36 +222,49 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     final qr = p['qrPayload']?.toString();
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr(ctx, 'Visitor QR Pass')),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(widget.membership.societyName, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text('${tr(ctx, 'Flat')} ${p['flatNumber'] ?? ''}'),
-            const SizedBox(height: 12),
-            if (qr != null) QrImageView(data: qr, size: 190, backgroundColor: Colors.white),
-            const SizedBox(height: 8),
-            Text(tr(ctx, 'PASS CODE'), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
-            Text(code ?? '—', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, letterSpacing: 5)),
-            Text('${p['visitorName'] ?? ''} · ${tr(ctx, '${p['purpose'] ?? ''}')}', textAlign: TextAlign.center),
-            Text('${tr(ctx, 'Valid')}: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}'),
-            if (p['vehicleNumber'] != null) ...[
+      builder: (ctx) {
+        // Whole pass in one scrollable column, buttons included, so nothing is cut on small phones.
+        final qrSize = (MediaQuery.sizeOf(ctx).width * 0.5).clamp(140.0, 200.0);
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr(ctx, 'Visitor QR Pass'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              Text(widget.membership.societyName, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('${tr(ctx, 'Flat')} ${p['flatNumber'] ?? ''}', textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              if (qr != null) Center(child: QrImageView(data: qr, size: qrSize, backgroundColor: Colors.white)),
               const SizedBox(height: 6),
-              PlateBadge(p['vehicleNumber'].toString()),
-            ],
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Close'))),
-          if (code != null)
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF128C4A)),
-              onPressed: () => shareToWhatsApp(ctx, _shareText(p)),
-              icon: const Icon(Icons.share),
-              label: Text(tr(ctx, 'Share on WhatsApp'), maxLines: 1, softWrap: false),
-            ),
-        ],
-      ),
+              Text(tr(ctx, 'PASS CODE'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.grey)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(code ?? '—', maxLines: 1, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: 5)),
+              ),
+              Text('${p['visitorName'] ?? ''} · ${tr(ctx, '${p['purpose'] ?? ''}')}', textAlign: TextAlign.center),
+              Text(
+                '${tr(ctx, 'Valid')}: ${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF52605B)),
+              ),
+              if (p['vehicleNumber'] != null) ...[
+                const SizedBox(height: 6),
+                Center(child: PlateBadge(p['vehicleNumber'].toString())),
+              ],
+              const SizedBox(height: 16),
+              if (code != null)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF128C4A), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                  onPressed: () => shareToWhatsApp(ctx, _shareText(p)),
+                  icon: const Icon(Icons.share),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(ctx, 'Share on WhatsApp'), maxLines: 1, softWrap: false)),
+                ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Close'))),
+            ]),
+          ),
+        );
+      },
     );
   }
 
