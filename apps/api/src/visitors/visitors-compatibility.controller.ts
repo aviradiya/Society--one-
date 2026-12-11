@@ -49,7 +49,7 @@ export class VisitorsCompatibilityController {
   }
 
   @Get('today')
-  today(@Req() req: TenantRequest, @Query('status') status?: string) {
+  async today(@Req() req: TenantRequest, @Query('status') status?: string) {
     requireRole(tenantContext(req), ['guard', 'society_admin'], 'Only security guards and society admins can view today’s gate entries');
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -58,7 +58,7 @@ export class VisitorsCompatibilityController {
   }
 
   @Get('my-pending')
-  myPending(@Req() req: TenantRequest) {
+  async myPending(@Req() req: TenantRequest) {
     requireRole(tenantContext(req), ['resident', 'society_admin'], 'Only residents and society admins can view flat approvals');
     return this.contractList(await this.visitors.list(tenantContext(req), { mine: 'true', status: 'pending', page: '1', pageSize: '100' }));
   }
