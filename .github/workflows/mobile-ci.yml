@@ -62,7 +62,7 @@ jobs:
             sed -i -E 's/compileSdk( = |Version )flutter\.compileSdkVersion/compileSdk\1 Math.max(flutter.compileSdkVersion, 36)/' "$GRADLE"
           fi
           grep -nE "targetSdk|compileSdk" "$GRADLE"
-          grep -qE "targetSdk( = |Version )36" "$GRADLE" || { echo "::error::targetSdk could not be pinned to 36"; exit 1; }
+          grep -qE "targetSdk( =|Version) +36" "$GRADLE" || { echo "::error::targetSdk could not be pinned to 36"; exit 1; }
           # Release builds run Android lint on plugins; its image_picker check crashes on JDK 17 (List.removeLast).
           # Lint is not needed to produce the APK, so skip it for release builds.
           if [[ "$GRADLE" == *.kts ]]; then
