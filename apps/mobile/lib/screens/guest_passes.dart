@@ -270,7 +270,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
           const Expanded(child: Text('+ Pre-Approve Guest', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
         ]),
         const SizedBox(height: 4),
-        const Text('Create a QR pass for an expected visitor. The guard scans it or types the code.', style: TextStyle(color: Color(0xFF64748B))),
+        const Text('Create a QR pass for an expected visitor. The guard scans it or types the code.', style: TextStyle(color: Color(0xFF52605B))),
         const SizedBox(height: 14),
         TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Guest name *')),
         if (isAdmin) ...[
@@ -323,7 +323,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     final (Color color, String label) = switch (status) {
       'USED' => (const Color(0xFF16A34A), 'Checked in'),
       'EXPIRED' => (const Color(0xFF94A3B8), 'Expired'),
-      _ => (brandBlue, 'Active'),
+      _ => (brandAmber, 'Active'),
     };
     final code = p['passCode']?.toString();
     final qr = p['qrPayload']?.toString();
@@ -345,7 +345,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
               Container(
                 margin: const EdgeInsets.only(right: 12),
                 width: 64, height: 64,
-                decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: const Color(0xFFF0F2EE), borderRadius: BorderRadius.circular(8)),
                 child: const Icon(Icons.qr_code_2, color: Color(0xFF94A3B8), size: 34),
               ),
             Expanded(
@@ -354,11 +354,11 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
                 const SizedBox(height: 2),
                 Text(
                   [p['purpose'], if (p['flatNumber'] != null) 'Flat ${p['flatNumber']}'].whereType<Object>().join(' · '),
-                  style: const TextStyle(color: Color(0xFF475569)),
+                  style: const TextStyle(color: Color(0xFF52605B)),
                 ),
                 Text(
                   '${_prettyDay(p['validDate']?.toString())}${p['expectedTime'] != null ? ' · ${p['expectedTime']}' : ''}',
-                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                  style: const TextStyle(color: Color(0xFF52605B), fontSize: 13),
                 ),
                 const SizedBox(height: 4),
                 Text(code == null ? 'PIN: on the phone that created it' : 'PIN: $code',
@@ -400,20 +400,20 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 2),
           child: Row(children: [
             const Expanded(child: Text('Active & Past Guest Passes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-            Text('${passes.length}', style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+            Text('${passes.length}', style: const TextStyle(color: Color(0xFF52605B), fontWeight: FontWeight.w600)),
           ]),
         ),
         if (offline && !loading)
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('Showing passes saved on this phone. Pull down to refresh.', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+            child: Text('Showing passes saved on this phone. Pull down to refresh.', style: TextStyle(color: Color(0xFF52605B), fontSize: 12)),
           ),
         if (loading)
           const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
         else if (passes.isEmpty)
           const Padding(
             padding: EdgeInsets.all(32),
-            child: Text('No guest passes yet. Create one above.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B))),
+            child: Text('No guest passes yet. Create one above.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF52605B))),
           )
         else
           for (final p in passes) _passTile(p),

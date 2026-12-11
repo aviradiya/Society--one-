@@ -130,8 +130,8 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
   Widget _visitorCard(Map<String, dynamic> v) {
     final id = v['visitorId'] as String;
     final type = visitorTypeLabels[v['visitorType']];
-    const royalBlue = Color(0xFF1E40AF);
-    const iconBlue = Color(0xFF1D4ED8);
+    const royalBlue = Color(0xFF0B3B2E);
+    const iconBlue = Color(0xFF115E59);
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       color: Colors.white,
@@ -147,7 +147,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
           Row(children: [
             Container(
               padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: const Color(0xFFE8F1EE), borderRadius: BorderRadius.circular(10)),
               child: const Icon(Icons.doorbell_outlined, color: iconBlue),
             ),
             const SizedBox(width: 12),
@@ -215,7 +215,7 @@ class _ResidentHomeScreenState extends State<ResidentHomeScreen> {
     if (b == null) {
       return _card(
         icon: Icons.receipt_long_outlined,
-        color: Colors.blue,
+        color: brandJade,
         title: tr(context, 'Your bill'),
         children: [Text(billsLoaded ? tr(context, 'No bills yet.') : '…')],
       );

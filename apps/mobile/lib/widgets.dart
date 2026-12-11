@@ -144,7 +144,7 @@ class AccentCard extends StatelessWidget {
       margin: margin,
       decoration: elevatedCardDecoration(),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Material(
           color: Colors.white,
           child: InkWell(
@@ -182,7 +182,7 @@ class PlateBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFF0F172A), width: 1.6),
+        border: Border.all(color: const Color(0xFF111827), width: 1.6),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -190,7 +190,7 @@ class PlateBadge extends StatelessWidget {
           formatPlate(number),
           maxLines: 1,
           softWrap: false,
-          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: fontSize, letterSpacing: 1.2, color: const Color(0xFF0F172A)),
+          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: fontSize, letterSpacing: 1.2, color: const Color(0xFF111827)),
         ),
       ),
     );

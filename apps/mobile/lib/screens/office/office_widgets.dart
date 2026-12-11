@@ -93,11 +93,11 @@ class StatBox extends StatelessWidget {
             child: Icon(icon, color: accent, size: 20),
           ),
           const SizedBox(height: 10),
-          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54, fontWeight: FontWeight.w600)),
+          Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: textMuted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-              child: Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold))),
-          if (note != null) Text(note!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black45)),
+              child: Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold, color: textStrong))),
+          if (note != null) Text(note!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: textMuted)),
         ]),
       ),
     );
@@ -119,7 +119,7 @@ class OfficeBanner extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: brandGradient,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x332563EB), blurRadius: 18, offset: Offset(0, 8))],
+        boxShadow: const [BoxShadow(color: Color(0x330B3B2E), blurRadius: 18, offset: Offset(0, 8))],
       ),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

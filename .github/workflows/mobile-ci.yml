@@ -94,7 +94,7 @@ jobs:
           # Show DigiNest under the app icon and in the installer.
           sed -i 's/android:label="society_one"/android:label="DigiNest"/' "$MANIFEST"
           grep -n 'android:label' "$MANIFEST"
-          # Apply the approved DigiNest building logo to every Android launcher density.
+          # Apply the DigiNest shield logo (forest pine + marigold) to every Android launcher density.
           for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "android/app/src/main/res/mipmap-$DENSITY"
             cp "branding/launcher/mipmap-$DENSITY/ic_launcher.png" "android/app/src/main/res/mipmap-$DENSITY/ic_launcher.png"
@@ -104,7 +104,7 @@ jobs:
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           echo "DigiNest branded launcher icons installed."
-          # Branded splash: the DigiNest logo centred on white while the app starts.
+          # Branded splash: the DigiNest shield logo centred on Warm Alabaster while the app starts.
           RES=android/app/src/main/res
           mkdir -p "$RES/drawable-xxxhdpi"
           cp branding/splash/diginest_splash.png "$RES/drawable-xxxhdpi/diginest_splash.png"
@@ -113,7 +113,9 @@ jobs:
             cat > "$RES/$DIR/launch_background.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:drawable="@android:color/white" />
+              <item>
+                  <shape android:shape="rectangle"><solid android:color="#F7F8F5" /></shape>
+              </item>
               <item>
                   <bitmap android:gravity="center" android:src="@drawable/diginest_splash" />
               </item>
@@ -129,7 +131,7 @@ jobs:
                   <item name="android:forceDarkAllowed">false</item>
                   <item name="android:windowFullscreen">false</item>
                   <item name="android:windowDrawsSystemBarBackgrounds">false</item>
-                  <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+                  <item name="android:windowSplashScreenBackground">#F7F8F5</item>
                   <item name="android:windowBackground">@drawable/launch_background</item>
               </style>
               <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
