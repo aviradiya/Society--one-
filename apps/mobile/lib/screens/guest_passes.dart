@@ -243,16 +243,6 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     return lines.join('\n');
   }
 
-  /// One "label: value" line on the pass card.
-  Widget _passRow(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 4, child: Text(label, style: const TextStyle(color: textMuted, fontSize: 13))),
-          const SizedBox(width: 8),
-          Expanded(flex: 6, child: Text(value, style: const TextStyle(color: textStrong, fontWeight: FontWeight.w600, fontSize: 14))),
-        ]),
-      );
-
   /// Saves the pass card (inside [boundaryKey]) as a PNG and opens the share sheet with
   /// the image and the pass text, so the guest gets a scannable QR on WhatsApp.
   Future<void> _sharePassImage(BuildContext ctx, GlobalKey boundaryKey, Map<String, dynamic> p) async {
@@ -260,7 +250,7 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     try {
       final boundary = boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) throw StateError('Pass is not on screen');
-      final image = await boundary.toImage(pixelRatio: 3);
+      final image = await boundary.toImage(pixelRatio: 3.0);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (bytes == null) throw StateError('Could not draw the pass');
@@ -275,6 +265,54 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     }
   }
 
+  /// The image that goes to WhatsApp: a true 1:1 square (400 × 400, captured at 3× = 1200 × 1200 px)
+  /// so the chat bubble shows the whole pass without cropping the top or bottom.
+  Widget _squarePassImage(BuildContext ctx, Map<String, dynamic> p) {
+    final code = p['passCode']?.toString() ?? '—';
+    final qr = p['qrPayload']?.toString();
+    return SizedBox(
+      width: 400,
+      height: 400,
+      child: ColoredBox(
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const DigiNestMark(size: 24),
+                const SizedBox(width: 8),
+                Flexible(child: Text(tr(ctx, 'DigiNest Visitor Pass'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: brandDeep))),
+              ]),
+              const SizedBox(height: 4),
+              Text('${widget.membership.societyName} · ${tr(ctx, 'Flat / House No.:')} ${p['flatNumber'] ?? ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: textStrong, fontWeight: FontWeight.w600)),
+            ]),
+            if (qr != null)
+              Center(child: QrImageView(data: qr, size: 170, padding: const EdgeInsets.all(12), backgroundColor: Colors.white)),
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(code, maxLines: 1, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 6, color: textStrong)),
+              const SizedBox(height: 2),
+              Text('${p['visitorName'] ?? ''} · ${_validText(ctx, p)}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: textMuted, fontWeight: FontWeight.w600)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Tight "label  value" line for the on-screen pass.
+  Widget _compactRow(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(children: [
+          SizedBox(width: 118, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: textMuted, fontSize: 12.5))),
+          Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: textStrong, fontWeight: FontWeight.w600, fontSize: 13.5))),
+        ]),
+      );
+
   Future<void> _showPass(Map<String, dynamic> p, {bool autoShare = false}) async {
     final code = p['passCode']?.toString();
     final qr = p['qrPayload']?.toString();
@@ -283,67 +321,65 @@ class _GuestPassesScreenState extends State<GuestPassesScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) {
-        // Whole pass in one scrollable column, buttons included, so nothing is cut on small phones.
-        final qrSize = (MediaQuery.sizeOf(ctx).width * 0.5).clamp(140.0, 200.0);
         if (autoShare && code != null && !shareStarted) {
           shareStarted = true;
-          // Let the dialog open and paint the QR before taking the picture.
+          // Let the dialog open and paint the square image before taking the picture.
           Future<void>.delayed(const Duration(milliseconds: 450), () {
             if (ctx.mounted) _sharePassImage(ctx, boundaryKey, p);
           });
         }
         return Dialog(
           insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // Everything in this boundary becomes the shared PNG.
-              RepaintBoundary(
-                key: boundaryKey,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cardBorder)),
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const DigiNestMark(size: 26),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(tr(ctx, 'DigiNest Visitor Pass'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: textStrong))),
-                    ]),
-                    const SizedBox(height: 10),
-                    if (qr != null) Center(child: QrImageView(data: qr, size: qrSize, backgroundColor: Colors.white)),
-                    const SizedBox(height: 4),
-                    Text(tr(ctx, 'Pass Code:'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: textMuted)),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(code ?? '—', maxLines: 1, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: 5, color: textStrong)),
+          child: Stack(clipBehavior: Clip.none, children: [
+            // Square share image: laid out and painted far off-screen (never visible), only captured.
+            Positioned(
+              left: -5000,
+              top: 0,
+              child: RepaintBoundary(key: boundaryKey, child: _squarePassImage(ctx, p)),
+            ),
+            // Compact on-screen pass: buttons visible without scrolling on normal phones.
+            SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const DigiNestMark(size: 22),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(tr(ctx, 'DigiNest Visitor Pass'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: textStrong))),
+                ]),
+                const SizedBox(height: 8),
+                if (qr != null) Center(child: QrImageView(data: qr, size: 155.0, padding: const EdgeInsets.all(6), backgroundColor: Colors.white)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(code ?? '—', maxLines: 1, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 5, color: textStrong)),
+                ),
+                const Divider(height: 12),
+                _compactRow(tr(ctx, 'Society:'), widget.membership.societyName),
+                _compactRow(tr(ctx, 'Flat / House No.:'), '${p['flatNumber'] ?? ''}'),
+                _compactRow(tr(ctx, 'Visitor:'), '${p['visitorName'] ?? ''}'),
+                _compactRow(tr(ctx, 'Purpose:'), tr(ctx, _cap('${p['purpose'] ?? ''}'))),
+                _compactRow(tr(ctx, 'Valid date:'), _validText(ctx, p)),
+                if (p['vehicleNumber'] != null) _compactRow(tr(ctx, 'Vehicle:'), '${p['vehicleNumber']}'),
+                const SizedBox(height: 10),
+                if (code != null)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF128C4A),
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
-                    const Divider(height: 18),
-                    _passRow(tr(ctx, 'Society:'), widget.membership.societyName),
-                    _passRow(tr(ctx, 'Flat / House No.:'), '${p['flatNumber'] ?? ''}'),
-                    _passRow(tr(ctx, 'Visitor:'), '${p['visitorName'] ?? ''}'),
-                    _passRow(tr(ctx, 'Purpose:'), tr(ctx, _cap('${p['purpose'] ?? ''}'))),
-                    _passRow(tr(ctx, 'Valid date:'), _validText(ctx, p)),
-                    if (p['vehicleNumber'] != null) ...[
-                      const SizedBox(height: 4),
-                      Center(child: PlateBadge(p['vehicleNumber'].toString())),
-                    ],
-                    const SizedBox(height: 10),
-                    Text(tr(ctx, 'Show this QR code or pass code at the society gate.'),
-                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: textMuted, fontWeight: FontWeight.w600)),
-                  ]),
+                    onPressed: () => _sharePassImage(ctx, boundaryKey, p),
+                    icon: const Icon(Icons.share),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(ctx, 'Share on WhatsApp'), maxLines: 1, softWrap: false)),
+                  ),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(tr(ctx, 'Close')),
                 ),
-              ),
-              const SizedBox(height: 14),
-              if (code != null)
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF128C4A), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                  onPressed: () => _sharePassImage(ctx, boundaryKey, p),
-                  icon: const Icon(Icons.share),
-                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(ctx, 'Share on WhatsApp'), maxLines: 1, softWrap: false)),
-                ),
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(ctx, 'Close'))),
-            ]),
-          ),
+              ]),
+            ),
+          ]),
         );
       },
     );
