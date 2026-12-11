@@ -46,4 +46,20 @@ FROM unnest(ARRAY['companies','plans','societies','subscriptions','blocks','unit
   'society_invitations']) AS expected
 ORDER BY 1;
 
+\echo '## Visitor gate / guest pass columns (migrations 019 and 020)'
+SELECT t.table_name, t.column_name,
+       EXISTS (SELECT 1 FROM information_schema.columns c
+               WHERE c.table_schema = 'public' AND c.table_name = t.table_name AND c.column_name = t.column_name) AS present
+FROM (VALUES ('visitors','vehicle_number'), ('society_invitations','display_name'),
+             ('visitor_passes','visitor_name'), ('visitor_passes','purpose'),
+             ('visitor_passes','valid_date'), ('visitor_passes','is_pre_approved'),
+             ('visitor_entries','id')) AS t(table_name, column_name)
+ORDER BY 1, 2;
+
+\echo '## API role (society_app) privileges on visitor tables'
+SELECT table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type) AS privileges
+FROM information_schema.role_table_grants
+WHERE grantee = 'society_app' AND table_name IN ('visitors','visitor_passes','visitor_entries')
+GROUP BY 1 ORDER BY 1;
+
 ROLLBACK;
