@@ -51,8 +51,9 @@ jobs:
           cp android_overrides/MainActivity.kt "$ACTIVITY"
           head -n 1 "$ACTIVITY"
           GRADLE=$(ls android/app/build.gradle.kts 2>/dev/null || ls android/app/build.gradle)
-          # Firebase Auth needs Android 6+ (API 23).
-          sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 23/' "$GRADLE"
+          # Android 7.0+ (API 24): current Flutter/plugins raise the merged manifest to 24 anyway,
+          # so set it explicitly (Firebase Auth alone needs 23).
+          sed -i -E 's/minSdk( = |Version )flutter\.minSdkVersion/minSdk\1 24/' "$GRADLE"
           grep -n "minSdk" "$GRADLE"
           # Google Play target API: pin targetSdk to 36 (Android 16); compile against at least 36.
           sed -i -E 's/targetSdk( = |Version )flutter\.targetSdkVersion/targetSdk\1 36/' "$GRADLE"
@@ -284,7 +285,7 @@ jobs:
           java -jar /tmp/bundletool.jar dump manifest --bundle "$AAB" > /tmp/aab-manifest.xml
           echo "── AAB manifest (key lines) ──"
           grep -oE 'android:(minSdkVersion|targetSdkVersion)="[0-9]+"|uses-permission android:name="[^"]+"|android:debuggable="[a-z]+"|package="[^"]+"|android:versionCode="[0-9]+"|android:versionName="[^"]+"' /tmp/aab-manifest.xml | sort -u
-          grep -q 'android:minSdkVersion="23"' /tmp/aab-manifest.xml || { echo "::error::AAB minSdk is not 23"; exit 1; }
+          grep -q 'android:minSdkVersion="24"' /tmp/aab-manifest.xml || { echo "::error::AAB minSdk is not 24"; exit 1; }
           grep -q 'android:targetSdkVersion="36"' /tmp/aab-manifest.xml || { echo "::error::AAB targetSdk is not 36"; exit 1; }
           if grep -q 'android:debuggable="true"' /tmp/aab-manifest.xml; then echo "::error::AAB is debuggable"; exit 1; fi
           for perm in android.permission.INTERNET android.permission.CAMERA; do
@@ -300,7 +301,7 @@ jobs:
           echo "APK signing certificate SHA-256: $APK_SHA"
           [ "$AAB_SHA" = "$EXPECTED_UPLOAD_SHA256" ] || { echo "::error::AAB is not signed with the permanent DigiNest upload key"; exit 1; }
           [ "$APK_SHA" = "$EXPECTED_UPLOAD_SHA256" ] || { echo "::error::APK is not signed with the permanent DigiNest key"; exit 1; }
-          echo "Release verified: minSdk 23, targetSdk 36, not debuggable, INTERNET+CAMERA, permanent upload key."
+          echo "Release verified: minSdk 24, targetSdk 36, not debuggable, INTERNET+CAMERA, permanent upload key."
 
       - uses: actions/upload-artifact@v4
         if: hashFiles('apps/mobile/play/*.aab') != ''

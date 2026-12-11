@@ -12,7 +12,12 @@
 `.aab` ફાઇલ: GitHub → **Actions** → છેલ્લો લીલો **DigiNest Android CI** run → નીચે **Artifacts** →
 `diginest-play-store-aab` (zip ખોલતાં `diginest-<run number>.aab`). 90 દિવસ સુધી રહે છે.
 
-CI એ પણ તપાસે છે કે bundle sign થયેલું છે અને debug key નથી. Log માં upload key નો SHA-1 / SHA-256 છપાય છે.
+CI દરેક build માં આ પણ ચકાસે છે (એક પણ ખોટું હોય તો build નિષ્ફળ):
+- `minSdk` 24 (Android 7.0+) અને `targetSdk` 36 (Google Play ની target API)
+- INTERNET અને CAMERA permission હાજર, app debuggable નથી
+- `.aab` અને APK બંને કાયમી DigiNest upload key (SHA-256 `70:2F:…:87:5D`) થી sign થયેલા
+
+Log માં upload key નો SHA-1 / SHA-256 છપાય છે.
 
 ## Keystore (sign કરવાની key)
 
