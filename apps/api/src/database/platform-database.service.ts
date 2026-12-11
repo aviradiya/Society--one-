@@ -17,11 +17,17 @@ export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     try {
       await this.ensureSubscriptionColumns();
-      await this.ensureVisitorEntrySchema();
     } catch (error) {
       this.logger.error(`Subscription schema auto-ensure failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
       // Some hosted runtime roles cannot ALTER tables. The privileged Neon migration
       // remains the durable schema path; subscription reads still have a safe fallback.
+    }
+    try {
+      await this.ensureVisitorEntrySchema();
+    } catch (error) {
+      this.logger.error(`Visitor entry schema auto-ensure failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+      // The owner-run database migration creates the same schema when the runtime role
+      // does not have DDL privileges. Other API modules must still start normally.
     }
   }
 
