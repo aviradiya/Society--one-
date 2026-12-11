@@ -77,11 +77,16 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
 
   Future<void> invite() async {
     final phone = TextEditingController(text: '+91');
+    final guardName = TextEditingController();
     var role = 'resident';
     String? unitId;
     final go = await showFormSheet<bool>(context, title: tr(context, 'Add a member'), builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (role == 'guard') ...[
+          TextField(controller: guardName, textCapitalization: TextCapitalization.words, decoration: box('Guard Name *')),
+          fieldGap,
+        ],
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: box(tr(context, 'Mobile number'), hint: '+919876543210')),
         fieldGap,
         Wrap(spacing: 8, children: [
@@ -108,6 +113,10 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       ],
     ));
     if (go != true || !mounted) return;
+    if (role == 'guard' && guardName.text.trim().isEmpty) {
+      showMessage(context, 'Enter the guard name');
+      return;
+    }
     final e164 = toE164(phone.text);
     if (e164 == null) {
       showMessage(context, tr(context, 'Enter a valid mobile number, e.g. 9876543210'));
@@ -119,7 +128,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     }
     Map? result;
     final ok = await attempt(context, () async {
-      result = await Api.instance.post('/society/invitations', {'phoneE164': e164, 'roleCode': role, 'unitId': unitId}) as Map?;
+      result = await Api.instance.post('/society/invitations', {'phoneE164': e164, 'roleCode': role, 'unitId': unitId, if (role == 'guard') 'displayName': guardName.text.trim()}) as Map?;
     });
     if (!ok || !mounted) return;
     final secret = result?['secret'] as String? ?? '';
