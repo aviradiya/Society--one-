@@ -239,3 +239,6 @@ class _GateScreenState extends State<GateScreen> {
     ]);
   }
 }
+
+/// Explicit name for the dedicated security-only gate screen.
+typedef GuardGateScreen = GateScreen;
