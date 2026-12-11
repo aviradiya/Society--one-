@@ -200,7 +200,8 @@ class _OfficeBillsScreenState extends State<OfficeBillsScreen> {
       if (list != null && list.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          // Wrap, not Row: with long translations or large phone text the counts move to a second line.
+          child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Icon(Icons.check_circle, color: Colors.green.shade700, size: 20),
             Text(' $paidFlats ${tr(context, 'paid')}   ', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.bold)),
             Icon(Icons.error, color: Colors.red.shade700, size: 20),

@@ -752,7 +752,7 @@ void main() {
 
     testWidgets('Unexpected server data (list instead of object) shows a friendly error', (tester) async {
       await openBills(tester, (_) => jsonResponse(['not', 'an', 'object']));
-      expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+      expect(find.text(unexpectedResponseMessage), findsOneWidget);
       await finish(tester);
     });
 
@@ -915,7 +915,7 @@ void main() {
 
       testWidgets('admin Create poll and New notice sheets with the keyboard open ($language)', (tester) async {
         useScreen(tester, phone360);
-        startServer();
+        final server = startServer();
         final locale = Locale(language);
         await tester.pumpWidget(page('Polls', PollsScreen(membership: member(adminJson)), locale: locale));
         await settle(tester);
@@ -926,7 +926,14 @@ void main() {
         final publish = find.text(t(tester, 'Publish poll'));
         await tester.ensureVisible(publish);
         await settle(tester);
-        expect(publish.hitTestable(), findsOneWidget);
+        final rect = tester.getRect(publish);
+        debugPrint('Publish poll button at $rect');
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(rect.bottom, lessThanOrEqualTo(800 - 320), reason: 'Publish button hidden under the keyboard');
+        // Reachable means it works: tapping it publishes the Yes/No poll.
+        await tester.tap(publish);
+        await settle(tester);
+        expect(server.count('POST', '/society/polls'), 1);
         await finish(tester);
 
         await tester.pumpWidget(page('Notices', const NoticesManageScreen(), locale: locale));
@@ -936,7 +943,12 @@ void main() {
         final publishNotice = find.text('Publish to all members');
         await tester.ensureVisible(publishNotice);
         await settle(tester);
-        expect(publishNotice.hitTestable(), findsOneWidget);
+        expect(tester.getRect(publishNotice).bottom, lessThanOrEqualTo(800 - 320));
+        await tester.tap(publishNotice);
+        await settle(tester);
+        // Empty form: the sheet closes and the office is told what is missing.
+        expect(find.text('Publish to all members'), findsNothing);
+        expect(find.text('Write a title and a message'), findsOneWidget);
         await finish(tester);
       });
 
