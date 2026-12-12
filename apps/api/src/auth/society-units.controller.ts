@@ -50,6 +50,15 @@ export class SocietyUnitsController {
     return this.units.createMany(req.societyId!, body?.units);
   }
 
+  /** Change a flat / bungalow number, e.g. "A-101" → "1". Members, bills and visitors stay linked. */
+  @Patch(':unitId')
+  async rename(@Req() req: SocietyUnitRequest, @Param('unitId') unitId: string, @Body() body: { unitNumber?: unknown }) {
+    this.assertAdmin(req);
+    if (!/^[0-9a-f-]{36}$/i.test(unitId)) throw new BadRequestException('Invalid flat');
+    if (typeof body?.unitNumber !== 'string') throw new BadRequestException('Flat number is required');
+    return this.units.rename(req.societyId!, unitId, body.unitNumber);
+  }
+
   @Patch(':unitId/status')
   async setStatus(@Req() req: SocietyUnitRequest, @Param('unitId') unitId: string, @Body() body: { status?: string }) {
     this.assertAdmin(req);

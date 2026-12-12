@@ -1583,6 +1583,10 @@ const _labelOverrides = <String, Map<String, String>>{
 /// Unit Type / Label screens and other texts that mention the unit (Flat / Bungalow / House …).
 const _unitTranslations = <String, Map<String, String>>{
   'gu': {
+    'Turned off': 'બંધ કરેલા',
+    'No new bills. Old bills and history stay.': 'નવાં બિલ નહીં બને. જૂનાં બિલ અને હિસાબ રહેશે.',
+    'Change flat number': 'ફ્લેટ નંબર બદલો',
+    'Number changed:': 'નંબર બદલાયો:',
     'Unit Type / Label': 'રહેઠાણનો પ્રકાર',
     'Choose one, or type your own word': 'એક પસંદ કરો, અથવા તમારો પોતાનો શબ્દ લખો',
     'Custom label (Gujarati)': 'પોતાનો શબ્દ (ગુજરાતી)',
@@ -1611,6 +1615,10 @@ const _unitTranslations = <String, Map<String, String>>{
     'Search vehicle no., flat or owner name': 'વાહન નંબર, ફ્લેટ અથવા માલિકનું નામ શોધો',
   },
   'hi': {
+    'Turned off': 'बंद किए गए',
+    'No new bills. Old bills and history stay.': 'नए बिल नहीं बनेंगे। पुराने बिल और हिसाब रहेंगे।',
+    'Change flat number': 'फ्लैट नंबर बदलें',
+    'Number changed:': 'नंबर बदला:',
     'Unit Type / Label': 'आवास का प्रकार',
     'Choose one, or type your own word': 'एक चुनें, या अपना शब्द लिखें',
     'Custom label (Gujarati)': 'अपना शब्द (गुजराती)',
@@ -1639,6 +1647,10 @@ const _unitTranslations = <String, Map<String, String>>{
     'Search vehicle no., flat or owner name': 'वाहन नंबर, फ्लैट या मालिक का नाम खोजें',
   },
   'mr': {
+    'Turned off': 'बंद केलेले',
+    'No new bills. Old bills and history stay.': 'नवीन बिले होणार नाहीत. जुनी बिले व हिशोब राहतील.',
+    'Change flat number': 'फ्लॅट क्रमांक बदला',
+    'Number changed:': 'क्रमांक बदलला:',
     'Unit Type / Label': 'निवासाचा प्रकार',
     'Choose one, or type your own word': 'एक निवडा, किंवा तुमचा स्वतःचा शब्द लिहा',
     'Custom label (Gujarati)': 'स्वतःचा शब्द (गुजराती)',

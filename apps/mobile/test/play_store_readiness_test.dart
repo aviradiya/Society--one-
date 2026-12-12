@@ -1385,6 +1385,33 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('Bungalows tab: rename A-101 to 1, turned-off bungalows sit in a closed section', (tester) async {
+      useScreen(tester, phone360);
+      societyUnitLabel.value = UnitLabel.presetOf('BUNGALOW')!;
+      final server = startServer();
+      server.on('GET', '/society/units', {'items': [
+        {'unitId': '11111111-1111-4111-8111-111111111111', 'unitNumber': 'A-101', 'status': 'active', 'activeMembers': 1},
+        {'unitId': '22222222-2222-4222-8222-222222222222', 'unitNumber': 'B-102', 'status': 'inactive', 'activeMembers': 0},
+      ]});
+      server.on('PATCH', '/society/units/11111111-1111-4111-8111-111111111111', {'unitId': '11111111-1111-4111-8111-111111111111', 'unitNumber': '1', 'status': 'active'});
+      await tester.pumpWidget(page('Flats & Members', MembersScreen(membership: member(adminJson))));
+      await settle(tester);
+      await tapText(tester, 'Bungalows');
+      expect(find.text('A-101'), findsOneWidget);
+      // B-102 is turned off: hidden inside the closed "Turned off (1)" section.
+      expect(find.text('Turned off (1)'), findsOneWidget);
+      expect(find.text('B-102'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await settle(tester);
+      expect(find.text('Change bungalow number — A-101'), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '1');
+      await tapText(tester, 'OK');
+      final patch = server.calls.lastWhere((r) => r.method == 'PATCH');
+      expect(jsonDecode(patch.body), {'unitNumber': '1'});
+      await finish(tester);
+    });
+
     testWidgets('Bungalow society: header shows "Bungalow A-101" and Add unit has no Floor field', (tester) async {
       useScreen(tester, phone360);
       final server = startServer();

@@ -122,6 +122,26 @@ export class SocietyUnitsService {
     });
   }
 
+  /** New number for an existing flat. Everything linked by unit id (members, bills, visitors) follows it. */
+  async rename(societyId: string, unitId: string, newNumber: string) {
+    const unitNumber = newNumber.trim();
+    if (!unitNumber || unitNumber.length > 40) throw new BadRequestException('Flat number is required (maximum 40 characters)');
+    try {
+      return await this.tenantDb.withSociety(societyId, async (client) => {
+        const result = await client.query(
+          `UPDATE units SET unit_number=$3 WHERE society_id=$1 AND id=$2
+           RETURNING id AS "unitId", unit_number AS "unitNumber", status`,
+          [societyId, unitId, unitNumber],
+        );
+        if (!result.rowCount) throw new NotFoundException('Flat not found');
+        return result.rows[0];
+      });
+    } catch (error: any) {
+      if (error?.code === '23505') throw new ConflictException('This flat number already exists');
+      throw error;
+    }
+  }
+
   async setStatus(societyId: string, unitId: string, status: 'active' | 'inactive') {
     return this.tenantDb.withSociety(societyId, async (client) => {
       if (status === 'inactive') {

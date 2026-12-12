@@ -20,7 +20,8 @@ void showMessage(BuildContext context, String text) {
 /// Text for an error shown to people: the server's or connection message for [ApiException],
 /// a plain retry hint for anything unexpected (never a Dart type error or stack text).
 String friendlyError(Object error) {
-  if (error is ApiException) return error.message;
+  // Server texts say "flat"; show the society's own word (Bungalow, House …) instead.
+  if (error is ApiException) return applyUnitLabel(error.message, 'en', societyUnitLabel.value);
   return 'Something went wrong. Please try again.';
 }
 
@@ -153,14 +154,14 @@ void disposeLater(Iterable<ChangeNotifier> controllers) {
 }
 
 /// Simple text-entry dialog. Returns null if cancelled.
-Future<String?> askText(BuildContext context, String title, {String hint = '', TextInputType? keyboard}) async {
-  final controller = TextEditingController();
+Future<String?> askText(BuildContext context, String title, {String hint = '', TextInputType? keyboard, String initial = '', TextCapitalization capitalization = TextCapitalization.none}) async {
+  final controller = TextEditingController(text: initial);
   try {
   return await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: TextField(controller: controller, autofocus: true, keyboardType: keyboard, decoration: InputDecoration(hintText: hint)),
+      content: TextField(controller: controller, autofocus: true, keyboardType: keyboard, textCapitalization: capitalization, decoration: InputDecoration(hintText: hint)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('OK')),

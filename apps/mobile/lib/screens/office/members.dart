@@ -320,6 +320,19 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     }
   }
 
+  /// New number for a flat / bungalow ("A-101" → "1"). Members, bills and visitors stay with it.
+  Future<void> renameFlat(Map<String, dynamic> u) async {
+    final current = '${u['unitNumber'] ?? ''}';
+    final value = await askText(context, '${tr(context, 'Change flat number')} — $current',
+        initial: current, hint: unitHasFloors(context) ? 'e.g. A-101' : 'e.g. 35', capitalization: TextCapitalization.characters);
+    if (value == null || !mounted) return;
+    if (value.isEmpty) { showMessage(context, tr(context, 'Enter the flat number')); return; }
+    if (value == current) return;
+    final ok = await attempt(context, () => Api.instance.patch('/society/units/${u['unitId']}', {'unitNumber': value}),
+        success: '${tr(context, 'Number changed:')} $current → $value');
+    if (ok) loadAll();
+  }
+
   Future<void> toggleFlat(Map<String, dynamic> u) async {
     final active = u['status'] == 'active';
     if (active && !await confirm(context, '${tr(context, 'Turn off flat')} ${u['unitNumber']}?', body: tr(context, 'It will not get new bills.'))) return;
@@ -373,23 +386,37 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     if (members == null) return const Center(child: CircularProgressIndicator());
     switch (tabs.index) {
       case 1:
-        final flats = units ?? const [];
+        final flats = [for (final raw in units ?? const []) Map<String, dynamic>.from(raw as Map)];
+        // Turned-off flats go to a closed section at the bottom, so the list shows the ones in use.
+        final activeFlats = [for (final u in flats) if (u['status'] == 'active') u];
+        final offFlats = [for (final u in flats) if (u['status'] != 'active') u];
+        Widget unitTile(Map<String, dynamic> u) {
+          final active = u['status'] == 'active';
+          return ListTile(
+            leading: CircleAvatar(child: Text('${u['activeMembers'] ?? 0}')),
+            title: Text('${u['unitNumber']}', style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
+            subtitle: Text([
+              if (u['floorNumber'] != null && unitHasFloors(context)) '${tr(context, 'Floor')} ${u['floorNumber']}',
+              '${u['activeMembers'] ?? 0} ${tr(context, 'members')}',
+            ].join(' · ')),
+            onTap: () => renameFlat(u),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(icon: const Icon(Icons.edit_outlined), tooltip: tr(context, 'Change flat number'), onPressed: () => renameFlat(u)),
+              Switch(value: active, onChanged: (_) => toggleFlat(u)),
+            ]),
+          );
+        }
         return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
           if (flats.isEmpty) Padding(padding: const EdgeInsets.all(32), child: Text(tr(context, 'No flats yet. Tap “Add flats” — you can add a whole wing at once.'), textAlign: TextAlign.center)),
-          for (final raw in flats)
-            Builder(builder: (context) {
-              final u = Map<String, dynamic>.from(raw as Map);
-              final active = u['status'] == 'active';
-              return ListTile(
-                leading: CircleAvatar(child: Text('${u['activeMembers'] ?? 0}')),
-                title: Text('${u['unitNumber']}', style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
-                subtitle: Text([
-                  if (u['floorNumber'] != null && unitHasFloors(context)) '${tr(context, 'Floor')} ${u['floorNumber']}',
-                  '${u['activeMembers'] ?? 0} ${tr(context, 'members')}',
-                ].join(' · ')),
-                trailing: Switch(value: active, onChanged: (_) => toggleFlat(u)),
-              );
-            }),
+          for (final u in activeFlats) unitTile(u),
+          if (offFlats.isNotEmpty)
+            ExpansionTile(
+              key: const ValueKey('turned-off-flats'),
+              leading: const Icon(Icons.visibility_off_outlined),
+              title: Text('${tr(context, 'Turned off')} (${offFlats.length})'),
+              subtitle: Text(tr(context, 'No new bills. Old bills and history stay.')),
+              children: [for (final u in offFlats) unitTile(u)],
+            ),
         ]);
       case 2:
         final invites = invitations ?? const [];
@@ -456,7 +483,9 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
         preferredSize: const Size.fromHeight(48),
         child: Material(
           color: Theme.of(context).colorScheme.surface,
-          child: TabBar(controller: tabs, tabs: [Tab(text: tr(context, 'Members')), Tab(text: tr(context, 'Flats')), Tab(text: tr(context, 'Invitations'))]),
+          // Scrollable so a long unit word ("Bungalows", "Row-Houses", a custom label) is never cut off.
+          child: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.center,
+              tabs: [Tab(text: tr(context, 'Members')), Tab(text: tr(context, 'Flats')), Tab(text: tr(context, 'Invitations'))]),
         ),
       ),
       body: RefreshIndicator(onRefresh: loadAll, child: body()),
