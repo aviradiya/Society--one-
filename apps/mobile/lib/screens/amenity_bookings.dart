@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../localization.dart';
 import '../widgets.dart';
 import 'office/office_widgets.dart' show box, showFormSheet;
 
@@ -34,7 +35,7 @@ class _AmenityBookingsScreenState extends State<AmenityBookingsScreen> {
         TextField(controller: amenity, decoration: box('Amenity name', hint: 'Club House / Common Plot')),
         OutlinedButton.icon(onPressed: () async { final d = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null && ctx.mounted) setSheet(() => date = d); }, icon: const Icon(Icons.calendar_month), label: Text('Date: ${date.day}/${date.month}/${date.year}')),
         TextField(controller: purpose, maxLines: 3, decoration: box('Purpose')),
-        TextField(controller: flat, decoration: box('Flat number')),
+        TextField(controller: flat, decoration: box(tr(context, 'Flat number'))),
         TextField(controller: resident, decoration: box('Resident name')),
         const SizedBox(height: 12),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit booking')),

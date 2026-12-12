@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api.dart';
+import '../../localization.dart';
 import '../../widgets.dart';
 import 'office_widgets.dart';
 
@@ -144,7 +145,7 @@ class _SocietyAccountsScreenState extends State<SocietyAccountsScreen> {
         if (loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
         else if (error != null) Padding(padding: const EdgeInsets.all(20), child: Text(error!, textAlign: TextAlign.center))
         else if (selected == 0) ...[
-          Text('Flat-wise Income', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr(context, 'Flat-wise Income'), style: Theme.of(context).textTheme.titleMedium),
           if (income.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('No income entries for this month.')),
           for (final raw in income)
             Card(child: ListTile(

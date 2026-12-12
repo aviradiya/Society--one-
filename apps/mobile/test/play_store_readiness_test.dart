@@ -92,8 +92,8 @@ FakeServer startServer({String? savedSocietyId}) {
 
 // ───────────────────────── Test data ─────────────────────────
 
-const adminJson = {'societyId': 'soc-1', 'societyName': 'Green Park', 'role': 'society_admin', 'unitNumber': 'A-101', 'unitId': 'u-1', 'name': 'Asha'};
-const residentJson = {'societyId': 'soc-1', 'societyName': 'Green Park', 'role': 'resident', 'unitNumber': 'A-101', 'unitId': 'u-1', 'name': 'Ravi'};
+const adminJson = {'societyId': 'soc-1', 'societyName': 'Green Park', 'role': 'society_admin', 'unitNumber': 'A-101', 'unitId': 'u-1', 'name': 'Asha', 'unitType': 'FLAT'};
+const residentJson = {'societyId': 'soc-1', 'societyName': 'Green Park', 'role': 'resident', 'unitNumber': 'A-101', 'unitId': 'u-1', 'name': 'Ravi', 'unitType': 'FLAT'};
 const guardJson = {'societyId': 'soc-1', 'societyName': 'Green Park', 'role': 'SECURITY_GUARD', 'name': 'Mahesh'};
 
 Membership member(Map<String, dynamic> json) => Membership(Map<String, dynamic>.from(json));
@@ -132,7 +132,7 @@ Widget app(Widget home, {Locale locale = const Locale('en'), double textScale = 
       theme: buildAppTheme(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child ?? const SizedBox.shrink(),
+        child: UnitLabelScope(child: child ?? const SizedBox.shrink()),
       ),
       home: home,
     );
@@ -177,6 +177,9 @@ Future<void> tapText(WidgetTester tester, String text) async {
 // ───────────────────────── 1. Role routing & auth ─────────────────────────
 
 void main() {
+  // Every test starts with the default unit label (House / મકાન) unless it sets its own.
+  setUp(() => societyUnitLabel.value = UnitLabel.fallback);
+
   group('Role routing & auth', () {
     testWidgets('Society Admin opens Admin office + member tabs and never the Super Admin console', (tester) async {
       useScreen(tester, phone360);
@@ -230,7 +233,7 @@ void main() {
       final flatField = find.widgetWithText(TextField, 'A-101').first;
       expect(flatField, findsOneWidget);
       expect(tester.widget<TextField>(flatField).readOnly, isTrue);
-      expect(find.text('Flat / House No. *'), findsOneWidget);
+      expect(find.text('Flat number *'), findsOneWidget);
       await finish(tester);
     });
 
@@ -621,8 +624,9 @@ void main() {
     });
 
     for (final language in ['en', 'gu']) {
-      testWidgets('Flats / Houses & Members: Add a member, Guard Name uses the name keyboard ($language)', (tester) async {
+      testWidgets('Bungalow society: Members screen uses the saved unit label, Guard Name uses the name keyboard ($language)', (tester) async {
         useScreen(tester, phone360);
+        societyUnitLabel.value = UnitLabel.presetOf('BUNGALOW')!;
         final server = startServer();
         server.on('GET', '/society/invitations/members', {
           'items': [
@@ -637,8 +641,8 @@ void main() {
         appLocale.value = locale;
         await tester.pumpWidget(page('Flats & Members', MembersScreen(membership: member(adminJson)), locale: locale));
         await settle(tester);
-        expect(find.text(language == 'gu' ? 'ફ્લેટ / મકાન અને સભ્યો' : 'Flats / Houses & Members'), findsOneWidget);
-        expect(find.text(language == 'gu' ? 'ફ્લેટ / મકાન' : 'Flats / Houses'), findsOneWidget);
+        expect(find.text(language == 'gu' ? 'બંગલો અને સભ્યો' : 'Bungalows & Members'), findsOneWidget);
+        expect(find.text(language == 'gu' ? 'બંગલો' : 'Bungalows'), findsOneWidget);
         expect(find.text('Asha'), findsOneWidget);
 
         await tapText(tester, t(tester, 'Add member'));
@@ -1309,5 +1313,83 @@ void main() {
     expect(friendlyError(ApiException('Already Used', 409)), 'Already Used');
     expect(friendlyError(TypeError()), 'Something went wrong. Please try again.');
     expect(friendlyError(const FormatException('x')), 'Something went wrong. Please try again.');
+  });
+
+  group('Unit type / label (Flat, Bungalow, House, Row-House or a custom word)', () {
+    testWidgets('Society Profile: picking Bungalow saves it and switches the app to "બંગલો"', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/society/me', adminJson);
+      server.on('PATCH', '/societies/current', {
+        'societyId': 'soc-1', 'societyName': 'Green Park', 'unitType': 'BUNGALOW', 'unitLabelGu': 'બંગલો', 'unitLabelEn': 'Bungalow',
+      });
+      appLocale.value = const Locale('gu');
+      await tester.pumpWidget(page('Society Profile', const SocietyProfileScreen(), locale: const Locale('gu')));
+      await settle(tester);
+      expect(find.text('રહેઠાણનો પ્રકાર'), findsOneWidget);
+      for (final chip in ['ફ્લેટ / Flat', 'બંગલો / Bungalow', 'મકાન / House', 'રો-હાઉસ / Row-House']) {
+        expect(find.text(chip), findsOneWidget, reason: chip);
+      }
+
+      await tapText(tester, 'બંગલો / Bungalow');
+      expect(find.textContaining('બંગલો અને સભ્યો'), findsOneWidget);
+      expect(find.textContaining('બંગલો ઉમેરો'), findsOneWidget);
+      expect(find.textContaining('બંગલો 35'), findsOneWidget);
+
+      await tapText(tester, 'ફેરફાર સાચવો');
+      final body = jsonDecode(server.calls.lastWhere((r) => r.method == 'PATCH').body) as Map;
+      expect(body['name'], 'Green Park');
+      expect(body['unitType'], 'BUNGALOW');
+      expect(body['unitLabelGu'], 'બંગલો');
+      expect(body['unitLabelEn'], 'Bungalow');
+      expect(societyUnitLabel.value.type, 'BUNGALOW');
+      await finish(tester);
+    });
+
+    testWidgets('Society Profile: the admin can type any word of their own', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/society/me', adminJson);
+      server.on('PATCH', '/societies/current', {'societyId': 'soc-1', 'societyName': 'Green Park'});
+      appLocale.value = const Locale('gu');
+      await tester.pumpWidget(page('Society Profile', const SocietyProfileScreen(), locale: const Locale('gu')));
+      await settle(tester);
+
+      await tester.enterText(find.widgetWithText(TextField, 'પોતાનો શબ્દ (ગુજરાતી)'), 'વિલા');
+      await tester.enterText(find.widgetWithText(TextField, 'પોતાનો શબ્દ (અંગ્રેજી)'), 'Villa');
+      await settle(tester);
+      expect(find.textContaining('વિલા અને સભ્યો'), findsOneWidget);
+
+      await tapText(tester, 'ફેરફાર સાચવો');
+      final body = jsonDecode(server.calls.lastWhere((r) => r.method == 'PATCH').body) as Map;
+      expect(body['unitType'], 'CUSTOM');
+      expect(body['unitLabelGu'], 'વિલા');
+      expect(body['unitLabelEn'], 'Villa');
+      expect(societyUnitLabel.value.en, 'Villa');
+      await finish(tester);
+    });
+
+    testWidgets('Bungalow society: header shows "Bungalow A-101" and Add unit has no Floor field', (tester) async {
+      useScreen(tester, phone360);
+      final server = startServer();
+      server.on('GET', '/platform/societies', {'message': 'Forbidden'}, status: 403);
+      server.on('GET', '/me/societies', {
+        'items': [{'societyId': 'soc-1', 'societyName': 'Green Park', 'role': 'society_admin'}],
+      });
+      server.on('GET', '/society/me', {...adminJson, 'unitType': 'BUNGALOW', 'unitLabelGu': 'બંગલો', 'unitLabelEn': 'Bungalow'});
+      await tester.pumpWidget(app(SocietyAuthGate(authStates: Stream<Object?>.value('admin-uid'))));
+      await settle(tester, frames: 20);
+      expect(find.text('Bungalow A-101'), findsOneWidget);
+      await finish(tester);
+
+      server.on('GET', '/society/units', {'items': [{'unitId': 'u-1', 'unitNumber': '35', 'status': 'active', 'activeMembers': 1, 'floorNumber': 2}]});
+      await tester.pumpWidget(page('Flats & Members', MembersScreen(membership: member(adminJson))));
+      await settle(tester);
+      expect(find.text('Bungalows & Members'), findsOneWidget);
+      await tapText(tester, 'Bungalows');
+      // Bungalows have no floors: the saved floor is not shown.
+      expect(find.textContaining('Floor'), findsNothing);
+      await finish(tester);
+    });
   });
 }

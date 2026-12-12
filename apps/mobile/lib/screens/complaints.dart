@@ -192,7 +192,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
               final flat = options.firstWhere((f) => f['unitId'] == unitId)['unitNumber'];
               final text = details.text.trim();
               final ok = await attempt(ctx, () => Api.instance.post('/society/complaints', {
-                'title': '$label — Flat $flat', 'description': text.isEmpty ? label : text, 'category': label,
+                'title': '$label — ${enUnit(context, 'Flat')} $flat', 'description': text.isEmpty ? label : text, 'category': label,
                 'priority': 'normal', 'aboutUnitId': unitId,
               }));
               if (ok && ctx.mounted) Navigator.pop(ctx, true);

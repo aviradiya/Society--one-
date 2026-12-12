@@ -3,6 +3,7 @@ import '../api.dart';
 import '../widgets.dart';
 import 'office/office_widgets.dart';
 import '../localization.dart';
+import '../unit_label_picker.dart';
 
 class SocietySubscriptionScreen extends StatefulWidget {
   const SocietySubscriptionScreen({super.key});
@@ -64,6 +65,7 @@ class SocietyProfileScreen extends StatefulWidget {
 
 class _SocietyProfileScreenState extends State<SocietyProfileScreen> {
   final name = TextEditingController();
+  UnitLabel unitLabel = societyUnitLabel.value;
   bool loading = true;
   bool saving = false;
 
@@ -71,20 +73,28 @@ class _SocietyProfileScreenState extends State<SocietyProfileScreen> {
   void initState() {
     super.initState();
     Api.instance.get('/society/me').then((result) {
-      if (mounted) setState(() { name.text = (result as Map)['societyName']?.toString() ?? ''; loading = false; });
-    }).catchError((e) { if (mounted) { setState(() => loading = false); showMessage(context, e.toString()); } });
+      if (!mounted) return;
+      final data = jsonMap(result);
+      setState(() {
+        name.text = jsonText(data['societyName']) ?? '';
+        unitLabel = UnitLabel.fromJson(data);
+        loading = false;
+      });
+    }).catchError((e) { if (mounted) { setState(() => loading = false); showMessage(context, friendlyError(e)); } });
   }
 
   @override
   void dispose() { name.dispose(); super.dispose(); }
 
   Future<void> save() async {
-    if (name.text.trim().isEmpty) { showMessage(context, 'Enter society name'); return; }
+    if (name.text.trim().isEmpty) { showMessage(context, tr(context, 'Enter society name')); return; }
     setState(() => saving = true);
     try {
-      await Api.instance.patch('/societies/current', {'name': name.text.trim()});
-      if (mounted) showMessage(context, 'Society profile updated.');
-    } catch (e) { if (mounted) showMessage(context, e.toString()); }
+      final result = jsonMap(await Api.instance.patch('/societies/current', {'name': name.text.trim(), ...unitLabel.toJson()}));
+      // Every screen switches to the new word straight away (e.g. "બંગલો અને સભ્યો").
+      societyUnitLabel.value = result.containsKey('unitType') ? UnitLabel.fromJson(result) : unitLabel;
+      if (mounted) showMessage(context, tr(context, 'Society profile updated.'));
+    } catch (e) { if (mounted) showMessage(context, friendlyError(e)); }
     finally { if (mounted) setState(() => saving = false); }
   }
 
@@ -92,11 +102,13 @@ class _SocietyProfileScreenState extends State<SocietyProfileScreen> {
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Update the society display name shown across DigiNest.'),
+      Text(tr(context, 'Update the society name and the unit type shown across DigiNest.')),
       const SizedBox(height: 12),
-      TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Society Name', border: OutlineInputBorder())),
+      TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(context, 'Society Name'), border: const OutlineInputBorder())),
+      const SizedBox(height: 20),
+      UnitLabelPicker(initial: unitLabel, onChanged: (v) => unitLabel = v),
       const SizedBox(height: 16),
-      FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : 'Save Changes')),
+      FilledButton(onPressed: saving ? null : save, child: Text(tr(context, saving ? 'Saving…' : 'Save Changes'))),
     ]);
   }
 }

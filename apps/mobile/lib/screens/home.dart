@@ -304,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(tr(context, 'SECURITY GATE'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.7)),
             )
           else
-            Text(m.unitNumber != null ? 'Flat ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member')), style: const TextStyle(fontSize: 13)),
+            Text(m.unitNumber != null ? '${tr(context, 'Flat')} ${m.unitNumber}' : (m.isOffice ? tr(context, 'Society office') : tr(context, 'Member')), style: const TextStyle(fontSize: 13)),
         ]),
         actions: [
           IconButton(

@@ -197,7 +197,7 @@ class _OfficeHomeScreenState extends State<OfficeHomeScreen> {
           _quickAction(context, Icons.notifications_active_outlined, 'Remind', () {
             final dueFlats = jsonNum(s?['unitsWithDues'], 0).toInt();
             final message = '🔔 *Maintenance payment reminder*\\n\\n'
-                '$dueFlats flats have pending maintenance dues. Please open DigiNest → Bills to check your payment status. '
+                '$dueFlats ${enUnit(context, 'flats')} have pending maintenance dues. Please open DigiNest → Bills to check your payment status. '
                 'If you have already paid, please ignore this message. 🙏';
             shareToWhatsApp(context, message);
           }),

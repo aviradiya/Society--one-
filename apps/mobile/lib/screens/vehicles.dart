@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
+import '../localization.dart';
 import '../widgets.dart';
 
 class VehiclesScreen extends StatefulWidget {
@@ -98,7 +99,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                       if (isAdmin)
                         DropdownButtonFormField<String>(isExpanded: true, 
                           initialValue: unitId.isEmpty ? null : unitId,
-                          decoration: const InputDecoration(labelText: 'Select Flat'),
+                          decoration: InputDecoration(labelText: tr(context, 'Select Flat')),
                           items: [
                             for (final f in flats)
                               DropdownMenuItem(
@@ -107,7 +108,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                               ),
                           ],
                           onChanged: (v) => refreshDialog(() => unitId = v ?? ''),
-                          validator: (v) => (v == null || v.isEmpty) ? 'Select a flat' : null,
+                          validator: (v) => (v == null || v.isEmpty) ? tr(context, 'Select a flat') : null,
                         ),
                       TextFormField(
                         controller: number,
@@ -174,7 +175,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
           onChanged: (_) => load(),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
-            hintText: 'Search vehicle no., flat or owner name',
+            hintText: tr(context, 'Search vehicle no., flat or owner name'),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),

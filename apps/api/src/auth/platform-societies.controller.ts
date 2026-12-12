@@ -8,6 +8,7 @@ import { TenantDatabaseService } from '../database/tenant-database.service';
 import { FirebaseAuthGuard } from './firebase-auth.guard';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformDatabaseService } from '../database/platform-database.service';
+import { parseUnitLabelInput, saveUnitLabel, unitLabelFromRow } from '../common/unit-label';
 
 type SocietyStatus = 'pilot' | 'active' | 'suspended' | 'archived';
 
@@ -50,22 +51,26 @@ export class PlatformSocietiesController {
         `SELECT s.id AS "societyId", s.name AS "societyName", s.slug, s.address, s.city,
                 s.state, s.status, s.is_demo AS "isDemo", s.subscription_status AS "subscriptionStatus",
                 s.valid_until AS "validUntil", c.id AS "companyId",
-                c.name AS "companyName", c.status AS "companyStatus", s.created_at AS "createdAt"
+                c.name AS "companyName", c.status AS "companyStatus", s.created_at AS "createdAt",
+                to_jsonb(s) AS society_json
          FROM societies s JOIN companies c ON c.id = s.company_id
          WHERE ($1::text IS NULL OR s.name ILIKE '%' || $1 || '%' OR c.name ILIKE '%' || $1 || '%')
          ORDER BY s.created_at DESC LIMIT 200`,
         [q?.trim() || null],
       );
-      return { items: result.rows };
+      return {
+        items: result.rows.map(({ society_json, ...row }) => ({ ...row, ...unitLabelFromRow({ society_json }) })),
+      };
     });
   }
 
   @Post()
   async create(@Req() req: PlatformRequest, @Body() body: {
     companyName?: string; societyName?: string; address?: string; city?: string; state?: string; isDemo?: boolean;
-    adminPhone?: string; flatNumber?: string;
+    adminPhone?: string; flatNumber?: string; unitType?: string; unitLabelGu?: string; unitLabelEn?: string;
   }) {
     assertObjectBody(body);
+    const unitLabel = parseUnitLabelInput(body);
     const companyName = optionalText(body.companyName, 'companyName', 160);
     const societyName = optionalText(body.societyName, 'societyName', 180);
     if (!companyName || !societyName) throw new BadRequestException('companyName and societyName are required');
@@ -96,6 +101,10 @@ export class PlatformSocietiesController {
       );
       return { ...society.rows[0], companyId: company.rows[0].id };
     });
+    if (unitLabel) {
+      // Best effort: the society is still created if migration 022 is not applied yet.
+      await this.platformDb.withPlatformAccess((client) => saveUnitLabel(client, created.societyId, unitLabel)).catch(() => undefined);
+    }
 
     // The platform transaction must commit before tenant-scoped inserts so the
     // societies/units foreign keys are visible to the tenant DB connection.
@@ -145,6 +154,7 @@ export class PlatformSocietiesController {
       });
       return {
         ...created,
+        ...(unitLabel ?? {}),
         initialAdmin: {
           phone: adminPhone, flatNumber, unitId: onboarding.unitId,
           status: onboarding.adminAssigned ? 'active' : 'invited',
@@ -167,8 +177,10 @@ export class PlatformSocietiesController {
   @Patch(':societyId')
   async update(@Param('societyId') societyId: string, @Body() body: {
     name?: string; address?: string | null; city?: string | null; state?: string; status?: SocietyStatus; isDemo?: boolean; subscriptionAction?: 'activate' | 'extend' | 'pause'; days?: number;
+    unitType?: string; unitLabelGu?: string; unitLabelEn?: string;
   }) {
     assertObjectBody(body);
+    const unitLabel = parseUnitLabelInput(body);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(societyId)) {
       throw new BadRequestException('Invalid societyId');
     }
@@ -221,6 +233,7 @@ export class PlatformSocietiesController {
           body.city !== undefined, city ?? null, state ?? null, body.status ?? null, body.isDemo ?? null],
       );
       if (!result.rows[0]) throw new NotFoundException('Society not found');
+      if (unitLabel) return { ...result.rows[0], ...(await saveUnitLabel(client, societyId, unitLabel)) };
       return result.rows[0];
     });
   }

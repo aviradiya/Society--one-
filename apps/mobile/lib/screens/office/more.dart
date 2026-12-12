@@ -56,7 +56,7 @@ class OfficeMoreScreen extends StatelessWidget {
       ),
       if (isAdmin) ...[
         Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 4), child: Text(tr(context, 'Settings'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-        tile(Icons.apartment_outlined, 'Society Profile', 'Edit society display name', const SocietyProfileScreen()),
+        tile(Icons.apartment_outlined, 'Society Profile', 'Edit society name and unit type', const SocietyProfileScreen()),
         tile(Icons.account_balance_outlined, 'UPI settings', 'Society payment details', const UpiSettingsScreen()),
         tile(Icons.workspace_premium_outlined, 'Subscription', 'Annual plan status & validity', const SocietySubscriptionScreen()),
       ],
@@ -303,7 +303,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           StatBox(label: 'Collected', value: rupees(s['collectedPaise']), color: Colors.green.shade50),
           StatBox(label: 'Expenses', value: rupees(s['expensePaise'])),
           StatBox(label: net < 0 ? 'Deficit' : 'Surplus', value: rupees(net.abs()), color: net < 0 ? Colors.red.shade50 : null),
-          StatBox(label: 'Total dues (all months)', value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} flats', color: Colors.orange.shade50),
+          StatBox(label: 'Total dues (all months)', value: rupees(s['outstandingPaise']), note: '${s['unitsWithDues'] ?? 0} ${tr(context, 'flats')}', color: Colors.orange.shade50),
         ]));
       }
       children.add(SectionTitle('Expenses', trailing: Text('${expenses.length}')));
@@ -375,7 +375,7 @@ class _ChargesScreenState extends State<ChargesScreen> {
   Future<bool> changeAmount(Map h) async {
     final perSqft = h['calculationMethod'] == 'per_sqft';
     final value = await askText(context, 'New amount for ${h['name']}',
-        hint: perSqft ? 'Rupees per sq.ft. (now ${rupees(h['defaultAmountPaise'])})' : 'Rupees per flat (now ${rupees(h['defaultAmountPaise'])})',
+        hint: perSqft ? 'Rupees per sq.ft. (now ${rupees(h['defaultAmountPaise'])})' : enUnit(context, 'Rupees per flat (now ${rupees(h['defaultAmountPaise'])})'),
         keyboard: const TextInputType.numberWithOptions(decimal: true));
     if (value == null || !mounted) return false;
     final paise = toPaise(value);
@@ -399,7 +399,7 @@ class _ChargesScreenState extends State<ChargesScreen> {
         fieldGap,
         // Every flat pays the same amount, so there is no per-sq.ft. choice here.
         TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: box(method == 'per_sqft' ? 'Rupees per sq.ft.' : 'Amount per flat', prefix: '₹ ')),
+            decoration: box(method == 'per_sqft' ? 'Rupees per sq.ft.' : enUnit(context, 'Amount per flat'), prefix: '₹ ')),
         fieldGap,
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add charge')),
       ],
@@ -428,7 +428,7 @@ class _ChargesScreenState extends State<ChargesScreen> {
         empty: 'No charges yet. Add "Maintenance" first, then create bills.',
         itemBuilder: (context, h, refresh) => ListTile(
           title: Text(jsonText(h['name']) ?? ''),
-          subtitle: Text('${h['calculationMethod'] == 'per_sqft' ? '${rupees(h['defaultAmountPaise'])} per sq.ft.' : '${rupees(h['defaultAmountPaise'])} per flat'} · tap to change'),
+          subtitle: Text('${h['calculationMethod'] == 'per_sqft' ? '${rupees(h['defaultAmountPaise'])} per sq.ft.' : '${rupees(h['defaultAmountPaise'])} ${enUnit(context, 'per flat')}'} · tap to change'),
           onTap: () async {
             if (await changeAmount(h)) refresh();
           },
@@ -538,7 +538,7 @@ class _ComplaintSettingsScreenState extends State<ComplaintSettingsScreen> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: SwitchListTile(
         title: const Text('Allow anonymous complaints'),
-        subtitle: const Text('Residents can hide their name, number and flat from everyone in the society.'),
+        subtitle: Text(enUnit(context, 'Residents can hide their name, number and flat from everyone in the society.')),
         value: a,
         onChanged: change,
       )),

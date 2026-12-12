@@ -10,6 +10,7 @@ on:
         required: true
         type: choice
         options:
+          - 022_society_unit_label.sql
           - 020_preapproved_visitor_passes.sql
           - 021_visitor_gate_grants.sql
           - 010_society_voting_polls.sql
@@ -75,7 +76,11 @@ jobs:
           set -euo pipefail
           url="$(printf '%s' "$RAW_DATABASE_URL" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?['\"]?//; s/['\"]?[[:space:]]*$//")"
           if [[ "$url" != postgres* && "$url" =~ (postgres(ql)?://[^[:space:]\'\"]+) ]]; then url="${BASH_REMATCH[1]}"; fi
-          if [[ "$FILE" == "database/migrations/010_society_voting_polls.sql" ]]; then
+          if [[ "$FILE" == "database/migrations/022_society_unit_label.sql" ]]; then
+            result="$(psql "$url" -X -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.columns WHERE table_name='societies' AND column_name IN ('unit_type','unit_label_gu','unit_label_en')")"
+            [[ "$result" == "3" ]] || { echo "::error::Unit label columns are missing"; exit 1; }
+            echo "Verified societies.unit_type, unit_label_gu and unit_label_en."
+          elif [[ "$FILE" == "database/migrations/010_society_voting_polls.sql" ]]; then
             result="$(psql "$url" -X -At -v ON_ERROR_STOP=1 -c "SELECT (to_regclass('public.society_polls') IS NOT NULL AND to_regclass('public.society_poll_options') IS NOT NULL AND to_regclass('public.society_poll_votes') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='uq_poll_one_vote_per_unit'))")"
             [[ "$result" == "t" ]] || { echo "::error::Voting & Polls tables or unique vote index are missing"; exit 1; }
             echo "Verified Voting & Polls tables and one-vote-per-flat constraint."

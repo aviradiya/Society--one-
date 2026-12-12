@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'api.dart';
+import 'unit_label.dart';
 
 /// Must be a top-level entry point so Android can invoke it in a background isolate.
 @pragma('vm:entry-point')
@@ -26,7 +27,7 @@ class Push {
   static const AndroidNotificationChannel _visitorChannel = AndroidNotificationChannel(
     'visitor_alerts',
     'Visitor at the gate',
-    description: 'Audible alerts when someone is waiting at your flat gate.',
+    description: 'Audible alerts when someone is waiting at your gate.',
     importance: Importance.max,
     playSound: true,
     enableVibration: true,
@@ -77,7 +78,7 @@ class Push {
     final type = message.data['type'];
     if (type != 'visitor') return;
     final title = message.notification?.title ?? 'Visitor at the Gate';
-    final body = message.notification?.body ?? 'Someone is waiting at your flat gate.';
+    final body = message.notification?.body ?? applyUnitLabel('Someone is waiting at your flat gate.', 'en', societyUnitLabel.value);
     await _local.show(
       message.hashCode,
       title,

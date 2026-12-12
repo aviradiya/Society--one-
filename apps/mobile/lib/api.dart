@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'unit_label.dart';
+
 /// Set at build time: flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
@@ -28,6 +30,8 @@ class Membership {
   String? get unitNumber => jsonText(json['unitNumber']);
   String? get unitId => jsonText(json['unitId']);
   String? get name => jsonText(json['name']);
+  /// What this society calls its homes (Flat, Bungalow, House, Row-House or a custom word).
+  UnitLabel get unitLabel => UnitLabel.fromJson(json);
   bool get isGuard => role == 'SECURITY_GUARD' || role == 'guard';
   bool get isOffice => role == 'society_admin' || role == 'committee_member';
 }
@@ -146,6 +150,7 @@ class Api {
     if (membership.societyId.isEmpty || membership.role.isEmpty) {
       throw ApiException('Your society details could not be read. Please try again.');
     }
+    societyUnitLabel.value = membership.unitLabel;
     return membership;
   }
 

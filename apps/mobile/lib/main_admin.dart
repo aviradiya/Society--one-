@@ -38,6 +38,7 @@ class DigiNestAdminApp extends StatelessWidget {
       title: 'DigiNest Admin', locale: locale, supportedLocales: supportedAppLocales,
       localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
       debugShowCheckedModeBanner: false, theme: buildAppTheme(),
+      builder: (context, child) => UnitLabelScope(child: child ?? const SizedBox.shrink()),
       home: setupError == null
         ? const PlatformAuthGate()
         : Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center)))),

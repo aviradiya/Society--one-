@@ -24,7 +24,7 @@ describe('MySocietiesController', () => {
   it('lists only the societies the person is an active member of, one society at a time', async () => {
     const query = jest.fn(async (sql: string, params?: any[]) => {
       if (sql.includes('FROM users')) return { rows: [{ id: 'user-1' }] };
-      if (sql.includes('FROM societies')) return { rows: [{ id: A, name: 'Alpha', city: 'Surat' }, { id: B, name: 'Beta', city: null }] };
+      if (sql.includes('FROM societies')) return { rows: [{ id: A, name: 'Alpha', city: 'Surat', society_json: { unit_type: 'BUNGALOW' } }, { id: B, name: 'Beta', city: null }] };
       if (sql.includes('set_config')) return { rows: [] };
       if (sql.includes('FROM memberships')) return { rows: params?.[1] === A ? [{ role: 'society_admin' }] : [] };
       return { rows: [] };
@@ -32,7 +32,10 @@ describe('MySocietiesController', () => {
     const controller = new MySocietiesController(makeDb(query));
     const result = await controller.list({ firebaseUser: { uid: 'u1', phone_number: '+919876543210' } } as any);
 
-    expect(result).toEqual({ items: [{ societyId: A, societyName: 'Alpha', city: 'Surat', role: 'society_admin' }] });
+    expect(result).toEqual({ items: [{
+      societyId: A, societyName: 'Alpha', city: 'Surat', role: 'society_admin',
+      unitType: 'BUNGALOW', unitLabelGu: 'બંગલો', unitLabelEn: 'Bungalow',
+    }] });
     // The tenant is selected before each membership lookup.
     const calls = query.mock.calls.map((c) => c[0] as string);
     calls.forEach((sql, i) => {

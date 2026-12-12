@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../localization.dart';
+import '../unit_label_picker.dart';
 import '../widgets.dart' show disposeLater;
 
 typedef PlatformCreate = Future<void> Function(Map<String, dynamic> body);
@@ -49,9 +51,10 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     final city = TextEditingController();
     final phone = TextEditingController(text: '+91');
     final flat = TextEditingController(text: 'A-101');
+    var unitLabel = UnitLabel.presetOf('FLAT')!;
     try {
     final formKey = GlobalKey<FormState>();
-    final body = await showDialog<Map<String, dynamic>>(context: context, builder: (context) => AlertDialog(
+    final body = await showDialog<Map<String, dynamic>>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(
       title: const Text('Create society'),
       content: SizedBox(width: 420, child: Form(key: formKey, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextFormField(controller: company, decoration: const InputDecoration(labelText: 'Company name'), validator: _required),
@@ -59,16 +62,19 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address'), validator: _required),
         TextFormField(controller: city, decoration: const InputDecoration(labelText: 'City')),
         TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Initial admin phone (+91...)'), validator: (v) => (v != null && RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(v.trim())) ? null : 'Enter phone with country code'),
-        TextFormField(controller: flat, decoration: const InputDecoration(labelText: 'Admin flat number'), validator: _required),
+        const SizedBox(height: 16),
+        UnitLabelPicker(initial: unitLabel, onChanged: (v) => setDialog(() => unitLabel = v)),
+        const SizedBox(height: 8),
+        TextFormField(controller: flat, decoration: InputDecoration(labelText: trWithUnit(context, 'Admin flat number', unitLabel)), validator: _required),
       ])))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: () {
           if (!formKey.currentState!.validate()) return;
-          Navigator.pop(context, {'companyName': company.text.trim(), 'societyName': society.text.trim(), 'address': address.text.trim(), 'city': city.text.trim(), 'state': 'Gujarat', 'isDemo': false, 'adminPhone': phone.text.trim(), 'flatNumber': flat.text.trim()});
+          Navigator.pop(context, {'companyName': company.text.trim(), 'societyName': society.text.trim(), 'address': address.text.trim(), 'city': city.text.trim(), 'state': 'Gujarat', 'isDemo': false, 'adminPhone': phone.text.trim(), 'flatNumber': flat.text.trim(), ...unitLabel.toJson()});
         }, child: const Text('Create')),
       ],
-    ));
+    )));
     if (body != null) await _run(() => widget.onCreate(body), 'Society created.');
     } finally {
       disposeLater([company, society, address, city, phone, flat]);

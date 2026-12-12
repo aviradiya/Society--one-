@@ -49,7 +49,7 @@ class DigiNestApp extends StatelessWidget {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         final scale = media.textScaler.scale(1).clamp(1.0, 1.15);
-        return MediaQuery(data: media.copyWith(textScaler: TextScaler.linear(scale)), child: child ?? const SizedBox.shrink());
+        return MediaQuery(data: media.copyWith(textScaler: TextScaler.linear(scale)), child: UnitLabelScope(child: child ?? const SizedBox.shrink()));
       },
       home: setupError == null ? const SocietyAuthGate() : Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(setupError!, textAlign: TextAlign.center)))),
     ),
@@ -130,6 +130,7 @@ class _SocietyAuthGateState extends State<SocietyAuthGate> {
     await Push.unregister();
     await Api.instance.saveSociety(null);
     await FirebaseAuth.instance.signOut();
+    societyUnitLabel.value = UnitLabel.fallback;
     if (mounted) setState(() { membership = null; error = null; platformChecked = false; platformAccess = false; platformSocieties = []; platformRequests = []; });
   }
 

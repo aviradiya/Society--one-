@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'unit_label.dart';
+
+export 'unit_label.dart';
 
 const supportedAppLocales = <Locale>[
   Locale('en'), Locale('hi'), Locale('gu'), Locale('mr'),
@@ -1182,10 +1185,19 @@ String localDigits(BuildContext context, String text) {
   return text.replaceAllMapped(RegExp(r'[0-9]'), (m) => gu[int.parse(m[0]!)]);
 }
 
-String tr(BuildContext context, String english) {
+/// Translates [english] and puts in the society's own unit word (Flat / Bungalow / House / …).
+String tr(BuildContext context, String english) => trWithUnit(context, english, UnitLabelScope.of(context));
+
+/// Like [tr], but with a unit label that is not saved yet (Unit Type picker preview, new society form).
+String trWithUnit(BuildContext context, String english, UnitLabel label) {
   final language = Localizations.localeOf(context).languageCode;
-  return _labelOverrides[language]?[english] ?? _translations[language]?[english] ?? _visitorTranslations[language]?[english] ?? english;
+  final text = _labelOverrides[language]?[english] ?? _unitTranslations[language]?[english] ??
+      _translations[language]?[english] ?? _visitorTranslations[language]?[english] ?? english;
+  return applyUnitLabel(text, language, label);
 }
+
+/// English text (WhatsApp messages, complaint titles) with the society's unit word, in any app language.
+String enUnit(BuildContext context, String english) => applyUnitLabel(english, 'en', UnitLabelScope.of(context));
 
 /// Visitor Entry, Gate Entry, Pre-Approve Guest and guard gate screens.
 const _visitorTranslations = <String, Map<String, String>>{
@@ -1494,18 +1506,13 @@ const _visitorTranslations = <String, Map<String, String>>{
   },
 };
 
-/// Societies have flats and bungalows / row-houses: these labels win over every other table
-/// (English included). Only on-screen words change; API keys stay flat_number / flatNumber.
+/// These labels win over every other table. The word "Flat" in them is replaced by the
+/// society's own unit label (see unit_label.dart). API keys stay flat_number / flatNumber.
 const _labelOverrides = <String, Map<String, String>>{
   'en': {
-    'Flats & Members': 'Flats / Houses & Members',
-    'Flats': 'Flats / Houses',
-    'No flat': 'No flat / house',
-    'Flat': 'Flat / House No.',
-    'Flat number': 'Flat / House No.',
-    'Flat number *': 'Flat / House No. *',
-    'Flat / house number *': 'Flat / House No. *',
-    'Flat numbers': 'Flat / House numbers',
+    'Flat / House No.:': 'Flat No.:',
+    'Flat / house number *': 'Flat number *',
+    'Choose the flat / house number': 'Choose the flat number',
   },
   'gu': {
     // More tab, bottom navigation and Subscription screen.
@@ -1536,33 +1543,127 @@ const _labelOverrides = <String, Map<String, String>>{
     'For manual B2B activation or renewal, contact DigiNest support. No in-app payment gateway or Play Billing is used.': 'મેન્યુઅલ B2B એક્ટિવેશન અથવા રિન્યૂઅલ માટે DigiNest સપોર્ટનો સંપર્ક કરો. એપની અંદર કોઈ પેમેન્ટ ગેટવે કે Play Billing નો ઉપયોગ થતો નથી.',
     'Contact Support / Renew on WhatsApp': 'WhatsApp પર સપોર્ટ / રિન્યૂ કરો',
     'Refresh status': 'સ્ટેટસ રિફ્રેશ કરો',
-    'Flats & Members': 'ફ્લેટ / મકાન અને સભ્યો',
-    'Flats': 'ફ્લેટ / મકાન',
-    'No flat': 'કોઈ ફ્લેટ / મકાન નહીં',
-    'Flat': 'ફ્લેટ / મકાન નં.',
-    'Flat number': 'ફ્લેટ / મકાન નં.',
-    'Flat number *': 'ફ્લેટ / મકાન નંબર *',
-    'Flat / house number *': 'ફ્લેટ / મકાન નંબર *',
-    'Flat numbers': 'ફ્લેટ / મકાન નંબરો',
+    'Flats & Members': 'ફ્લેટ અને સભ્યો',
+    'Flats': 'ફ્લેટ',
+    'No flat': 'કોઈ ફ્લેટ નહીં',
+    'Flat': 'ફ્લેટ',
+    'Flat number': 'ફ્લેટ નંબર',
+    'Flat number *': 'ફ્લેટ નંબર *',
+    'Flat / house number *': 'ફ્લેટ નંબર *',
+    'Flat / House No.:': 'ફ્લેટ નં.:',
+    'Choose the flat / house number': 'ફ્લેટ નંબર પસંદ કરો',
+    'Flat numbers': 'ફ્લેટ નંબરો',
   },
   'hi': {
-    'Flats & Members': 'फ्लैट / मकान और सदस्य',
-    'Flats': 'फ्लैट / मकान',
-    'No flat': 'कोई फ्लैट / मकान नहीं',
-    'Flat': 'फ्लैट / मकान नं.',
-    'Flat number': 'फ्लैट / मकान नं.',
-    'Flat number *': 'फ्लैट / मकान नं. *',
-    'Flat / house number *': 'फ्लैट / मकान नं. *',
-    'Flat numbers': 'फ्लैट / मकान नंबर',
+    'Flats & Members': 'फ्लैट और सदस्य',
+    'Flats': 'फ्लैट',
+    'No flat': 'कोई फ्लैट नहीं',
+    'Flat': 'फ्लैट',
+    'Flat number': 'फ्लैट नंबर',
+    'Flat number *': 'फ्लैट नंबर *',
+    'Flat / house number *': 'फ्लैट नंबर *',
+    'Flat / House No.:': 'फ्लैट नं.:',
+    'Choose the flat / house number': 'फ्लैट नंबर चुनें',
+    'Flat numbers': 'फ्लैट नंबर',
   },
   'mr': {
-    'Flats & Members': 'फ्लॅट / घरे व सदस्य',
-    'Flats': 'फ्लॅट / घरे',
-    'No flat': 'फ्लॅट / घर नाही',
-    'Flat': 'फ्लॅट / घर क्र.',
-    'Flat number': 'फ्लॅट / घर क्र.',
-    'Flat number *': 'फ्लॅट / घर क्र. *',
-    'Flat / house number *': 'फ्लॅट / घर क्र. *',
-    'Flat numbers': 'फ्लॅट / घर क्रमांक',
+    'Flats & Members': 'फ्लॅट व सदस्य',
+    'Flats': 'फ्लॅट',
+    'No flat': 'फ्लॅट नाही',
+    'Flat': 'फ्लॅट',
+    'Flat number': 'फ्लॅट क्रमांक',
+    'Flat number *': 'फ्लॅट क्रमांक *',
+    'Flat / house number *': 'फ्लॅट क्रमांक *',
+    'Flat / House No.:': 'फ्लॅट क्र.:',
+    'Choose the flat / house number': 'फ्लॅट क्रमांक निवडा',
+    'Flat numbers': 'फ्लॅट क्रमांक',
+  },
+};
+
+/// Unit Type / Label screens and other texts that mention the unit (Flat / Bungalow / House …).
+const _unitTranslations = <String, Map<String, String>>{
+  'gu': {
+    'Unit Type / Label': 'રહેઠાણનો પ્રકાર',
+    'Choose one, or type your own word': 'એક પસંદ કરો, અથવા તમારો પોતાનો શબ્દ લખો',
+    'Custom label (Gujarati)': 'પોતાનો શબ્દ (ગુજરાતી)',
+    'Custom label (English)': 'પોતાનો શબ્દ (અંગ્રેજી)',
+    'Shown in the app as:': 'એપમાં આ રીતે દેખાશે:',
+    'The Floor field is hidden for this type.': 'આ પ્રકાર માટે “માળ”નું ખાનું દેખાશે નહીં.',
+    'Society Name': 'સોસાયટીનું નામ',
+    'Update the society name and the unit type shown across DigiNest.': 'DigiNest માં દેખાતું સોસાયટીનું નામ અને રહેઠાણનો પ્રકાર બદલો.',
+    'Edit society name and unit type': 'સોસાયટીનું નામ અને રહેઠાણનો પ્રકાર બદલો',
+    'Save Changes': 'ફેરફાર સાચવો',
+    'Saving…': 'સાચવી રહ્યા છીએ…',
+    'Society profile updated.': 'સોસાયટી પ્રોફાઇલ અપડેટ થઈ.',
+    'Enter society name': 'સોસાયટીનું નામ લખો',
+    'Paste a list of numbers': 'નંબરોની યાદી પેસ્ટ કરો',
+    'Register New Society': 'નવી સોસાયટી નોંધાવો',
+    'City / Address': 'શહેર / સરનામું',
+    'President\'s Flat Number': 'પ્રમુખનો ફ્લેટ નંબર',
+    'President\'s Name': 'પ્રમુખનું નામ',
+    'Create Society & Continue': 'સોસાયટી બનાવો અને આગળ વધો',
+    'Enter city or address': 'શહેર અથવા સરનામું લખો',
+    'Enter president name': 'પ્રમુખનું નામ લખો',
+    'Admin flat number': 'એડમિનનો ફ્લેટ નંબર',
+    'Flat-wise Income': 'ફ્લેટ મુજબ આવક',
+    'Select Flat': 'ફ્લેટ પસંદ કરો',
+    'Select a flat': 'ફ્લેટ પસંદ કરો',
+    'Search vehicle no., flat or owner name': 'વાહન નંબર, ફ્લેટ અથવા માલિકનું નામ શોધો',
+  },
+  'hi': {
+    'Unit Type / Label': 'आवास का प्रकार',
+    'Choose one, or type your own word': 'एक चुनें, या अपना शब्द लिखें',
+    'Custom label (Gujarati)': 'अपना शब्द (गुजराती)',
+    'Custom label (English)': 'अपना शब्द (अंग्रेज़ी)',
+    'Shown in the app as:': 'ऐप में ऐसे दिखेगा:',
+    'The Floor field is hidden for this type.': 'इस प्रकार के लिए “मंज़िल” खाना नहीं दिखेगा।',
+    'Society Name': 'सोसायटी का नाम',
+    'Update the society name and the unit type shown across DigiNest.': 'DigiNest में दिखने वाला सोसायटी का नाम और आवास का प्रकार बदलें।',
+    'Edit society name and unit type': 'सोसायटी का नाम और आवास का प्रकार बदलें',
+    'Save Changes': 'बदलाव सहेजें',
+    'Saving…': 'सहेज रहे हैं…',
+    'Society profile updated.': 'सोसायटी प्रोफ़ाइल अपडेट हुई।',
+    'Enter society name': 'सोसायटी का नाम लिखें',
+    'Paste a list of numbers': 'नंबरों की सूची पेस्ट करें',
+    'Register New Society': 'नई सोसायटी रजिस्टर करें',
+    'City / Address': 'शहर / पता',
+    'President\'s Flat Number': 'अध्यक्ष का फ्लैट नंबर',
+    'President\'s Name': 'अध्यक्ष का नाम',
+    'Create Society & Continue': 'सोसायटी बनाएँ और आगे बढ़ें',
+    'Enter city or address': 'शहर या पता लिखें',
+    'Enter president name': 'अध्यक्ष का नाम लिखें',
+    'Admin flat number': 'एडमिन का फ्लैट नंबर',
+    'Flat-wise Income': 'फ्लैट-वार आय',
+    'Select Flat': 'फ्लैट चुनें',
+    'Select a flat': 'फ्लैट चुनें',
+    'Search vehicle no., flat or owner name': 'वाहन नंबर, फ्लैट या मालिक का नाम खोजें',
+  },
+  'mr': {
+    'Unit Type / Label': 'निवासाचा प्रकार',
+    'Choose one, or type your own word': 'एक निवडा, किंवा तुमचा स्वतःचा शब्द लिहा',
+    'Custom label (Gujarati)': 'स्वतःचा शब्द (गुजराती)',
+    'Custom label (English)': 'स्वतःचा शब्द (इंग्रजी)',
+    'Shown in the app as:': 'ॲपमध्ये असे दिसेल:',
+    'The Floor field is hidden for this type.': 'या प्रकारासाठी “मजला” रकाना दिसणार नाही.',
+    'Society Name': 'सोसायटीचे नाव',
+    'Update the society name and the unit type shown across DigiNest.': 'DigiNest मध्ये दिसणारे सोसायटीचे नाव व निवासाचा प्रकार बदला.',
+    'Edit society name and unit type': 'सोसायटीचे नाव व निवासाचा प्रकार बदला',
+    'Save Changes': 'बदल जतन करा',
+    'Saving…': 'जतन होत आहे…',
+    'Society profile updated.': 'सोसायटी प्रोफाइल अपडेट झाले.',
+    'Enter society name': 'सोसायटीचे नाव लिहा',
+    'Paste a list of numbers': 'क्रमांकांची यादी पेस्ट करा',
+    'Register New Society': 'नवीन सोसायटी नोंदवा',
+    'City / Address': 'शहर / पत्ता',
+    'President\'s Flat Number': 'अध्यक्षांचा फ्लॅट क्रमांक',
+    'President\'s Name': 'अध्यक्षांचे नाव',
+    'Create Society & Continue': 'सोसायटी तयार करा व पुढे जा',
+    'Enter city or address': 'शहर किंवा पत्ता लिहा',
+    'Enter president name': 'अध्यक्षांचे नाव लिहा',
+    'Admin flat number': 'ॲडमिनचा फ्लॅट क्रमांक',
+    'Flat-wise Income': 'फ्लॅटनिहाय उत्पन्न',
+    'Select Flat': 'फ्लॅट निवडा',
+    'Select a flat': 'फ्लॅट निवडा',
+    'Search vehicle no., flat or owner name': 'वाहन क्रमांक, फ्लॅट किंवा मालकाचे नाव शोधा',
   },
 };

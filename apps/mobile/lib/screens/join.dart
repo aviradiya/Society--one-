@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../localization.dart';
+import '../unit_label_picker.dart';
 
 import '../api.dart';
 import '../widgets.dart';
@@ -90,30 +91,35 @@ class _JoinScreenState extends State<JoinScreen> {
     final flat = TextEditingController(text: 'A-101');
     final president = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    // What this society calls its homes; chosen here, changeable later in Society Profile.
+    var unitLabel = UnitLabel.presetOf('FLAT')!;
     final values = await showModalBottomSheet<Map<String, String>>(
       context: context, isScrollControlled: true, showDragHandle: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.viewInsetsOf(ctx).bottom + 20),
           child: Form(key: formKey, child: ListView(shrinkWrap: true, children: [
-            Text('Register New Society', style: Theme.of(ctx).textTheme.titleLarge),
+            Text(tr(ctx, 'Register New Society'), style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
-            TextFormField(controller: society, decoration: const InputDecoration(labelText: 'Society Name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter society name' : null),
+            TextFormField(controller: society, decoration: InputDecoration(labelText: tr(ctx, 'Society Name')), validator: (v) => v == null || v.trim().isEmpty ? tr(ctx, 'Enter society name') : null),
             const SizedBox(height: 12),
-            TextFormField(controller: address, decoration: const InputDecoration(labelText: 'City / Address'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter city or address' : null),
+            TextFormField(controller: address, decoration: InputDecoration(labelText: tr(ctx, 'City / Address')), validator: (v) => v == null || v.trim().isEmpty ? tr(ctx, 'Enter city or address') : null),
+            const SizedBox(height: 16),
+            UnitLabelPicker(initial: unitLabel, onChanged: (v) => setSheet(() => unitLabel = v)),
+            const SizedBox(height: 16),
+            TextFormField(controller: flat, decoration: InputDecoration(labelText: trWithUnit(ctx, "President's Flat Number", unitLabel)), validator: (v) => v == null || v.trim().isEmpty ? trWithUnit(ctx, 'Enter the flat number', unitLabel) : null),
             const SizedBox(height: 12),
-            TextFormField(controller: flat, decoration: const InputDecoration(labelText: "President's Flat Number"), validator: (v) => v == null || v.trim().isEmpty ? 'Enter flat number' : null),
-            const SizedBox(height: 12),
-            TextFormField(controller: president, decoration: const InputDecoration(labelText: "President's Name"), validator: (v) => v == null || v.trim().isEmpty ? 'Enter president name' : null),
+            TextFormField(controller: president, decoration: InputDecoration(labelText: tr(ctx, "President's Name")), validator: (v) => v == null || v.trim().isEmpty ? tr(ctx, 'Enter president name') : null),
             const SizedBox(height: 18),
             FilledButton(onPressed: () {
               if (formKey.currentState!.validate()) {
                 Navigator.pop(ctx, {
                   'societyName': society.text.trim(), 'cityAddress': address.text.trim(),
                   'flatNumber': flat.text.trim(), 'presidentName': president.text.trim(),
+                  'unitType': unitLabel.type, 'unitLabelGu': unitLabel.gu, 'unitLabelEn': unitLabel.en,
                 });
               }
-            }, child: const Text('Create Society & Continue')),
+            }, child: Text(tr(ctx, 'Create Society & Continue'))),
           ])),
         ),
       )),

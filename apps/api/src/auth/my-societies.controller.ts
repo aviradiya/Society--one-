@@ -4,6 +4,7 @@ import { DecodedIdToken } from 'firebase-admin/auth';
 import { FirebaseAuthGuard } from './firebase-auth.guard';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { claimPendingAccount } from './claim-pending-account';
+import { unitLabelFromRow, UnitLabel } from '../common/unit-label';
 
 interface AuthenticatedRequest extends Request {
   firebaseUser?: DecodedIdToken;
@@ -14,6 +15,9 @@ export interface MySociety {
   societyName: string;
   city: string | null;
   role: string;
+  unitType: UnitLabel['unitType'];
+  unitLabelGu: string;
+  unitLabelEn: string;
 }
 
 /**
@@ -40,10 +44,10 @@ export class MySocietiesController {
       // memberships is protected per society (row-level security), so it can only be read with
       // one society selected at a time. societies itself is a global table.
       const societies = await client.query(
-        `SELECT id, name, city FROM societies WHERE status IN ('pilot', 'active') ORDER BY name`,
+        `SELECT s.id, s.name, s.city, to_jsonb(s) AS society_json FROM societies s WHERE s.status IN ('pilot', 'active') ORDER BY s.name`,
       );
       const found: MySociety[] = [];
-      for (const s of societies.rows as { id: string; name: string; city: string | null }[]) {
+      for (const s of societies.rows as { id: string; name: string; city: string | null; society_json?: Record<string, unknown> }[]) {
         await client.query("SELECT set_config('app.current_society_id', $1, true)", [s.id]);
         const m = await client.query(
           `SELECT r.code AS role
@@ -53,7 +57,7 @@ export class MySocietiesController {
            LIMIT 1`,
           [userId, s.id],
         );
-        if (m.rows[0]) found.push({ societyId: s.id, societyName: s.name, city: s.city, role: m.rows[0].role });
+        if (m.rows[0]) found.push({ societyId: s.id, societyName: s.name, city: s.city, role: m.rows[0].role, ...unitLabelFromRow(s) });
       }
       return found;
     });

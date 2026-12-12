@@ -5,6 +5,7 @@ import { createHash, randomInt, randomUUID } from 'crypto';
 import { PoolClient } from 'pg';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { writeAudit } from '../common/audit';
+import { unitLabelFromRow } from '../common/unit-label';
 import {
   TenantContext, assertUuid, isManagement, oneOf, optionalIsoDate, optionalText, pagination, requireRole, requiredText,
 } from '../common/tenant-request';
@@ -93,7 +94,7 @@ export class VisitorsService {
       photoKey = `societies/${ctx.societyId}/visitors/${visitorId}.${photoType.split('/')[1]}`;
       await this.photos.save(photoKey, photo.buffer, photoType);
     }
-    let saved: { visitorId: string; approvalStatus: string; entryAt: string; unitNumber: string };
+    let saved: { visitorId: string; approvalStatus: string; entryAt: string; unitNumber: string; unitWord: string };
     try {
       saved = await this.tenantDb.withSociety(ctx.societyId, async (client) => {
         const unitNumber = await this.assertActiveUnit(client, ctx.societyId, unitId);
@@ -116,7 +117,9 @@ export class VisitorsService {
           );
         }
         await writeAudit(client, ctx.societyId, ctx.membership.userId, 'visitor.recorded', 'visitor', visitorId, { visitorType, photo: Boolean(photoKey) });
-        return { ...result.rows[0], unitNumber };
+        // The society's own word for its homes (Flat / Bungalow / House …) for the notification text.
+        const society = await client.query('SELECT to_jsonb(s) AS society_json FROM societies s WHERE s.id = $1', [ctx.societyId]);
+        return { ...result.rows[0], unitNumber, unitWord: unitLabelFromRow(society.rows[0]).unitLabelEn };
       });
     } catch (error) {
       if (photoKey) await this.photos?.remove(photoKey);
@@ -124,10 +127,11 @@ export class VisitorsService {
     }
     void this.notifications?.notify(ctx.societyId, { kind: 'unit', unitId }, {
       title: 'Visitor at the Gate',
-      body: `${visitorName} (${purpose}) is waiting at the gate for Flat ${saved.unitNumber ?? unitId}.`,
+      body: `${visitorName} (${purpose}) is waiting at the gate for ${saved.unitWord} ${saved.unitNumber ?? unitId}.`,
       data: { type: 'visitor', id: visitorId },
     });
-    return { ...saved, photoSaved: Boolean(photoKey), photoUrl: photoKey ? `/society/visitors/${visitorId}/photo` : null };
+    const { unitWord: _unitWord, ...visitor } = saved;
+    return { ...visitor, photoSaved: Boolean(photoKey), photoUrl: photoKey ? `/society/visitors/${visitorId}/photo` : null };
   }
 
   /** One visitor's details, for the approval screen. */

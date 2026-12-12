@@ -11,6 +11,7 @@ import { PlatformAdminGuard } from './platform-admin.guard';
 import { TenantDatabaseService } from '../database/tenant-database.service';
 import { PlatformDatabaseService } from '../database/platform-database.service';
 import { claimPendingAccount } from './claim-pending-account';
+import { parseUnitLabelInput, saveUnitLabel, unitLabelFromRow } from '../common/unit-label';
 
 interface AuthRequest extends Request {
   firebaseUser?: DecodedIdToken;
@@ -33,13 +34,17 @@ export class OnboardingManagementController {
 
   @Post('societies/register')
   @UseGuards(FirebaseAuthGuard)
-  async register(@Req() req: AuthRequest, @Body() body: { societyName?: string; cityAddress?: string; flatNumber?: string; presidentName?: string }) {
+  async register(@Req() req: AuthRequest, @Body() body: {
+    societyName?: string; cityAddress?: string; flatNumber?: string; presidentName?: string;
+    unitType?: string; unitLabelGu?: string; unitLabelEn?: string;
+  }) {
     const fb = req.firebaseUser;
     if (!fb?.uid || !fb.phone_number) throw new ForbiddenException('Verified phone login is required');
     const societyName = text(body.societyName, 'Society Name', 180);
     const cityAddress = text(body.cityAddress, 'City / Address', 500);
     const flatNumber = text(body.flatNumber, 'President Flat Number', 40);
     const presidentName = text(body.presidentName, 'President Name', 160);
+    const unitLabel = parseUnitLabelInput(body as Record<string, unknown>);
     const isPlatformAdmin = await this.platform.withPlatformAccess(async (db) => {
       const result = await db.query("SELECT 1 FROM platform_admins WHERE firebase_uid=$1 AND status='active' LIMIT 1", [fb.uid]);
       return result.rowCount === 1;
@@ -73,6 +78,11 @@ export class OnboardingManagementController {
       );
       return society.rows[0] as { id: string; name: string };
     });
+    if (unitLabel) {
+      // Best effort: a society is still created if the unit-label columns are not there yet.
+      await this.platform.withPlatformAccess((db) => saveUnitLabel(db, created.id, unitLabel))
+        .catch((error) => this.logger.warn(`Unit label not saved for society ${created.id}: ${(error as Error).message}`));
+    }
 
     try {
       const membership = await this.tenant.withSociety(created.id, async (db) => {
@@ -98,7 +108,7 @@ export class OnboardingManagementController {
         );
         return { unitId: unit.rows[0].id };
       });
-      return { societyId: created.id, societyName: created.name, role: 'society_admin', unitId: membership.unitId, subscriptionStatus: 'PENDING_ACTIVATION' };
+      return { societyId: created.id, societyName: created.name, role: 'society_admin', unitId: membership.unitId, subscriptionStatus: 'PENDING_ACTIVATION', ...(unitLabel ?? {}) };
     } catch (error) {
       await this.platform.withPlatformAccess((db) => db.query("UPDATE societies SET status='suspended' WHERE id=$1", [created.id]));
       throw error;
@@ -107,13 +117,19 @@ export class OnboardingManagementController {
 
   @Patch('societies/current')
   @UseGuards(FirebaseAuthGuard, SocietyMembershipGuard)
-  async updateCurrent(@Req() req: AuthRequest, @Body() body: { name?: string }) {
+  async updateCurrent(@Req() req: AuthRequest, @Body() body: { name?: string; unitType?: string; unitLabelGu?: string; unitLabelEn?: string }) {
     if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Only a Society Admin can edit the society profile');
-    const name = text(body.name, 'Society name', 180);
+    const unitLabel = parseUnitLabelInput(body as Record<string, unknown>);
+    // The name is required unless this request only changes the unit type / label.
+    const name = body?.name === undefined && unitLabel ? undefined : text(body?.name, 'Society name', 180);
     return this.tenant.withSociety(req.societyId!, async (db) => {
-      const result = await db.query('UPDATE societies SET name=$2 WHERE id=$1 RETURNING id AS "societyId",name AS "societyName"', [req.societyId, name]);
+      const result = name === undefined
+        ? await db.query('SELECT id AS "societyId",name AS "societyName" FROM societies WHERE id=$1', [req.societyId])
+        : await db.query('UPDATE societies SET name=$2 WHERE id=$1 RETURNING id AS "societyId",name AS "societyName"', [req.societyId, name]);
       if (!result.rowCount) throw new NotFoundException('Society not found');
-      return result.rows[0];
+      if (unitLabel) await saveUnitLabel(db, req.societyId!, unitLabel);
+      const current = await db.query('SELECT to_jsonb(s) AS society_json FROM societies s WHERE s.id=$1', [req.societyId]);
+      return { ...result.rows[0], ...unitLabelFromRow(current.rows[0]) };
     });
   }
 
@@ -160,9 +176,10 @@ export class OnboardingManagementController {
   async currentSociety(@Req() req: AuthRequest) {
     if (req.membership?.role !== 'society_admin') throw new ForbiddenException('Society Admin access required');
     return this.platform.withPlatformAccess(async (db) => {
-      const result = await db.query('SELECT id AS "societyId",name AS "societyName" FROM societies WHERE id=$1', [req.societyId]);
+      const result = await db.query('SELECT s.id AS "societyId",s.name AS "societyName",to_jsonb(s) AS society_json FROM societies s WHERE s.id=$1', [req.societyId]);
       if (!result.rows[0]) throw new NotFoundException('Society not found');
-      return result.rows[0];
+      const { society_json: _json, ...row } = result.rows[0];
+      return { ...row, ...unitLabelFromRow(result.rows[0]) };
     });
   }
 

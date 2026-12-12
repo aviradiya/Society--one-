@@ -201,10 +201,13 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     final go = await showFormSheet<bool>(context, title: tr(context, 'Add a flat'), builder: (ctx, setSheet) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(controller: number, textCapitalization: TextCapitalization.characters, decoration: box(tr(context, 'Flat number'), hint: 'e.g. A-101')),
+        TextField(controller: number, textCapitalization: TextCapitalization.characters, decoration: box(tr(context, 'Flat number'), hint: unitHasFloors(context) ? 'e.g. A-101' : 'e.g. 35')),
         fieldGap,
-        TextField(controller: floor, keyboardType: TextInputType.number, decoration: box(tr(context, 'Floor (optional)'))),
-        fieldGap,
+        // Bungalows, houses and row-houses have no floors: the Floor / માળ field is hidden.
+        if (unitHasFloors(context)) ...[
+          TextField(controller: floor, keyboardType: TextInputType.number, decoration: box(tr(context, 'Floor (optional)'))),
+          fieldGap,
+        ],
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(context, 'Add flat'))),
       ],
     ));
@@ -215,7 +218,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     }
     await attempt(context, () => Api.instance.post('/society/units', {
       'unitNumber': number.text.trim(),
-      'floorNumber': int.tryParse(floor.text.trim()),
+      'floorNumber': unitHasFloors(context) ? int.tryParse(floor.text.trim()) : null,
       'areaSqft': num.tryParse(area.text.trim()),
     }), success: '${tr(context, 'Flat')} ${number.text.trim()} ${tr(context, 'added.')}');
     loadAll();
@@ -233,7 +236,9 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
     final area = TextEditingController();
     final pasted = TextEditingController();
     try {
-    var byFloors = true;
+    // "By floors" only makes sense for flats; bungalows / houses / row-houses paste a list.
+    final floorsAllowed = unitHasFloors(context);
+    var byFloors = floorsAllowed;
     List<String> preview() {
       if (!byFloors) return parseFlatList(pasted.text);
       final from = int.tryParse(fromFloor.text) ?? 1;
@@ -248,15 +253,17 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
       final flats = preview();
       final shown = flats.length > 12 ? '${flats.take(6).join(', ')} … ${flats.skip(flats.length - 3).join(', ')}' : flats.join(', ');
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SegmentedButton<bool>(
-          segments: [
-            ButtonSegment(value: true, icon: const Icon(Icons.apartment), label: Text(tr(context, 'By floors'))),
-            ButtonSegment(value: false, icon: const Icon(Icons.list_alt), label: Text(tr(context, 'Paste list'))),
-          ],
-          selected: {byFloors},
-          onSelectionChanged: (v) => setSheet(() => byFloors = v.first),
-        ),
-        fieldGap,
+        if (floorsAllowed) ...[
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: true, icon: const Icon(Icons.apartment), label: Text(tr(context, 'By floors'))),
+              ButtonSegment(value: false, icon: const Icon(Icons.list_alt), label: Text(tr(context, 'Paste list'))),
+            ],
+            selected: {byFloors},
+            onSelectionChanged: (v) => setSheet(() => byFloors = v.first),
+          ),
+          fieldGap,
+        ],
         if (byFloors) ...[
           TextField(controller: wing, textCapitalization: TextCapitalization.characters, onChanged: (_) => setSheet(() {}),
               decoration: box(tr(context, 'Wing / Tower (optional)'), hint: 'A')),
@@ -270,7 +277,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
           TextField(controller: perFloor, keyboardType: TextInputType.number, onChanged: (_) => setSheet(() {}), decoration: box(tr(context, 'Flats on each floor'))),
         ] else
           TextField(controller: pasted, minLines: 4, maxLines: 8, onChanged: (_) => setSheet(() {}),
-              decoration: box(tr(context, 'Flat numbers'), hint: 'One per line or separated by commas\nA-101, A-102, Shop 1')),
+              decoration: box(tr(context, 'Flat numbers'), hint: floorsAllowed ? 'One per line or separated by commas\nA-101, A-102, Shop 1' : 'One per line or separated by commas\n1, 2, 3, 35')),
         fieldGap,
         Card(
           color: Theme.of(ctx).colorScheme.primaryContainer,
@@ -303,7 +310,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   Future<void> chooseFlatAdd() async {
     final many = await showModalBottomSheet<bool>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       ListTile(leading: const Icon(Icons.add_home_outlined), title: Text(tr(context, 'One flat')), onTap: () => Navigator.pop(ctx, false)),
-      ListTile(leading: const Icon(Icons.apartment), title: Text(tr(context, 'Many flats at once')), subtitle: Text(tr(context, 'Whole wing by floors, or paste a list')), onTap: () => Navigator.pop(ctx, true)),
+      ListTile(leading: const Icon(Icons.apartment), title: Text(tr(context, 'Many flats at once')), subtitle: Text(tr(context, unitHasFloors(context) ? 'Whole wing by floors, or paste a list' : 'Paste a list of numbers')), onTap: () => Navigator.pop(ctx, true)),
     ])));
     if (many == null || !mounted) return;
     if (many) {
@@ -341,7 +348,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
   Future<void> transferAdmin(Map<String, dynamic> m) async {
     final who = jsonText(m['name'])?.isNotEmpty == true ? '${m['name']}' : '${m['phone'] ?? ''}';
     final ok = await confirm(context, 'Make $who the Society Admin?',
-      body: 'Admin rights will move to this member. Your account will remain a resident with its flat access.',
+      body: enUnit(context, 'Admin rights will move to this member. Your account will remain a resident with its flat access.'),
       yes: 'Transfer Admin');
     if (!ok || !mounted) return;
     await attempt(context, () => Api.instance.post('/societies/transfer-admin', {'membershipId': m['membershipId']}), success: 'Society Admin role transferred.');
@@ -377,7 +384,7 @@ class _MembersScreenState extends State<MembersScreen> with SingleTickerProvider
                 leading: CircleAvatar(child: Text('${u['activeMembers'] ?? 0}')),
                 title: Text('${u['unitNumber']}', style: TextStyle(decoration: active ? null : TextDecoration.lineThrough)),
                 subtitle: Text([
-                  if (u['floorNumber'] != null) '${tr(context, 'Floor')} ${u['floorNumber']}',
+                  if (u['floorNumber'] != null && unitHasFloors(context)) '${tr(context, 'Floor')} ${u['floorNumber']}',
                   '${u['activeMembers'] ?? 0} ${tr(context, 'members')}',
                 ].join(' · ')),
                 trailing: Switch(value: active, onChanged: (_) => toggleFlat(u)),
