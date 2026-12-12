@@ -11,8 +11,8 @@ class UnitLabel {
   final String gu;
   final String en;
 
-  /// Nothing saved yet: "House" / "મકાન".
-  static const fallback = UnitLabel(type: 'HOUSE', gu: 'મકાન', en: 'House');
+  /// Nothing saved yet: "Flat" / "ફ્લેટ".
+  static const fallback = UnitLabel(type: 'FLAT', gu: 'ફ્લેટ', en: 'Flat');
 
   /// The four quick-select chips, in the order they are shown.
   static const presets = <UnitLabel>[

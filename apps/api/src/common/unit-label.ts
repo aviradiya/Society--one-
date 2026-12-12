@@ -3,7 +3,7 @@ import { BadRequestException, ServiceUnavailableException } from '@nestjs/common
 /**
  * What a society calls its homes: Flat, Bungalow, House, Row-House, or any word the
  * Society Admin types (CUSTOM). Stored on societies.unit_type / unit_label_gu / unit_label_en
- * (migration 022). Empty means the app default, "House" / "મકાન".
+ * (migration 022). Empty means the app default, "Flat" / "ફ્લેટ".
  */
 export const UNIT_TYPES = ['FLAT', 'BUNGALOW', 'HOUSE', 'ROW_HOUSE', 'CUSTOM'] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
@@ -15,7 +15,7 @@ export const UNIT_TYPE_PRESETS: Record<Exclude<UnitType, 'CUSTOM'>, { gu: string
   ROW_HOUSE: { gu: 'રો-હાઉસ', en: 'Row-House' },
 };
 
-export const DEFAULT_UNIT_LABEL = { unitType: 'HOUSE' as UnitType, unitLabelGu: 'મકાન', unitLabelEn: 'House' };
+export const DEFAULT_UNIT_LABEL = { unitType: 'FLAT' as UnitType, unitLabelGu: 'ફ્લેટ', unitLabelEn: 'Flat' };
 
 export interface UnitLabel {
   unitType: UnitType;

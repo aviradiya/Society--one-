@@ -177,7 +177,7 @@ Future<void> tapText(WidgetTester tester, String text) async {
 // ───────────────────────── 1. Role routing & auth ─────────────────────────
 
 void main() {
-  // Every test starts with the default unit label (House / મકાન) unless it sets its own.
+  // Every test starts with the default unit label (Flat / ફ્લેટ) unless it sets its own.
   setUp(() => societyUnitLabel.value = UnitLabel.fallback);
 
   group('Role routing & auth', () {

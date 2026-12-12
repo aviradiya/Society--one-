@@ -27,10 +27,10 @@ describe('society unit label', () => {
     expect(() => parseUnitLabelInput({ unitLabelEn: 5 })).toThrow(BadRequestException);
   });
 
-  it('reads House / મકાન when nothing is saved (also before migration 022)', () => {
-    expect(unitLabelFromRow({ society_json: { name: 'Old society' } })).toEqual({ unitType: 'HOUSE', unitLabelGu: 'મકાન', unitLabelEn: 'House' });
-    expect(unitLabelFromRow(undefined)).toEqual({ unitType: 'HOUSE', unitLabelGu: 'મકાન', unitLabelEn: 'House' });
-    expect(unitLabelFromRow({ society_json: { unit_type: 'FLAT' } })).toEqual({ unitType: 'FLAT', unitLabelGu: 'ફ્લેટ', unitLabelEn: 'Flat' });
+  it('reads Flat / ફ્લેટ when nothing is saved (also before migration 022)', () => {
+    expect(unitLabelFromRow({ society_json: { name: 'Old society' } })).toEqual({ unitType: 'FLAT', unitLabelGu: 'ફ્લેટ', unitLabelEn: 'Flat' });
+    expect(unitLabelFromRow(undefined)).toEqual({ unitType: 'FLAT', unitLabelGu: 'ફ્લેટ', unitLabelEn: 'Flat' });
+    expect(unitLabelFromRow({ society_json: { unit_type: 'HOUSE' } })).toEqual({ unitType: 'HOUSE', unitLabelGu: 'મકાન', unitLabelEn: 'House' });
   });
 
   it('explains a missing database update instead of failing silently', async () => {

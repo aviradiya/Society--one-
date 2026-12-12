@@ -8,11 +8,11 @@ void main() {
   const villa = UnitLabel(type: 'CUSTOM', gu: 'વિલા', en: 'Villa');
 
   group('UnitLabel.fromJson', () {
-    test('nothing saved → House / મકાન', () {
+    test('nothing saved → Flat / ફ્લેટ', () {
       expect(UnitLabel.fromJson(null), UnitLabel.fallback);
       expect(UnitLabel.fromJson({'unitType': null, 'unitLabelGu': ' '}), UnitLabel.fallback);
-      expect(UnitLabel.fallback.gu, 'મકાન');
-      expect(UnitLabel.fallback.en, 'House');
+      expect(UnitLabel.fallback.gu, 'ફ્લેટ');
+      expect(UnitLabel.fallback.en, 'Flat');
     });
 
     test('preset type fills missing words; custom words are kept', () {
