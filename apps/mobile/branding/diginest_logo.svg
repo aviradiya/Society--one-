@@ -1,16 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path d="M50 4 L86 15 Q90 16.5 90 21 L90 47 Q90 77 50 96 Q10 77 10 47 L10 21 Q10 16.5 14 15 Z" fill="#8C4A27"/>
-  <rect x="25" y="43" width="12" height="25" rx="1.5" fill="#FFFFFF"/>
-  <rect x="63" y="43" width="12" height="25" rx="1.5" fill="#FFFFFF"/>
-  <rect x="37" y="24" width="26" height="44" rx="2" fill="#FFFFFF"/>
-  <g fill="#8C4A27">
-    <rect x="41" y="29" width="6" height="5" rx="1"/><rect x="53" y="29" width="6" height="5" rx="1"/>
-    <rect x="41" y="38" width="6" height="5" rx="1"/><rect x="53" y="38" width="6" height="5" rx="1"/>
-    <rect x="41" y="47" width="6" height="5" rx="1"/><rect x="53" y="47" width="6" height="5" rx="1"/>
-    <rect x="28" y="48" width="6" height="4" rx="1"/><rect x="66" y="48" width="6" height="4" rx="1"/>
-    <rect x="28" y="56" width="6" height="4" rx="1"/><rect x="66" y="56" width="6" height="4" rx="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- DigiNest logo (Super Admin design) in the Warm Terracotta theme:
+       terracotta #8C4A27, espresso #2C2522, champagne gold #D4AF6A on warm ivory. -->
+  <!-- crescent swoosh -->
+  <path d="M600 118 C410 112 232 262 250 482 C255 540 272 575 292 598 C268 520 276 420 320 336 C380 222 480 148 600 118 Z" fill="#2C2522"/>
+  <g fill="none" stroke="#8C4A27" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">
+    <!-- left building -->
+    <path d="M372 470 L372 300 L500 270 L500 420"/>
+    <path d="M410 330 L410 450 M455 318 L455 430"/>
+    <!-- tall centre building -->
+    <path d="M520 400 L520 190 L600 160 L670 182 L670 560"/>
+    <path d="M600 160 L600 372"/>
+    <path d="M560 240 L560 345 M635 225 L635 560 M612 300 L660 300 M612 380 L660 380 M612 460 L660 460"/>
+    <!-- right building -->
+    <path d="M690 290 L770 310 L770 590 L690 590"/>
   </g>
-  <rect x="46" y="57" width="8" height="11" rx="1" fill="#D4AF6A"/>
-  <path d="M19 63 Q50 90 81 63" fill="none" stroke="#D4AF6A" stroke-width="6" stroke-linecap="round"/>
-  <path d="M27 75 Q50 91 73 75" fill="none" stroke="#D4AF6A" stroke-width="3.5" stroke-linecap="round"/>
+  <g fill="#8C4A27">
+    <rect x="708" y="345" width="20" height="40" rx="3"/><rect x="738" y="350" width="20" height="40" rx="3"/>
+    <rect x="708" y="420" width="20" height="40" rx="3"/><rect x="738" y="425" width="20" height="40" rx="3"/>
+    <rect x="708" y="495" width="20" height="40" rx="3"/><rect x="738" y="500" width="20" height="40" rx="3"/>
+  </g>
+  <!-- house roof in front of the buildings -->
+  <path d="M300 620 L548 410 L800 610 L800 660 L300 660 Z" fill="#FAF7F2"/>
+  <path d="M300 615 L548 405 L805 610" fill="none" stroke="#8C4A27" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#8C4A27">
+    <rect x="510" y="505" width="32" height="32" rx="4"/><rect x="552" y="505" width="32" height="32" rx="4"/>
+    <rect x="510" y="547" width="32" height="32" rx="4"/><rect x="552" y="547" width="32" height="32" rx="4"/>
+  </g>
+  <!-- ground swooshes -->
+  <path d="M225 650 C330 596 470 592 610 632 C470 626 350 630 225 650 Z" fill="#2C2522"/>
+  <path d="M390 650 C540 700 710 684 830 620 C730 716 540 724 390 650 Z" fill="#D4AF6A"/>
+  <!-- wordmark -->
+  <text x="512" y="826" text-anchor="middle" font-family="Poppins" font-weight="700" font-size="168" fill="#8C4A27" letter-spacing="-2">DigiNest</text>
+  <!-- gold underline swoosh -->
+  <path d="M320 906 C460 866 610 860 730 876 C610 882 470 892 320 906 Z" fill="#D4AF6A"/>
 </svg>

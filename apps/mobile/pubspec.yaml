@@ -34,7 +34,7 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.3
 
-# DigiNest launcher icon (Forest Pine shield + Marigold nest). CI runs: dart run flutter_launcher_icons
+# DigiNest launcher icon (buildings + roof + DigiNest wordmark, terracotta/gold on ivory). CI runs: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: "ic_launcher"
   ios: false
@@ -45,3 +45,6 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The DigiNest logo shown inside the app (same artwork as the launcher icon).
+    - branding/diginest_fg.png

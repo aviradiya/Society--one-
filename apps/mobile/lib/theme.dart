@@ -162,7 +162,11 @@ ThemeData buildAppTheme() {
   );
 }
 
-/// DigiNest mark: an apartment block resting in a champagne-gold nest, inside a terracotta shield.
+/// The DigiNest logo (buildings, roof and "DigiNest" wordmark in terracotta and gold).
+/// Same artwork as the launcher icon; source: branding/diginest_logo.svg.
+const diginestLogoAsset = 'branding/diginest_fg.png';
+
+/// Older painted DigiNest mark: an apartment block resting in a champagne-gold nest, inside a terracotta shield.
 /// Same drawing as branding/diginest_logo.svg (100 × 100 grid).
 class DigiNestMarkPainter extends CustomPainter {
   const DigiNestMarkPainter();
@@ -225,7 +229,7 @@ class DigiNestMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: const CustomPaint(painter: DigiNestMarkPainter()));
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: Image.asset(diginestLogoAsset, fit: BoxFit.contain));
 }
 
 /// The round app logo: the DigiNest mark on a light disc (used on green headers).
@@ -238,13 +242,13 @@ class AppLogo extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.13),
+      padding: EdgeInsets.all(size * 0.08),
       decoration: BoxDecoration(
         color: pageBackground,
         shape: BoxShape.circle,
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
       ),
-      child: const CustomPaint(painter: DigiNestMarkPainter()),
+      child: Image.asset(diginestLogoAsset, fit: BoxFit.contain),
     );
   }
 }
