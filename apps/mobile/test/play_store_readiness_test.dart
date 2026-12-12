@@ -1346,6 +1346,22 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('Society Profile: Save button stays above the Android navigation bar', (tester) async {
+      useScreen(tester, phone360);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      final server = startServer();
+      server.on('GET', '/society/me', adminJson);
+      appLocale.value = const Locale('gu');
+      await tester.pumpWidget(page('Society Profile', const SocietyProfileScreen(), locale: const Locale('gu')));
+      await settle(tester);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+      await settle(tester);
+      final save = tester.getRect(find.text('ફેરફાર સાચવો'));
+      expect(save.bottom, lessThanOrEqualTo(800 - 48), reason: 'Save button is under the navigation bar');
+      await finish(tester);
+    });
+
     testWidgets('Society Profile: the admin can type any word of their own', (tester) async {
       useScreen(tester, phone360);
       final server = startServer();

@@ -34,7 +34,7 @@ class _SocietySubscriptionScreenState extends State<SocietySubscriptionScreen> {
     final annualFee = int.tryParse(d['annualFee']?.toString() ?? '') ?? 3000;
     final end = d['validUntil'];
     final expiry = end == null ? null : DateTime.tryParse(end.toString())?.toLocal().toString().split(' ').first;
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(planName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
@@ -101,7 +101,12 @@ class _SocietyProfileScreenState extends State<SocietyProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    // Room for the Android navigation bar (gesture or 3-button) so "ફેરફાર સાચવો" is never hidden.
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 32 + bottom),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
       Text(tr(context, 'Update the society name and the unit type shown across DigiNest.')),
       const SizedBox(height: 12),
       TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(context, 'Society Name'), border: const OutlineInputBorder())),
