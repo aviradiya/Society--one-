@@ -991,13 +991,13 @@ void main() {
       'સુવિધા બુકિંગ': 'કોમન પ્લોટ અને ક્લબ હાઉસ બુકિંગ',
     };
     const adminSettingsGu = {
-      'સોસાયટી પ્રોફાઇલ': 'સોસાયટીનું નામ બદલો',
+      'સોસાયટી પ્રોફાઇલ': 'સોસાયટીનું નામ અને રહેઠાણનો પ્રકાર બદલો',
       'UPI સેટિંગ્સ': 'સોસાયટી પેમેન્ટની વિગતો',
       'સબસ્ક્રિપ્શન': 'વાર્ષિક પ્લાન સ્ટેટસ અને મુદત',
     };
     const englishLeftovers = [
       'Vehicles', 'Society-wide vehicle directory', 'Accounts', 'Income vs Expense summary', 'Amenity Booking',
-      'Common plot & club house booking', 'Settings', 'Society Profile', 'Edit society display name', 'UPI settings',
+      'Common plot & club house booking', 'Settings', 'Society Profile', 'Edit society name and unit type', 'UPI settings',
       'Society payment details', 'Subscription', 'Annual plan status & validity', 'Polls',
     ];
 
