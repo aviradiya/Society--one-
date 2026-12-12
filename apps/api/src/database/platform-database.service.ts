@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
-import { MIGRATION_POOL, PG_POOL } from './database.constants';
+import { PG_POOL } from './database.constants';
 
 /**
  * Platform metadata and society subscriptions live in the primary DATABASE_URL database.
@@ -12,10 +12,7 @@ export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PlatformDatabaseService.name);
   private ensureColumnsPromise: Promise<void> | null = null;
 
-  constructor(
-    @Inject(PG_POOL) private readonly pool: Pool | null,
-    @Inject(MIGRATION_POOL) private readonly migrationPool: Pool | null,
-  ) {}
+  constructor(@Inject(PG_POOL) private readonly pool: Pool | null) {}
 
   async onModuleInit(): Promise<void> {
     try {
@@ -131,36 +128,17 @@ export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
 
 
   /**
-   * Apply migration 022 on API startup using a dedicated schema-owner connection.
-   * The normal society_app role is deliberately NODDL; never elevate its grants.
+   * Invoke the narrowly scoped SECURITY DEFINER function installed by migration 022.
+   * society_app gets EXECUTE on this function, not general schema/DDL privileges.
    */
   async ensureUnitLabelSchema(): Promise<void> {
-    if (!this.migrationPool) {
-      this.logger.warn('Migration 022 not auto-applied: configure MIGRATIONS_DATABASE_URL (Neon schema-owner connection) on the API service.');
-      return;
-    }
-    const client = await this.migrationPool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query(`ALTER TABLE public.societies
-        ADD COLUMN IF NOT EXISTS unit_type VARCHAR(20),
-        ADD COLUMN IF NOT EXISTS unit_label_gu VARCHAR(40),
-        ADD COLUMN IF NOT EXISTS unit_label_en VARCHAR(40)`);
-      await client.query("DO $migration$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'societies_unit_type_check' AND conrelid = 'public.societies'::regclass) THEN ALTER TABLE public.societies ADD CONSTRAINT societies_unit_type_check CHECK (unit_type IS NULL OR unit_type IN ('FLAT','BUNGALOW','HOUSE','ROW_HOUSE','CUSTOM')); END IF; END; $migration$");
-      await client.query('COMMIT');
-      this.logger.log('Database migration 022 verified/applied: society unit labels are available.');
-    } catch (error) {
-      try { await client.query('ROLLBACK'); } catch { /* retain the original migration error */ }
-      throw error;
-    } finally {
-      client.release();
-    }
+    if (!this.pool) return;
+    await this.pool.query('SELECT public.ensure_society_unit_label_schema()');
+    this.logger.log('Database migration 022 verified/applied: society unit labels are available.');
   }
 
-  // The primary pool is shared with tenant queries; only close the dedicated migration pool.
-  async onModuleDestroy(): Promise<void> {
-    await this.migrationPool?.end();
-  }
+  // The primary pool is shared with tenant queries; never close it from this wrapper.
+  async onModuleDestroy(): Promise<void> {}
 
   async withPlatformAccess<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     if (!this.pool) {
