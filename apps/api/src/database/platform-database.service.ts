@@ -146,7 +146,7 @@ export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
         ADD COLUMN IF NOT EXISTS unit_type VARCHAR(20),
         ADD COLUMN IF NOT EXISTS unit_label_gu VARCHAR(40),
         ADD COLUMN IF NOT EXISTS unit_label_en VARCHAR(40)`);
-      await client.query("DO $migration$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'societies_unit_type_check' AND conrelid = 'public.societies'::regclass) THEN ALTER TABLE public.societies ADD CONSTRAINT societies_unit_type_check CHECK (unit_type IS NULL OR unit_type IN ('FLAT','BUNGALOW','HOUSE','ROW_HOUSE','CUSTOM')); END IF; END $migration$");
+      await client.query("DO $migration$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'societies_unit_type_check' AND conrelid = 'public.societies'::regclass) THEN ALTER TABLE public.societies ADD CONSTRAINT societies_unit_type_check CHECK (unit_type IS NULL OR unit_type IN ('FLAT','BUNGALOW','HOUSE','ROW_HOUSE','CUSTOM')); END IF; END; $migration$");
       await client.query('COMMIT');
       this.logger.log('Database migration 022 verified/applied: society unit labels are available.');
     } catch (error) {
