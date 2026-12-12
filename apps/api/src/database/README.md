@@ -20,6 +20,4 @@
 
 ## Startup migration 022 — society unit labels
 
-The API checks/applies `database/migrations/022_society_unit_label.sql` during NestJS startup through `PlatformDatabaseService`. Configure `MIGRATIONS_DATABASE_URL` on the Render API service with the Neon schema-owner connection (for example, the `neondb_owner` role). `MIGRATIONS_DB_PASSWORD` is optional when the password is already embedded in that URL.
-
-Do not point this variable at the normal `society_app` login: that login intentionally has no DDL privileges. Keep `DATABASE_URL` on `society_app` for normal application traffic. If `MIGRATIONS_DATABASE_URL` is absent, the API logs a warning and does not attempt schema changes with the restricted app role.
+The API invokes `public.ensure_society_unit_label_schema()` during NestJS startup. Migration 022 creates this narrowly scoped `SECURITY DEFINER` function and grants only `EXECUTE` to `society_app`. The function can add the three unit-label columns and their allowed-value constraint; it does not grant general DDL privileges to the API login. Keep `DATABASE_URL` on the restricted `society_app` role.
