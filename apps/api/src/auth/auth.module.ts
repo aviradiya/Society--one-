@@ -9,6 +9,7 @@ import { InvitationRedemptionController } from './invitation-redemption.controll
 import { SocietyUnitsService } from './society-units.service';
 import { SocietyUnitsController } from './society-units.controller';
 import { SocietyMeController } from './society-me.controller';
+import { SocietyProfileController } from './society-profile.controller';
 import { MySocietiesController } from './my-societies.controller';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformSocietiesController } from './platform-societies.controller';
@@ -16,7 +17,7 @@ import { OnboardingManagementController } from './onboarding-management.controll
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController, MySocietiesController, PlatformSocietiesController, OnboardingManagementController],
+  controllers: [SocietyInvitationsController, InvitationRedemptionController, SocietyUnitsController, SocietyMeController, SocietyProfileController, MySocietiesController, PlatformSocietiesController, OnboardingManagementController],
   providers: [FirebaseAuthGuard, SocietyMembershipGuard, PlatformAdminGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
   exports: [FirebaseAuthGuard, SocietyMembershipGuard, PlatformAdminGuard, InvitationOnboardingService, SocietyInvitationAdminService, SocietyUnitsService],
 })
