@@ -26,7 +26,7 @@ export class PlatformDatabaseService implements OnModuleInit, OnModuleDestroy {
       await this.ensureUnitLabelSchema();
     } catch (error) {
       this.logger.error(`Society unit-label migration 022 failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
-      // Do not grant DDL to society_app. Configure MIGRATIONS_DATABASE_URL with the Neon schema-owner role.
+      // The migration-022 SECURITY DEFINER helper runs only the approved additive schema check.
     }
     try {
       await this.ensureVisitorEntrySchema();
